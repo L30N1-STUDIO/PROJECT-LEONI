@@ -1,0 +1,365 @@
+use crate::core::{self, LeoniConfig, LeoniPaths};
+use crate::hardware::{self, HardwareProfile};
+use crate::runner::{EventSink, ProcessManager, UiEvent};
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+pub const HTML: &[u8] = include_bytes!("../ui/index.html");
+pub const CSS: &[u8] = include_bytes!("../ui/styles.css");
+pub const JS: &[u8] = include_bytes!("../ui/app.js");
+pub const LOGO_SVG: &[u8] = include_bytes!("../../assets/leoni-logo.svg");
+pub const HERO_SVG: &[u8] = include_bytes!("../../assets/leoni-hero.svg");
+pub const LOGO_PNG: &[u8] = include_bytes!("../../assets/leoni-logo.png");
+
+pub fn static_asset(path: &str) -> Option<(&'static str, &'static [u8])> {
+    Some(match path {
+        "/" | "/index.html" => ("text/html; charset=utf-8", HTML),
+        "/styles.css" => ("text/css; charset=utf-8", CSS),
+        "/app.js" => ("application/javascript; charset=utf-8", JS),
+        "/logo.svg" => ("image/svg+xml", LOGO_SVG),
+        "/hero-art.svg" => ("image/svg+xml", HERO_SVG),
+        "/logo.png" => ("image/png", LOGO_PNG),
+        "/fonts/permanent-marker-400.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/permanent-marker-400.woff2"),
+        ),
+        "/fonts/plus-jakarta-sans-400.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/plus-jakarta-sans-400.woff2"),
+        ),
+        "/fonts/plus-jakarta-sans-500.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/plus-jakarta-sans-500.woff2"),
+        ),
+        "/fonts/plus-jakarta-sans-600.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/plus-jakarta-sans-600.woff2"),
+        ),
+        "/fonts/plus-jakarta-sans-700.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/plus-jakarta-sans-700.woff2"),
+        ),
+        "/fonts/plus-jakarta-sans-800.woff2" => (
+            "font/woff2",
+            include_bytes!("../ui/fonts/plus-jakarta-sans-800.woff2"),
+        ),
+        "/fonts/ibm-plex-mono-400.woff2" => {
+            ("font/woff2", include_bytes!("../ui/fonts/ibm-plex-mono-400.woff2"))
+        }
+        "/fonts/ibm-plex-mono-500.woff2" => {
+            ("font/woff2", include_bytes!("../ui/fonts/ibm-plex-mono-500.woff2"))
+        }
+        "/fonts/ibm-plex-mono-600.woff2" => {
+            ("font/woff2", include_bytes!("../ui/fonts/ibm-plex-mono-600.woff2"))
+        }
+        _ => return None,
+    })
+}
+
+fn active_engine_json(cfg: &LeoniConfig, hw: &HardwareProfile) -> Value {
+    let eng = hardware::resolve_engine(&cfg.engine_mode, hw);
+    json!({
+        "id": eng.as_str(),
+        "name": eng.display_name(),
+        "version": eng.version_label(),
+        "binary": eng.binary_name(),
+        "shader_replace": eng.shader_replace_dirname(),
+        "is_auto": cfg.engine_mode == "auto",
+    })
+}
+
+pub fn dispatch_rpc(
+    action: &str,
+    payload: &Value,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+    runner: &ProcessManager,
+    sink: EventSink,
+    allow_dialogs: bool,
+) -> Result<Value, String> {
+    match action {
+        "init" => {
+            let cfg = LeoniConfig::load_or_optimize(paths, hw);
+            let health = core::verify_environment(&cfg, paths, hw);
+            let command = core::format_command_preview(&cfg, paths, hw);
+            let presets = core::evaluate_presets_for_hardware(hw);
+            Ok(json!({
+                "config": cfg,
+                "hardware": hw,
+                "active_engine": active_engine_json(&cfg, hw),
+                "presets": presets,
+                "health": health,
+                "command_preview": command,
+                "runner_state": runner.state().as_str(),
+            }))
+        }
+        "auto_optimize" => {
+            let base = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let updated = base.auto_optimize(hw, paths);
+            core::save_and_sync_all(&updated, paths, hw)?;
+            Ok(json!({
+                "config": updated,
+                "hardware": hw,
+                "active_engine": active_engine_json(&updated, hw),
+                "presets": core::evaluate_presets_for_hardware(hw),
+                "health": core::verify_environment(&updated, paths, hw),
+                "command_preview": core::format_command_preview(&updated, paths, hw),
+                "summary": core::describe_active_mode(&updated, paths, hw),
+            }))
+        }
+        "apply_preset" => {
+            let preset_key = payload
+                .get("preset")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing preset key.".to_string())?;
+            let base = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let updated = base.apply_preset_for(preset_key, hw, paths);
+            core::save_and_sync_all(&updated, paths, hw)?;
+            let evaluated = core::evaluate_presets_for_hardware(hw);
+            let meta = evaluated.iter().find(|p| p.key == preset_key);
+            Ok(json!({
+                "config": updated,
+                "active_engine": active_engine_json(&updated, hw),
+                "presets": evaluated,
+                "health": core::verify_environment(&updated, paths, hw),
+                "command_preview": core::format_command_preview(&updated, paths, hw),
+                "preset_label": meta.map(|m| m.label.as_str()).unwrap_or(preset_key),
+                "preset_title": meta.map(|m| m.title).unwrap_or(preset_key),
+            }))
+        }
+        "save_config" => {
+            let cfg_val = payload
+                .get("config")
+                .ok_or_else(|| "Missing config object.".to_string())?;
+            let cfg = LeoniConfig::from_json_value(cfg_val, paths);
+            core::save_and_sync_all(&cfg, paths, hw)?;
+            Ok(json!({
+                "config": cfg,
+                "active_engine": active_engine_json(&cfg, hw),
+                "health": core::verify_environment(&cfg, paths, hw),
+                "command_preview": core::format_command_preview(&cfg, paths, hw),
+            }))
+        }
+        "check_health" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            Ok(json!({
+                "active_engine": active_engine_json(&cfg, hw),
+                "health": core::verify_environment(&cfg, paths, hw),
+            }))
+        }
+        "preview_command" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            Ok(json!({
+                "active_engine": active_engine_json(&cfg, hw),
+                "command_preview": core::format_command_preview(&cfg, paths, hw),
+                "health": core::verify_environment(&cfg, paths, hw),
+            }))
+        }
+        "launch_game" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let clean = runner.launch_game(cfg, paths.clone(), hw.clone(), sink)?;
+            Ok(json!({
+                "config": clean,
+                "active_engine": active_engine_json(&clean, hw),
+                "runner_state": runner.state().as_str(),
+            }))
+        }
+        "stop_game" => {
+            runner.stop_game(sink)?;
+            Ok(json!({
+                "ok": true,
+                "runner_state": runner.state().as_str(),
+            }))
+        }
+        "prewarm" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            runner.prewarm(cfg, paths.clone(), hw.clone(), sink)?;
+            Ok(json!({
+                "ok": true,
+                "runner_state": runner.state().as_str(),
+            }))
+        }
+        "open_logs" => {
+            if allow_dialogs {
+                crate::runner::open_folder(&paths.logs_dir())?;
+            }
+            Ok(json!({ "path": paths.logs_dir().to_string_lossy() }))
+        }
+        "open_saves" => {
+            if allow_dialogs {
+                crate::runner::open_folder(&paths.saves_dir())?;
+            }
+            Ok(json!({ "path": paths.saves_dir().to_string_lossy() }))
+        }
+        "browse_path" => {
+            if !allow_dialogs {
+                return Ok(json!({ "path": null }));
+            }
+            let kind = payload.get("kind").and_then(Value::as_str).unwrap_or("dir");
+            let current = payload.get("current").and_then(Value::as_str).unwrap_or("");
+            let start_dir = Path::new(current)
+                .parent()
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let p = Path::new(current);
+                    if p.is_dir() { Some(p) } else { None }
+                });
+
+            let picked = if kind == "file" {
+                let mut dlg = rfd::FileDialog::new().add_filter("Executable", &["exe"]);
+                if let Some(d) = start_dir {
+                    dlg = dlg.set_directory(d);
+                }
+                dlg.pick_file()
+            } else {
+                let mut dlg = rfd::FileDialog::new();
+                if let Some(d) = start_dir {
+                    dlg = dlg.set_directory(d);
+                }
+                dlg.pick_folder()
+            };
+            Ok(json!({
+                "path": picked.map(|p| p.to_string_lossy().into_owned())
+            }))
+        }
+        other => Err(format!("Unknown RPC action: {other}")),
+    }
+}
+
+pub fn serve_preview(
+    port: u16,
+    paths: LeoniPaths,
+    hw: HardwareProfile,
+    dry_run: bool,
+) -> std::io::Result<()> {
+    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    let runner = ProcessManager::new(dry_run);
+    let logs: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+
+    eprintln!("PROJECT LEONI preview server listening at http://127.0.0.1:{port}/");
+
+    for stream in listener.incoming().flatten() {
+        let paths_c = paths.clone();
+        let hw_c = hw.clone();
+        let runner_c = runner.clone();
+        let logs_c = logs.clone();
+        thread::spawn(move || {
+            let _ = handle_http(stream, &paths_c, &hw_c, &runner_c, &logs_c, dry_run);
+        });
+    }
+    Ok(())
+}
+
+fn handle_http(
+    mut stream: TcpStream,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+    runner: &ProcessManager,
+    logs: &Arc<Mutex<Vec<String>>>,
+    dry_run: bool,
+) -> std::io::Result<()> {
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(3)));
+    let mut raw: Vec<u8> = Vec::with_capacity(4096);
+    let mut tmp = [0u8; 4096];
+    let header_end = loop {
+        if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+            break pos + 4;
+        }
+        let n = stream.read(&mut tmp)?;
+        if n == 0 {
+            return Ok(());
+        }
+        raw.extend_from_slice(&tmp[..n]);
+        if raw.len() > 256 * 1024 {
+            return Ok(());
+        }
+    };
+    let head_str = String::from_utf8_lossy(&raw[..header_end]).into_owned();
+    let content_length = head_str
+        .lines()
+        .find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.trim()
+                .eq_ignore_ascii_case("content-length")
+                .then(|| v.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0)
+        .min(1024 * 1024);
+    while raw.len() < header_end + content_length {
+        let n = stream.read(&mut tmp)?;
+        if n == 0 {
+            break;
+        }
+        raw.extend_from_slice(&tmp[..n]);
+    }
+
+    let mut lines = head_str.lines();
+    let request_line = lines.next().unwrap_or("");
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("GET");
+    let path = parts.next().unwrap_or("/");
+    let body_slice = &raw[header_end..raw.len().min(header_end + content_length)];
+    let body = String::from_utf8_lossy(body_slice);
+
+    match (method, path) {
+        ("GET", p) if static_asset(p).is_some() => {
+            let (mime, asset) = static_asset(p).unwrap();
+            write_response(&mut stream, "200 OK", mime, asset)
+        }
+        ("POST", p) if p.starts_with("/api/") => {
+            let action = &p["/api/".len()..];
+            let payload: Value = serde_json::from_str(&body).unwrap_or_else(|_| json!({}));
+            let logs_sink = logs.clone();
+            let sink: EventSink = Arc::new(move |evt| {
+                if let UiEvent::Log(line) = evt {
+                    logs_sink.lock().unwrap_or_else(|e| e.into_inner()).push(line);
+                }
+            });
+            match dispatch_rpc(action, &payload, paths, hw, runner, sink, !dry_run) {
+                Ok(data) => {
+                    let bytes = serde_json::to_vec(&data).unwrap_or_else(|_| b"{}".to_vec());
+                    write_response(&mut stream, "200 OK", "application/json", &bytes)
+                }
+                Err(err) => {
+                    let bytes = serde_json::to_vec(&json!({ "error": err }))
+                        .unwrap_or_else(|_| b"{}".to_vec());
+                    write_response(&mut stream, "400 Bad Request", "application/json", &bytes)
+                }
+            }
+        }
+        _ => write_response(&mut stream, "404 Not Found", "text/plain", b"Not Found"),
+    }
+}
+
+fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) -> std::io::Result<()> {
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
+}

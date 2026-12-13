@@ -1,0 +1,20 @@
+# Rust build output and installer output
+native/target/
+installer/output/
+
+# Machine-specific user configuration (contains local game executable path)
+leoni-config.json
+
+# Runtime logs, caches, and WebView2 local profiles
+logs/
+anr/*.log
+LEONI.exe.WebView2/
+.leoni-home/
+
+# Backup and temporary files
+*.bak
+*.bak.exe
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

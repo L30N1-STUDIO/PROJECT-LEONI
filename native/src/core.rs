@@ -1,0 +1,3422 @@
+use crate::hardware::{
+    ActiveEngine, DeviceTier, GpuVendor, HardwareProfile, fit_resolution_to_monitor, resolve_engine,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const CONFIG_SCHEMA_VERSION: u32 = 5;
+
+pub const ENGINE_MODES: &[&str] = &["auto", "amd", "nvidia"];
+pub const CONSOLES: &[&str] = &["series-x", "series-s"];
+pub const RESOLUTIONS: &[&str] = &[
+    "3840x2400",
+    "3840x2160",
+    "3440x1440",
+    "2560x1600",
+    "2560x1440",
+    "1920x1200",
+    "1920x1080",
+    "1680x1050",
+    "1664x936",
+    "1280x800",
+    "1280x720",
+];
+pub const UPSCALERS: &[&str] = &["off", "dlss", "fsr", "xess"];
+pub const UPSCALER_MODES: &[&str] = &[
+    "native",
+    "ultra quality",
+    "quality",
+    "balanced",
+    "performance",
+    "ultra performance",
+];
+pub const SCALING_MODES: &[&str] = &["1/1", "5/6", "3/4", "2/3"];
+pub const FSR_VERSIONS: &[&str] = &["4", "3", "auto"];
+pub const RT_MODES: &[&str] = &["on", "no_shadows", "gi_only", "off"];
+pub const GRAPHICS_PRESETS: &[&str] = &["default", "cpu_boost", "uq_smooth", "low", "medium", "high", "ultra"];
+pub const SHARPENING_LEVELS: &[&str] = &[
+    "off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1",
+];
+pub const FRAME_GEN_MODES: &[&str] = &["off", "anr", "dlss", "fsr", "xess", "mvfg"];
+pub const FG_MULTIPLIERS: &[u32] = &[2, 3, 4, 5, 6];
+pub const ANR_PATHS: &[&str] = &["auto", "packed", "portable", "dp4a", "coopmat"];
+pub const DEFER_LIST_MODES: &[&str] = &["auto", "0", "1"];
+pub const FPS_CAPS: &[u32] = &[20, 30, 40, 60, 90, 120, 144, 240];
+pub const DISPLAY_MODES: &[&str] = &["borderless", "windowed"];
+pub const TEXTURE_DETAILS: &[&str] = &["full", "1 level down", "2 levels down"];
+pub const CONTROLS_MODES: &[&str] = &["auto", "mnk", "pad"];
+pub const PROCESS_PRIORITIES: &[&str] = &["above_normal", "normal"];
+pub const PANEL_SCALES: &[&str] = &["75%", "100%", "125%", "150%", "200%"];
+pub const GAME_LANGUAGES: &[&str] = &[
+    "auto", "en-US", "fr-FR", "de-DE", "it-IT", "es-ES", "es-MX", "pt-BR", "pt-PT", "ru-RU",
+    "pl-PL", "ko-KR", "zh-CN", "zh-TW",
+];
+pub const DRAW_SCALES: &[&str] = &[
+    "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%", "125%", "150%",
+];
+pub const DENSITY_SCALES: &[&str] = &[
+    "0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%",
+];
+pub const PREPARE_MODES: &[&str] = &["full", "balanced", "fast"];
+pub const DS_INPUT_MODES: &[&str] = &["auto", "native", "sdl"];
+pub const DS_TRIGGER_STRENGTHS: &[&str] = &["strong", "medium", "weak", "off"];
+pub const DS_LIGHTBAR_MODES: &[&str] = &[
+    "dynamic", "off", "blue", "red", "amber", "magenta", "white",
+];
+
+fn default_schema_version() -> u32 {
+    CONFIG_SCHEMA_VERSION
+}
+
+fn default_rt_mode() -> String {
+    "on".to_string()
+}
+
+fn default_graphics_preset() -> String {
+    "default".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_100_pct() -> String {
+    "100%".to_string()
+}
+
+fn default_auto() -> String {
+    "auto".to_string()
+}
+
+fn default_str_default() -> String {
+    "default".to_string()
+}
+
+fn default_full() -> String {
+    "full".to_string()
+}
+
+fn default_strong() -> String {
+    "strong".to_string()
+}
+
+fn default_dynamic() -> String {
+    "dynamic".to_string()
+}
+
+fn default_subrender_workers() -> u32 {
+    8
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LeoniConfig {
+    #[serde(default = "default_schema_version")]
+    pub schema_version: u32,
+    #[serde(default = "default_auto")]
+    pub engine_mode: String,
+    pub preset: String,
+    pub game_exe: String,
+    pub anr_dir: String,
+    pub fsr_dir: String,
+    #[serde(default)]
+    pub dlss_dir: String,
+    #[serde(default)]
+    pub xess_dir: String,
+    pub console: String,
+    pub resolution: String,
+    pub upscaler: String,
+    pub upscaler_mode: String,
+    pub scaling_mode: String,
+    pub fsr_version: String,
+    #[serde(default = "default_rt_mode")]
+    pub rt_mode: String,
+    #[serde(default = "default_graphics_preset")]
+    pub graphics_preset: String,
+    pub sharpening: String,
+    pub frame_gen_mode: String,
+    pub fg_multiplier: u32,
+    pub anr_path: String,
+    pub anr_scene_cut: bool,
+    pub fps_cap: u32,
+    pub display_mode: String,
+    pub tearing: bool,
+    #[serde(default)]
+    pub vsync: bool,
+    #[serde(default)]
+    pub hdr: bool,
+    #[serde(default)]
+    pub ultrawide: bool,
+    pub perf_overlay: bool,
+    #[serde(default = "default_100_pct")]
+    pub panel_scale: String,
+    #[serde(default)]
+    pub hide_pipeline_banner: bool,
+    #[serde(default = "default_auto")]
+    pub game_language: String,
+    #[serde(default)]
+    pub first_person: bool,
+    #[serde(default = "default_str_default")]
+    pub first_person_fov: String,
+    #[serde(default = "default_100_pct")]
+    pub draw_scale: String,
+    #[serde(default = "default_100_pct")]
+    pub crowd_density: String,
+    #[serde(default = "default_100_pct")]
+    pub traffic_density: String,
+    #[serde(default = "default_true")]
+    pub depth_of_field: bool,
+    #[serde(default = "default_true")]
+    pub vignette: bool,
+    #[serde(default = "default_true")]
+    pub aim_vignette: bool,
+    #[serde(default = "default_true")]
+    pub dark_edges: bool,
+    #[serde(default = "default_true")]
+    pub heat_haze: bool,
+    #[serde(default = "default_true")]
+    pub async_compute: bool,
+    #[serde(default)]
+    pub weather_fix: bool,
+    #[serde(default = "default_subrender_workers")]
+    pub subrender_workers: u32,
+    #[serde(default = "default_auto")]
+    pub defer_lists: String,
+    #[serde(default)]
+    pub lazy_pipelines: bool,
+    #[serde(default = "default_full")]
+    pub prepare_mode: String,
+    #[serde(default = "default_auto")]
+    pub mip_bias: String,
+    #[serde(default)]
+    pub kept_mips_mb: u32,
+    #[serde(default)]
+    pub card_budget_mb: u32,
+    #[serde(default)]
+    pub dstorage_cache_gb: u32,
+    #[serde(default)]
+    pub gpu_crash_diagnostics: bool,
+    #[serde(default)]
+    pub disable_native_mods: bool,
+    #[serde(default = "default_auto")]
+    pub ds_input: String,
+    #[serde(default = "default_true")]
+    pub ds_triggers: bool,
+    #[serde(default = "default_strong")]
+    pub ds_trigger_strength: String,
+    #[serde(default = "default_true")]
+    pub ds_haptics: bool,
+    #[serde(default = "default_dynamic")]
+    pub ds_lightbar: String,
+    #[serde(default)]
+    pub ultimate_edition: bool,
+    #[serde(default)]
+    pub bonus_content_pack: bool,
+    pub antilag2: bool,
+    pub even_pacing: bool,
+    pub pipeline_wait_ms: u32,
+    pub pipeline_grace_frames: u32,
+    pub keep_drawn_pipelines: bool,
+    #[serde(default = "default_true")]
+    pub keep_world_load: bool,
+    pub audio_lock: bool,
+    pub texture_at_cache: bool,
+    pub copy_memo: bool,
+    pub wait_spin_us: u32,
+    pub dstorage_staging_mb: u32,
+    pub process_priority: String,
+    pub texture_detail: String,
+    pub stream_budget_mb: u32,
+    pub controls_mode: String,
+    pub skip_intro: bool,
+    pub extra_switches: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct EvaluatedPreset {
+    pub key: &'static str,
+    pub label: String,
+    pub title: &'static str,
+    pub console_tag: &'static str,
+    pub scale_tag: String,
+    pub fg_tag: String,
+    pub summary: String,
+    pub fit: &'static str,       // "recommended" | "good" | "heavy"
+    pub fit_label: &'static str, // "Recommended" | "Good Fit" | "Heavy"
+    pub reason: String,
+    pub score: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HealthCheck {
+    pub name: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct LeoniPaths {
+    pub root_dir: PathBuf,
+    pub bin_dir: PathBuf,
+    pub amd_runtime_exe: PathBuf,
+    pub nvidia_runtime_exe: PathBuf,
+    pub amd_shader_replace_dir: PathBuf,
+    pub nvidia_shader_replace_dir: PathBuf,
+    pub d3d12_dir: PathBuf,
+    pub default_anr_dir: PathBuf,
+    pub default_fsr_dir: PathBuf,
+    pub default_dlss_dir: PathBuf,
+    pub default_xess_dir: PathBuf,
+    pub default_game_exe: PathBuf,
+    pub config_path: PathBuf,
+    pub leoni_home: PathBuf,
+    pub data_dir: PathBuf,
+    pub shader_cache_dir: PathBuf,
+    pub webview2_data_dir: PathBuf,
+    pub settings_ini_path: PathBuf,
+    pub menu_style_ini_path: PathBuf,
+    pub controls_ini_path: PathBuf,
+}
+
+fn find_default_game_exe(_root: &Path) -> PathBuf {
+    PathBuf::new()
+}
+
+impl LeoniPaths {
+    pub fn discover() -> Self {
+        if let Ok(explicit) = env::var("LEONI_ROOT") {
+            let p = PathBuf::from(explicit);
+            if p.is_dir() {
+                return Self::from_root(p);
+            }
+        }
+
+        let mut candidates = Vec::new();
+        if let Ok(exe) = env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            candidates.push(dir.to_path_buf());
+            for anc in dir.ancestors().skip(1).take(5) {
+                candidates.push(anc.to_path_buf());
+            }
+        }
+        if let Ok(cwd) = env::current_dir() {
+            candidates.push(cwd.clone());
+            for anc in cwd.ancestors().skip(1).take(4) {
+                candidates.push(anc.to_path_buf());
+            }
+        }
+
+        for dir in &candidates {
+            if dir.join("bin").join("leoni-amd.exe").is_file()
+                || dir.join("bin").join("leoni-nvidia.exe").is_file()
+                || dir.join("bin").join("leoni-runtime.exe").is_file()
+                || dir.join("leoni-config.json").is_file()
+                || dir.join("native").join("Cargo.toml").is_file()
+            {
+                return Self::from_root(dir.clone());
+            }
+        }
+
+        let fallback = env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| PathBuf::from("."));
+        Self::from_root(fallback)
+    }
+
+    pub fn from_root(root: PathBuf) -> Self {
+        let bin_dir = root.join("bin");
+        let amd_runtime_exe = bin_dir.join("leoni-amd.exe");
+        let nvidia_runtime_exe = bin_dir.join("leoni-nvidia.exe");
+        let amd_shader_replace_dir = bin_dir.join("shader-replace-amd");
+        let nvidia_shader_replace_dir = bin_dir.join("shader-replace-nvidia");
+        let d3d12_dir = bin_dir.join("D3D12");
+        let default_anr_dir = root.join("anr");
+        let default_fsr_dir = bin_dir.join("fsr");
+        let default_dlss_dir = bin_dir.join("dlss");
+        let default_xess_dir = bin_dir.join("xess");
+        let default_game_exe = find_default_game_exe(&root);
+        let config_path = root.join("leoni-config.json");
+        let local_app_data = env::var("LOCALAPPDATA").unwrap_or_default();
+        let leoni_home = if local_app_data.is_empty() {
+            root.join(".leoni-home")
+        } else {
+            PathBuf::from(local_app_data).join("leoni")
+        };
+        let data_dir = leoni_home.join("data");
+        let sibling_cache = root.parent().unwrap_or(&root).join("LEONI-Cache");
+        let shader_cache_dir = env::var("LEONI_CACHE_DIR")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                if sibling_cache.is_dir() {
+                    sibling_cache
+                } else {
+                    leoni_home.join("cache")
+                }
+            });
+        let webview2_data_dir = leoni_home.join("webview2");
+        let settings_ini_path = data_dir.join("7952987A").join("settings.ini");
+        let menu_style_ini_path = data_dir.join("7952987A").join("menu_style.ini");
+        let controls_ini_path = bin_dir.join("controls.ini");
+
+        Self {
+            root_dir: root,
+            bin_dir,
+            amd_runtime_exe,
+            nvidia_runtime_exe,
+            amd_shader_replace_dir,
+            nvidia_shader_replace_dir,
+            d3d12_dir,
+            default_anr_dir,
+            default_fsr_dir,
+            default_dlss_dir,
+            default_xess_dir,
+            default_game_exe,
+            config_path,
+            leoni_home,
+            data_dir,
+            shader_cache_dir,
+            webview2_data_dir,
+            settings_ini_path,
+            menu_style_ini_path,
+            controls_ini_path,
+        }
+    }
+
+    pub fn runtime_exe_for(&self, engine: ActiveEngine) -> &Path {
+        match engine {
+            ActiveEngine::Amd => &self.amd_runtime_exe,
+            ActiveEngine::Nvidia => &self.nvidia_runtime_exe,
+        }
+    }
+
+    pub fn shader_replace_dir_for(&self, engine: ActiveEngine) -> &Path {
+        match engine {
+            ActiveEngine::Amd => &self.amd_shader_replace_dir,
+            ActiveEngine::Nvidia => &self.nvidia_shader_replace_dir,
+        }
+    }
+
+    pub fn launcher_exe(&self) -> PathBuf {
+        self.root_dir.join("LEONI.exe")
+    }
+
+    pub fn logs_dir(&self) -> PathBuf {
+        self.leoni_home.join("logs")
+    }
+
+    pub fn saves_dir(&self) -> PathBuf {
+        self.data_dir.join("7952987A").join("saves")
+    }
+}
+
+pub fn evaluate_presets_for_hardware(hw: &HardwareProfile) -> Vec<EvaluatedPreset> {
+    let tier = hw.device_tier();
+    let vram_gb = ((hw.gpu_vram_mb as f64) / 1024.0).round().max(1.0) as u64;
+    let mon_w = hw.monitor_width;
+    let mon_h = hw.monitor_height;
+    let mon_hz = hw.monitor_hz;
+    let high_hz = mon_hz >= 100;
+    let ultra_hz = mon_hz >= 140;
+    let is_uw = hw.is_ultrawide_monitor();
+    let weak_cpu = hw.cpu_physical_cores <= 4;
+
+    let up_name = if hw.supports_dlss_sr() {
+        "DLSS"
+    } else if hw.supports_fsr4() {
+        "FSR 4"
+    } else {
+        "FSR 3.1"
+    };
+    let fg_2x_name = if hw.supports_dlss_fg() {
+        "DLSS FG 2X"
+    } else {
+        "ANR 2X"
+    };
+    let auto_console = if tier <= DeviceTier::Entry {
+        "Series S"
+    } else {
+        "Series X"
+    };
+    let auto_res = if tier == DeviceTier::HandheldIgpu {
+        "1280x720"
+    } else {
+        fit_resolution_to_monitor(mon_w, mon_h)
+    };
+
+    struct Spec {
+        key: &'static str,
+        title: &'static str,
+        console_tag: &'static str,
+        res_w: u32,
+        res_h: u32,
+        is_ultrawide: bool,
+        min_tier: DeviceTier,
+        ideal_min_tier: DeviceTier,
+        uses_fg: bool,
+        fg_mult: u32,
+        is_native: bool,
+        scale_tag: String,
+        fg_tag: String,
+        summary: String,
+    }
+
+    let specs = vec![
+        Spec {
+            key: "series-s-720-handheld",
+            title: "Handheld / iGPU 720p Smooth",
+            console_tag: "Series S",
+            res_w: 1280,
+            res_h: 720,
+            is_ultrawide: false,
+            min_tier: DeviceTier::HandheldIgpu,
+            ideal_min_tier: DeviceTier::HandheldIgpu,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 720p"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "Lightweight Series S profile at 1280x720 with {up_name} Quality, -2 texture levels, and 4 GB stream cap for handhelds, iGPUs, and 4 to 6 GB GPUs."
+            ),
+        },
+        Spec {
+            key: "series-s-1080-light",
+            title: "Series S 8 GB Friendly",
+            console_tag: "Series S",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::HandheldIgpu,
+            ideal_min_tier: DeviceTier::Entry,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name}"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "Lighter Series S world profile at 1080p with {up_name} Quality, -1 texture level, and safe 5.5 GB stream budget for 8 GB cards."
+            ),
+        },
+        Spec {
+            key: "series-x-1080-balanced",
+            title: "1080p Sharp Balanced",
+            console_tag: "Series X",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Entry,
+            ideal_min_tier: DeviceTier::Mid,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.77x {up_name} UQ"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "Crisp 1080p Ultra Quality upscaling ({up_name}) with Full Hardware RT, full textures, and low-stutter frame pacing."
+            ),
+        },
+        Spec {
+            key: "series-x-1080-fluid-fg",
+            title: "1080p Fluid 60+ FPS",
+            console_tag: "Series X",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Entry,
+            ideal_min_tier: DeviceTier::Mid,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.77x {up_name} UQ"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "1080p {up_name} Ultra Quality paired with {fg_2x_name} for smooth high-refresh play without sacrificing texture fidelity."
+            ),
+        },
+        Spec {
+            key: "series-x-1080-native",
+            title: "1080p Native Pure",
+            console_tag: "Series X",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: true,
+            scale_tag: "1/1 Native".to_string(),
+            fg_tag: "FG Off".to_string(),
+            summary: "Unscaled 1920x1080 1/1 render with Hardware RT Tier 1.1, full textures, and live F10 upscaler and Frame Gen hooks.".to_string(),
+        },
+        Spec {
+            key: "series-x-1080-anr2x",
+            title: "1080p Native AA + ANR 2X",
+            console_tag: "Series X",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: true,
+            scale_tag: format!("1.0x {up_name} AA"),
+            fg_tag: "ANR 2X".to_string(),
+            summary: format!(
+                "Full 1920x1080 {up_name} Native AA (zero downscaling) feeding native ANR V.B20 2X neural frame generation."
+            ),
+        },
+        Spec {
+            key: "series-x-1080-anr3x",
+            title: "1080p Native AA + ANR 3X",
+            console_tag: "Series X",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: true,
+            fg_mult: 3,
+            is_native: true,
+            scale_tag: format!("1.0x {up_name} AA"),
+            fg_tag: "ANR 3X".to_string(),
+            summary: format!(
+                "Full 1080p {up_name} Native AA paired with ANR V.B20 3X frame generation for 144 Hz+ monitors."
+            ),
+        },
+        Spec {
+            key: "series-x-1440-sharp",
+            title: "1440p QHD Quality",
+            console_tag: "Series X",
+            res_w: 2560,
+            res_h: 1440,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::Mid,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 1440p"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "2560x1440 QHD output with {up_name} Quality upscaling, Full Hardware RT, and full texture detail."
+            ),
+        },
+        Spec {
+            key: "series-x-1440-fluid-fg",
+            title: "1440p QHD Fluid 60+ FPS",
+            console_tag: "Series X",
+            res_w: 2560,
+            res_h: 1440,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 1440p"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "2560x1440 QHD with {up_name} Quality upscaling and {fg_2x_name} for smooth high-refresh 1440p gameplay."
+            ),
+        },
+        Spec {
+            key: "series-x-1440-native",
+            title: "1440p Native Pure",
+            console_tag: "Series X",
+            res_w: 2560,
+            res_h: 1440,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::Flagship,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: true,
+            scale_tag: "1/1 1440p".to_string(),
+            fg_tag: "FG Off".to_string(),
+            summary: "Unscaled 2560x1440 Xbox Series X output with Hardware RT Tier 1.1 for 16 GB+ GPUs.".to_string(),
+        },
+        Spec {
+            key: "series-x-uw1440-sharp",
+            title: "Ultrawide 3440x1440 Sharp",
+            console_tag: "Series X",
+            res_w: 3440,
+            res_h: 1440,
+            is_ultrawide: true,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 21:9"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "3440x1440 21:9 ultrawide output with {up_name} Quality upscaling and built-in aspect support."
+            ),
+        },
+        Spec {
+            key: "series-x-4k-upscaled",
+            title: "4K UHD + Frame Gen 2X",
+            console_tag: "Series X",
+            res_w: 3840,
+            res_h: 2160,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::Flagship,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.58x {up_name} 4K"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "3840x2160 4K output with {up_name} Balanced upscaling and {fg_2x_name} for flagship GPUs."
+            ),
+        },
+    ];
+
+    let mut out = Vec::with_capacity(specs.len() + 1);
+    out.push(EvaluatedPreset {
+        key: "auto-recommended",
+        label: format!(
+            "Auto-Recommended for This PC ({auto_console} {auto_res}, {up_name})"
+        ),
+        title: "Recommended for This PC",
+        console_tag: auto_console,
+        scale_tag: format!("{auto_res} {up_name}"),
+        fg_tag: "Auto Tuned".to_string(),
+        summary: format!(
+            "Auto-configures {} ({auto_console}, {auto_res}, {up_name}, CPU threads, and VRAM budget) for your exact hardware.",
+            hw.recommended_engine.version_label()
+        ),
+        fit: "recommended",
+        fit_label: "Recommended",
+        reason: format!(
+            "Tailored for {} ({vram_gb} GB VRAM), {}C/{}T CPU, and {mon_w}x{mon_h} @ {mon_hz} Hz display.",
+            hw.gpu_name, hw.cpu_physical_cores, hw.cpu_logical_threads
+        ),
+        score: 1000,
+    });
+
+    for s in specs {
+        let oversized = s.res_w > mon_w || s.res_h > mon_h;
+        let exact_mon = s.res_w == mon_w && s.res_h == mon_h;
+        let below_vram = tier < s.min_tier;
+        let uw_mismatch = s.is_ultrawide && !is_uw;
+
+        let (fit, fit_label, mut score, reason) = if uw_mismatch {
+            (
+                "heavy",
+                "Heavy",
+                120,
+                format!("Built for 21:9 ultrawide displays (your display is {mon_w}x{mon_h})."),
+            )
+        } else if oversized {
+            (
+                "heavy",
+                "Heavy",
+                150,
+                format!(
+                    "Exceeds your {mon_w}x{mon_h} display (borderless tearing/VRR disables above native resolution)."
+                ),
+            )
+        } else if below_vram {
+            (
+                "heavy",
+                "Heavy",
+                180,
+                format!(
+                    "Heavy for {vram_gb} GB VRAM ({}); choose a lighter preset to avoid texture swaps.",
+                    tier.as_str()
+                ),
+            )
+        } else if s.key == "series-s-720-handheld" {
+            if tier == DeviceTier::HandheldIgpu || mon_w <= 1366 {
+                (
+                    "recommended",
+                    "Recommended",
+                    920,
+                    format!(
+                        "Best fit for {} to hold steady frame times.",
+                        hw.device_tier_label
+                    ),
+                )
+            } else {
+                (
+                    "good",
+                    "Good Fit",
+                    420,
+                    format!(
+                        "Ultra-lightweight fallback (your {vram_gb} GB GPU can run higher resolution cleanly)."
+                    ),
+                )
+            }
+        } else if s.key == "series-s-1080-light" {
+            if tier == DeviceTier::Entry || (tier == DeviceTier::HandheldIgpu && mon_w >= 1920) {
+                (
+                    "recommended",
+                    "Recommended",
+                    900,
+                    format!(
+                        "Matches 8 GB VRAM cards and keeps frame pacing steady on {mon_w}x{mon_h}."
+                    ),
+                )
+            } else if weak_cpu {
+                (
+                    "recommended",
+                    "Recommended",
+                    860,
+                    format!(
+                        "Lighter Series S world density helps {}C CPUs stay smooth in dense city zones.",
+                        hw.cpu_physical_cores
+                    ),
+                )
+            } else {
+                (
+                    "good",
+                    "Good Fit",
+                    480,
+                    format!(
+                        "Runs easily with high headroom on your {vram_gb} GB GPU."
+                    ),
+                )
+            }
+        } else {
+            // Series X presets that fit monitor and minimum VRAM tier
+            let ideal_match = tier >= s.ideal_min_tier && exact_mon;
+            let hz_bonus = if s.uses_fg && s.fg_mult == 2 && high_hz {
+                35
+            } else if s.uses_fg && s.fg_mult >= 3 && ultra_hz {
+                20
+            } else if !s.uses_fg && !high_hz {
+                25
+            } else {
+                0
+            };
+            let cpu_penalty = if weak_cpu && (s.fg_mult >= 3 || s.is_native) {
+                -180
+            } else if weak_cpu {
+                -60
+            } else {
+                0
+            };
+
+            let is_top_pick = if weak_cpu && s.fg_mult >= 3 {
+                false
+            } else if s.key == "series-x-1080-anr3x" {
+                exact_mon && ultra_hz && tier >= DeviceTier::High
+            } else if s.key == "series-x-1440-native" {
+                exact_mon && tier >= DeviceTier::Flagship
+            } else if s.key == "series-x-1080-native" {
+                exact_mon && tier >= DeviceTier::High && !high_hz
+            } else {
+                ideal_match
+                    || (exact_mon && tier >= s.min_tier && !s.is_native)
+                    || (s.is_ultrawide && is_uw && tier >= DeviceTier::Mid)
+            };
+
+            if is_top_pick {
+                let r = if s.uses_fg && high_hz {
+                    format!(
+                        "Matches your {vram_gb} GB GPU and {mon_w}x{mon_h} @ {mon_hz} Hz display with {}.",
+                        s.fg_tag
+                    )
+                } else if exact_mon {
+                    format!(
+                        "Matches your {vram_gb} GB GPU and native {mon_w}x{mon_h} display with {}.",
+                        s.scale_tag
+                    )
+                } else {
+                    format!(
+                        "Strong match for your {}.",
+                        hw.device_tier_label
+                    )
+                };
+                ("recommended", "Recommended", 840 + hz_bonus + cpu_penalty, r)
+            } else {
+                let r = if weak_cpu && (s.fg_mult >= 3 || s.is_native) {
+                    format!(
+                        "{}C CPU may dip in dense areas; try Series S or upscaled 2X for steadier pacing.",
+                        hw.cpu_physical_cores
+                    )
+                } else if s.fg_mult >= 3 && !ultra_hz {
+                    format!(
+                        "Best suited for 144 Hz+ monitors (your display is {mon_hz} Hz)."
+                    )
+                } else if !exact_mon {
+                    format!(
+                        "Fits inside your {mon_w}x{mon_h} monitor at lower {}x{} resolution.",
+                        s.res_w, s.res_h
+                    )
+                } else {
+                    format!(
+                        "Compatible with your {vram_gb} GB GPU at {mon_w}x{mon_h} ({}).",
+                        s.scale_tag
+                    )
+                };
+                ("good", "Good Fit", 580 + hz_bonus + cpu_penalty, r)
+            }
+        };
+
+        // Mild tie-breaker favoring sharper/upscaled balanced choices before high-multiplier FG
+        if s.key == "series-x-1080-balanced" || s.key == "series-x-1440-sharp" || s.key == "series-x-uw1440-sharp" {
+            score += 20;
+        } else if s.key == "series-x-1080-fluid-fg" || s.key == "series-x-1440-fluid-fg" || s.key == "series-x-4k-upscaled" {
+            score += 15;
+        }
+
+        out.push(EvaluatedPreset {
+            key: s.key,
+            label: format!("{} - {} ({})", s.console_tag, s.title, s.scale_tag),
+            title: s.title,
+            console_tag: s.console_tag,
+            scale_tag: s.scale_tag,
+            fg_tag: s.fg_tag,
+            summary: s.summary,
+            fit,
+            fit_label,
+            reason,
+            score,
+        });
+    }
+
+    // Sort automatically: Recommended first, then Good Fit, then Heavy; tie-break by score desc.
+    out.sort_by(|a, b| {
+        let rank = |fit: &str| match fit {
+            "recommended" => 0,
+            "good" => 1,
+            _ => 2,
+        };
+        rank(a.fit)
+            .cmp(&rank(b.fit))
+            .then_with(|| b.score.cmp(&a.score))
+    });
+    out
+}
+
+impl LeoniConfig {
+    pub fn defaults(paths: &LeoniPaths) -> Self {
+        Self {
+            schema_version: CONFIG_SCHEMA_VERSION,
+            engine_mode: "auto".to_string(),
+            preset: "series-x-1080-native".to_string(),
+            game_exe: paths.default_game_exe.to_string_lossy().into_owned(),
+            anr_dir: paths.default_anr_dir.to_string_lossy().into_owned(),
+            fsr_dir: paths.default_fsr_dir.to_string_lossy().into_owned(),
+            dlss_dir: paths.default_dlss_dir.to_string_lossy().into_owned(),
+            xess_dir: paths.default_xess_dir.to_string_lossy().into_owned(),
+            console: "series-x".to_string(),
+            resolution: "1920x1080".to_string(),
+            upscaler: "off".to_string(),
+            upscaler_mode: "native".to_string(),
+            scaling_mode: "1/1".to_string(),
+            fsr_version: "4".to_string(),
+            rt_mode: "on".to_string(),
+            graphics_preset: "default".to_string(),
+            sharpening: "off".to_string(),
+            frame_gen_mode: "off".to_string(),
+            fg_multiplier: 2,
+            anr_path: "auto".to_string(),
+            anr_scene_cut: true,
+            fps_cap: 60,
+            display_mode: "borderless".to_string(),
+            tearing: true,
+            vsync: false,
+            hdr: false,
+            ultrawide: false,
+            perf_overlay: true,
+            panel_scale: "100%".to_string(),
+            hide_pipeline_banner: false,
+            game_language: "auto".to_string(),
+            first_person: false,
+            first_person_fov: "default".to_string(),
+            draw_scale: "100%".to_string(),
+            crowd_density: "100%".to_string(),
+            traffic_density: "100%".to_string(),
+            depth_of_field: true,
+            vignette: true,
+            aim_vignette: true,
+            dark_edges: true,
+            heat_haze: true,
+            async_compute: true,
+            weather_fix: false,
+            subrender_workers: 8,
+            defer_lists: "auto".to_string(),
+            lazy_pipelines: false,
+            prepare_mode: "full".to_string(),
+            mip_bias: "auto".to_string(),
+            kept_mips_mb: 0,
+            card_budget_mb: 0,
+            dstorage_cache_gb: 0,
+            gpu_crash_diagnostics: false,
+            disable_native_mods: false,
+            ds_input: "auto".to_string(),
+            ds_triggers: true,
+            ds_trigger_strength: "strong".to_string(),
+            ds_haptics: true,
+            ds_lightbar: "dynamic".to_string(),
+            ultimate_edition: false,
+            bonus_content_pack: false,
+            antilag2: false,
+            even_pacing: true,
+            pipeline_wait_ms: 2,
+            pipeline_grace_frames: 90,
+            keep_drawn_pipelines: true,
+            keep_world_load: true,
+            audio_lock: true,
+            texture_at_cache: true,
+            copy_memo: true,
+            wait_spin_us: 25,
+            dstorage_staging_mb: 128,
+            process_priority: "above_normal".to_string(),
+            texture_detail: "full".to_string(),
+            stream_budget_mb: 0,
+            controls_mode: "auto".to_string(),
+            skip_intro: true,
+            extra_switches: String::new(),
+        }
+    }
+
+    pub fn normalize(mut self, paths: &LeoniPaths) -> Self {
+        let def = Self::defaults(paths);
+        self.schema_version = CONFIG_SCHEMA_VERSION;
+        if !ENGINE_MODES.contains(&self.engine_mode.as_str()) {
+            self.engine_mode = def.engine_mode;
+        }
+        if !CONSOLES.contains(&self.console.as_str()) {
+            self.console = def.console;
+        }
+        self.resolution = normalize_resolution(&self.resolution)
+            .unwrap_or(&def.resolution)
+            .to_string();
+        if !UPSCALERS.contains(&self.upscaler.as_str()) {
+            self.upscaler = def.upscaler;
+        }
+        if !UPSCALER_MODES.contains(&self.upscaler_mode.as_str()) {
+            self.upscaler_mode = def.upscaler_mode;
+        }
+        if !SCALING_MODES.contains(&self.scaling_mode.as_str()) {
+            self.scaling_mode = def.scaling_mode;
+        }
+        if !FSR_VERSIONS.contains(&self.fsr_version.as_str()) {
+            self.fsr_version = def.fsr_version;
+        }
+        if !RT_MODES.contains(&self.rt_mode.as_str()) {
+            self.rt_mode = def.rt_mode;
+        }
+        if !GRAPHICS_PRESETS.contains(&self.graphics_preset.as_str()) {
+            self.graphics_preset = def.graphics_preset;
+        }
+        if self.sharpening == "1.0" {
+            self.sharpening = "1".to_string();
+        }
+        if !SHARPENING_LEVELS.contains(&self.sharpening.as_str()) {
+            self.sharpening = def.sharpening;
+        }
+        if !FRAME_GEN_MODES.contains(&self.frame_gen_mode.as_str()) {
+            self.frame_gen_mode = def.frame_gen_mode;
+        }
+        if !FG_MULTIPLIERS.contains(&self.fg_multiplier) {
+            self.fg_multiplier = def.fg_multiplier;
+        }
+        if self.frame_gen_mode == "fsr" {
+            self.fg_multiplier = 2;
+        } else if matches!(self.frame_gen_mode.as_str(), "dlss" | "mvfg" | "xess")
+            && self.fg_multiplier > 4
+        {
+            self.fg_multiplier = 4;
+        }
+        if !ANR_PATHS.contains(&self.anr_path.as_str()) {
+            self.anr_path = def.anr_path;
+        }
+        if !FPS_CAPS.contains(&self.fps_cap) {
+            self.fps_cap = closest_fps_cap(self.fps_cap);
+        }
+        if !DISPLAY_MODES.contains(&self.display_mode.as_str()) {
+            self.display_mode = def.display_mode;
+        }
+        if !PANEL_SCALES.contains(&self.panel_scale.as_str()) {
+            self.panel_scale = def.panel_scale;
+        }
+        if !GAME_LANGUAGES.contains(&self.game_language.as_str()) {
+            self.game_language = def.game_language;
+        }
+        self.first_person_fov = normalize_first_person_fov(&self.first_person_fov);
+        if !DRAW_SCALES.contains(&self.draw_scale.as_str()) {
+            self.draw_scale = def.draw_scale;
+        }
+        if !DENSITY_SCALES.contains(&self.crowd_density.as_str()) {
+            self.crowd_density = def.crowd_density;
+        }
+        if !DENSITY_SCALES.contains(&self.traffic_density.as_str()) {
+            self.traffic_density = def.traffic_density;
+        }
+        self.subrender_workers = self.subrender_workers.clamp(5, 8);
+        if !DEFER_LIST_MODES.contains(&self.defer_lists.as_str()) {
+            self.defer_lists = def.defer_lists;
+        }
+        if !PREPARE_MODES.contains(&self.prepare_mode.as_str()) {
+            self.prepare_mode = def.prepare_mode;
+        }
+        self.mip_bias = normalize_mip_bias(&self.mip_bias);
+        self.kept_mips_mb = self.kept_mips_mb.min(8192);
+        if self.card_budget_mb != 0 {
+            self.card_budget_mb = self.card_budget_mb.clamp(2048, 24576);
+        }
+        self.dstorage_cache_gb = self.dstorage_cache_gb.min(64);
+        if !DS_INPUT_MODES.contains(&self.ds_input.as_str()) {
+            self.ds_input = def.ds_input;
+        }
+        if !DS_TRIGGER_STRENGTHS.contains(&self.ds_trigger_strength.as_str()) {
+            self.ds_trigger_strength = def.ds_trigger_strength;
+        }
+        if !DS_LIGHTBAR_MODES.contains(&self.ds_lightbar.as_str()) {
+            self.ds_lightbar = def.ds_lightbar;
+        }
+        if !TEXTURE_DETAILS.contains(&self.texture_detail.as_str()) {
+            self.texture_detail = def.texture_detail;
+        }
+        if !CONTROLS_MODES.contains(&self.controls_mode.as_str()) {
+            self.controls_mode = def.controls_mode;
+        }
+        if !PROCESS_PRIORITIES.contains(&self.process_priority.as_str()) {
+            self.process_priority = def.process_priority;
+        }
+        self.pipeline_wait_ms = self.pipeline_wait_ms.min(50);
+        self.pipeline_grace_frames = self.pipeline_grace_frames.min(300);
+        self.wait_spin_us = self.wait_spin_us.min(200);
+        self.dstorage_staging_mb = self.dstorage_staging_mb.clamp(32, 512);
+        if self.stream_budget_mb != 0 {
+            self.stream_budget_mb = self.stream_budget_mb.clamp(2048, 14336);
+        }
+        self.game_exe = self.game_exe.trim().to_string();
+        if self.game_exe.is_empty() {
+            self.game_exe = def.game_exe;
+        }
+        self.anr_dir = self.anr_dir.trim().to_string();
+        if self.anr_dir.is_empty() {
+            self.anr_dir = def.anr_dir;
+        }
+        self.fsr_dir = self.fsr_dir.trim().to_string();
+        if self.fsr_dir.is_empty() {
+            self.fsr_dir = def.fsr_dir;
+        }
+        self.dlss_dir = self.dlss_dir.trim().to_string();
+        if self.dlss_dir.is_empty() {
+            self.dlss_dir = def.dlss_dir;
+        }
+        self.xess_dir = self.xess_dir.trim().to_string();
+        if self.xess_dir.is_empty() {
+            self.xess_dir = def.xess_dir;
+        }
+        self.extra_switches = self.extra_switches.trim().to_string();
+        self
+    }
+
+    pub fn from_json_value(raw: &Value, paths: &LeoniPaths) -> Self {
+        let mut cfg = Self::defaults(paths);
+        let Some(obj) = raw.as_object() else {
+            return cfg;
+        };
+
+        // Migrate pre-v2 (Darner) config cleanly to defaults while keeping game_exe & anr_dir.
+        let version = obj.get("schema_version").and_then(Value::as_u64).unwrap_or(1);
+        if version < 2 {
+            if let Some(exe) = obj.get("game_exe").and_then(Value::as_str)
+                && !exe.trim().is_empty()
+            {
+                cfg.game_exe = exe.trim().to_string();
+            }
+            if let Some(dir) = obj.get("anr_dir").and_then(Value::as_str)
+                && !dir.trim().is_empty()
+            {
+                cfg.anr_dir = dir.trim().to_string();
+            }
+            return cfg.normalize(paths);
+        }
+
+        let get_str = |k: &str, cur: &mut String| {
+            if let Some(s) = obj.get(k).and_then(Value::as_str) {
+                *cur = s.to_string();
+            }
+        };
+        let get_bool = |k: &str, cur: &mut bool| {
+            if let Some(b) = obj.get(k).and_then(Value::as_bool) {
+                *cur = b;
+            }
+        };
+        let get_u32 = |k: &str, cur: &mut u32| {
+            if let Some(n) = obj.get(k).and_then(Value::as_u64)
+                && let Ok(v) = u32::try_from(n)
+            {
+                *cur = v;
+            }
+        };
+
+        get_str("engine_mode", &mut cfg.engine_mode);
+        get_str("preset", &mut cfg.preset);
+        get_str("game_exe", &mut cfg.game_exe);
+        get_str("anr_dir", &mut cfg.anr_dir);
+        get_str("fsr_dir", &mut cfg.fsr_dir);
+        get_str("dlss_dir", &mut cfg.dlss_dir);
+        get_str("xess_dir", &mut cfg.xess_dir);
+        get_str("console", &mut cfg.console);
+        get_str("resolution", &mut cfg.resolution);
+        get_str("upscaler", &mut cfg.upscaler);
+        get_str("upscaler_mode", &mut cfg.upscaler_mode);
+        get_str("scaling_mode", &mut cfg.scaling_mode);
+        get_str("fsr_version", &mut cfg.fsr_version);
+        get_str("rt_mode", &mut cfg.rt_mode);
+        get_str("graphics_preset", &mut cfg.graphics_preset);
+        get_str("sharpening", &mut cfg.sharpening);
+        get_str("frame_gen_mode", &mut cfg.frame_gen_mode);
+        get_u32("fg_multiplier", &mut cfg.fg_multiplier);
+        get_str("anr_path", &mut cfg.anr_path);
+        get_bool("anr_scene_cut", &mut cfg.anr_scene_cut);
+        get_u32("fps_cap", &mut cfg.fps_cap);
+        get_str("display_mode", &mut cfg.display_mode);
+        get_bool("tearing", &mut cfg.tearing);
+        get_bool("vsync", &mut cfg.vsync);
+        get_bool("hdr", &mut cfg.hdr);
+        get_bool("ultrawide", &mut cfg.ultrawide);
+        get_bool("perf_overlay", &mut cfg.perf_overlay);
+        get_str("panel_scale", &mut cfg.panel_scale);
+        get_bool("hide_pipeline_banner", &mut cfg.hide_pipeline_banner);
+        get_str("game_language", &mut cfg.game_language);
+        get_bool("first_person", &mut cfg.first_person);
+        get_str("first_person_fov", &mut cfg.first_person_fov);
+        get_str("draw_scale", &mut cfg.draw_scale);
+        get_str("crowd_density", &mut cfg.crowd_density);
+        get_str("traffic_density", &mut cfg.traffic_density);
+        get_bool("depth_of_field", &mut cfg.depth_of_field);
+        get_bool("vignette", &mut cfg.vignette);
+        get_bool("aim_vignette", &mut cfg.aim_vignette);
+        get_bool("dark_edges", &mut cfg.dark_edges);
+        get_bool("heat_haze", &mut cfg.heat_haze);
+        get_bool("async_compute", &mut cfg.async_compute);
+        get_bool("weather_fix", &mut cfg.weather_fix);
+        get_u32("subrender_workers", &mut cfg.subrender_workers);
+        get_str("defer_lists", &mut cfg.defer_lists);
+        get_bool("lazy_pipelines", &mut cfg.lazy_pipelines);
+        get_str("prepare_mode", &mut cfg.prepare_mode);
+        get_str("mip_bias", &mut cfg.mip_bias);
+        get_u32("kept_mips_mb", &mut cfg.kept_mips_mb);
+        get_u32("card_budget_mb", &mut cfg.card_budget_mb);
+        get_u32("dstorage_cache_gb", &mut cfg.dstorage_cache_gb);
+        get_bool("gpu_crash_diagnostics", &mut cfg.gpu_crash_diagnostics);
+        get_bool("disable_native_mods", &mut cfg.disable_native_mods);
+        get_str("ds_input", &mut cfg.ds_input);
+        get_bool("ds_triggers", &mut cfg.ds_triggers);
+        get_str("ds_trigger_strength", &mut cfg.ds_trigger_strength);
+        get_bool("ds_haptics", &mut cfg.ds_haptics);
+        get_str("ds_lightbar", &mut cfg.ds_lightbar);
+        get_bool("ultimate_edition", &mut cfg.ultimate_edition);
+        get_bool("bonus_content_pack", &mut cfg.bonus_content_pack);
+        get_bool("antilag2", &mut cfg.antilag2);
+        get_bool("even_pacing", &mut cfg.even_pacing);
+        get_u32("pipeline_wait_ms", &mut cfg.pipeline_wait_ms);
+        get_u32("pipeline_grace_frames", &mut cfg.pipeline_grace_frames);
+        get_bool("keep_drawn_pipelines", &mut cfg.keep_drawn_pipelines);
+        get_bool("keep_world_load", &mut cfg.keep_world_load);
+        get_bool("audio_lock", &mut cfg.audio_lock);
+        get_bool("texture_at_cache", &mut cfg.texture_at_cache);
+        get_bool("copy_memo", &mut cfg.copy_memo);
+        get_u32("wait_spin_us", &mut cfg.wait_spin_us);
+        get_u32("dstorage_staging_mb", &mut cfg.dstorage_staging_mb);
+        get_str("process_priority", &mut cfg.process_priority);
+        get_str("texture_detail", &mut cfg.texture_detail);
+        get_u32("stream_budget_mb", &mut cfg.stream_budget_mb);
+        get_str("controls_mode", &mut cfg.controls_mode);
+        get_bool("skip_intro", &mut cfg.skip_intro);
+        get_str("extra_switches", &mut cfg.extra_switches);
+
+        cfg.normalize(paths)
+    }
+
+    pub fn load(paths: &LeoniPaths) -> Self {
+        let Ok(text) = fs::read_to_string(&paths.config_path) else {
+            return Self::defaults(paths);
+        };
+        let Ok(raw) = serde_json::from_str::<Value>(&text) else {
+            return Self::defaults(paths);
+        };
+        Self::from_json_value(&raw, paths)
+    }
+
+    pub fn load_or_optimize(paths: &LeoniPaths, hw: &HardwareProfile) -> Self {
+        if paths.config_path.is_file() {
+            return Self::load(paths);
+        }
+        Self::defaults(paths).auto_optimize(hw, paths)
+    }
+
+    pub fn save(&self, paths: &LeoniPaths) -> std::io::Result<()> {
+        let clean = self.clone().normalize(paths);
+        if let Some(parent) = paths.config_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut json = serde_json::to_string_pretty(&clean)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        json.push('\n');
+        fs::write(&paths.config_path, json)
+    }
+
+    /// Tunes engine routing, resolution, upscaler, VRAM caps, CPU threads, and
+    /// anti-stutter budgets automatically for the detected PC hardware.
+    pub fn auto_optimize(&self, hw: &HardwareProfile, paths: &LeoniPaths) -> Self {
+        let mut c = self.clone();
+        c.preset = "auto-recommended".to_string();
+        c.engine_mode = "auto".to_string();
+
+        // Match primary display bounds so DXGI borderless flip never becomes oversized.
+        let tier = hw.device_tier();
+        let fitted = if tier == DeviceTier::HandheldIgpu {
+            "1280x720"
+        } else {
+            fit_resolution_to_monitor(hw.monitor_width, hw.monitor_height)
+        };
+        c.resolution = fitted.to_string();
+        c.ultrawide = fitted == "3440x1440";
+
+        let (res_w, _) = resolution_dimensions(fitted);
+        let high_res = res_w >= 2560;
+        let low_vram = tier <= DeviceTier::Entry;
+
+        // Match monitor refresh rate to nearest supported cap.
+        c.fps_cap = match hw.monitor_hz {
+            0..=62 => 60,
+            63..=100 => 90,
+            101..=130 => 120,
+            131..=180 => 144,
+            _ => 240,
+        };
+
+        // 5-tier device classification: console target, texture detail, and stream budget.
+        match tier {
+            DeviceTier::HandheldIgpu => {
+                c.console = "series-s".to_string();
+                c.texture_detail = "2 levels down".to_string();
+                c.stream_budget_mb = 4096;
+                c.kept_mips_mb = 256;
+                c.graphics_preset = "low".to_string();
+            }
+            DeviceTier::Entry => {
+                c.console = "series-s".to_string();
+                c.texture_detail = "1 level down".to_string();
+                c.stream_budget_mb = 5632;
+                c.kept_mips_mb = 512;
+                c.graphics_preset = "medium".to_string();
+            }
+            DeviceTier::Mid => {
+                c.console = "series-x".to_string();
+                c.texture_detail = "full".to_string();
+                c.stream_budget_mb = 0;
+                c.kept_mips_mb = 1024;
+                c.graphics_preset = "default".to_string();
+            }
+            DeviceTier::High | DeviceTier::Flagship => {
+                c.console = "series-x".to_string();
+                c.texture_detail = "full".to_string();
+                c.stream_budget_mb = 0;
+                c.kept_mips_mb = 0;
+                c.graphics_preset = "default".to_string();
+            }
+        }
+
+        // GPU-vendor-aware upscaler selection.
+        c.scaling_mode = "1/1".to_string();
+        c.sharpening = "0.2".to_string();
+        match hw.gpu_vendor {
+            GpuVendor::Nvidia => {
+                if hw.supports_dlss_sr() {
+                    c.upscaler = "dlss".to_string();
+                    c.upscaler_mode = if high_res || low_vram {
+                        "quality".to_string()
+                    } else {
+                        "ultra quality".to_string()
+                    };
+                } else {
+                    c.upscaler = "fsr".to_string();
+                    c.fsr_version = "3".to_string();
+                    c.upscaler_mode = "quality".to_string();
+                }
+                c.async_compute = true;
+            }
+            GpuVendor::Amd => {
+                c.upscaler = "fsr".to_string();
+                c.fsr_version = if hw.supports_fsr4() {
+                    "4".to_string()
+                } else {
+                    "3".to_string()
+                };
+                c.upscaler_mode = if high_res || low_vram {
+                    "quality".to_string()
+                } else {
+                    "ultra quality".to_string()
+                };
+                c.async_compute = true;
+            }
+            GpuVendor::Intel | GpuVendor::Other => {
+                c.upscaler = "fsr".to_string();
+                c.fsr_version = "3".to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.async_compute = true;
+            }
+        }
+
+        // Clean low-latency baseline: Hardware RT On (required for stability), FG Off by default.
+        c.rt_mode = "on".to_string();
+        c.frame_gen_mode = "off".to_string();
+        c.fg_multiplier = 2;
+        c.anr_path = "auto".to_string();
+        c.anr_scene_cut = true;
+        c.antilag2 = false;
+        c.tearing = true;
+        c.vsync = false;
+        c.perf_overlay = true;
+
+        // CPU core count & system RAM tuning.
+        c.subrender_workers = match hw.cpu_physical_cores {
+            0..=4 => 5,
+            5..=6 => 6,
+            7..=8 => 7,
+            _ => 8,
+        };
+        c.defer_lists = match hw.cpu_physical_cores {
+            0..=6 => "0".to_string(),
+            7..=10 => "auto".to_string(),
+            _ => "1".to_string(),
+        };
+        c.dstorage_staging_mb = if hw.ram_total_mb >= 28_672 {
+            256
+        } else if hw.ram_total_mb >= 15_360 {
+            128
+        } else {
+            64
+        };
+        c.process_priority = "above_normal".to_string();
+
+        // LEONI-AMD anti-stutter & pacing defaults.
+        c.even_pacing = true;
+        c.pipeline_wait_ms = 2;
+        c.pipeline_grace_frames = 90;
+        c.keep_drawn_pipelines = true;
+        c.keep_world_load = true;
+        c.audio_lock = true;
+        c.texture_at_cache = true;
+        c.copy_memo = true;
+        c.wait_spin_us = 25;
+
+        c.normalize(paths)
+    }
+
+    pub fn apply_preset_for(
+        &self,
+        preset_key: &str,
+        hw: &HardwareProfile,
+        paths: &LeoniPaths,
+    ) -> Self {
+        if preset_key == "auto-recommended" {
+            return self.auto_optimize(hw, paths);
+        }
+        let def = Self::defaults(paths);
+        let mut c = self.clone();
+        let best_upscaler = if hw.supports_dlss_sr() { "dlss" } else { "fsr" };
+        let best_fsr_ver = if hw.gpu_vendor == GpuVendor::Amd && !hw.supports_fsr4() {
+            "3"
+        } else if hw.gpu_vendor == GpuVendor::Intel || hw.gpu_vendor == GpuVendor::Other {
+            "3"
+        } else {
+            "4"
+        };
+        let best_fg = if hw.supports_dlss_fg() { "dlss" } else { "anr" };
+        let reset_tuning = |c: &mut LeoniConfig| {
+            c.anr_path = def.anr_path.clone();
+            c.anr_scene_cut = def.anr_scene_cut;
+            c.antilag2 = def.antilag2;
+            c.even_pacing = def.even_pacing;
+            c.pipeline_wait_ms = def.pipeline_wait_ms;
+            c.pipeline_grace_frames = def.pipeline_grace_frames;
+            c.keep_drawn_pipelines = def.keep_drawn_pipelines;
+            c.keep_world_load = def.keep_world_load;
+            c.audio_lock = def.audio_lock;
+            c.texture_at_cache = def.texture_at_cache;
+            c.copy_memo = def.copy_memo;
+            c.wait_spin_us = def.wait_spin_us;
+            c.dstorage_staging_mb = if hw.ram_total_mb >= 28_672 { 256 } else { 128 };
+            c.subrender_workers = match hw.cpu_physical_cores {
+                0..=4 => 5,
+                5..=6 => 6,
+                7..=8 => 7,
+                _ => 8,
+            };
+            c.defer_lists = match hw.cpu_physical_cores {
+                0..=6 => "0".to_string(),
+                7..=10 => "auto".to_string(),
+                _ => "1".to_string(),
+            };
+            c.process_priority = def.process_priority.clone();
+            c.texture_detail = def.texture_detail.clone();
+            c.stream_budget_mb = def.stream_budget_mb;
+            c.rt_mode = "on".to_string();
+        };
+        match preset_key {
+            "series-x-1080-balanced" | "series-x-1080-rdna2-smooth" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "ultra quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+                c.pipeline_wait_ms = 2;
+            }
+            "series-x-1080-fluid-fg" | "series-x-1080-rdna2-anr2x" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "ultra quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = best_fg.to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+                c.pipeline_wait_ms = 2;
+            }
+            "series-x-1080-native" | "series-x-1080-native-fast" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = "off".to_string();
+                c.upscaler_mode = "native".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = if preset_key == "series-x-1080-native-fast" {
+                    "cpu_boost".to_string()
+                } else {
+                    "default".to_string()
+                };
+                c.sharpening = "off".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 60;
+            }
+            "series-x-1080-anr2x" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "native".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "anr".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+            }
+            "series-x-1080-anr3x" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "native".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "anr".to_string();
+                c.fg_multiplier = 3;
+                c.fps_cap = 120;
+            }
+            "series-x-1440-sharp" | "series-x-1080-fsr4-quality" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = if preset_key == "series-x-1440-sharp" {
+                    "2560x1440".to_string()
+                } else {
+                    "1920x1080".to_string()
+                };
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+            }
+            "series-x-1440-fluid-fg" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "2560x1440".to_string();
+                c.ultrawide = false;
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = best_fg.to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+            }
+            "series-x-uw1440-sharp" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "3440x1440".to_string();
+                c.ultrawide = true;
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+            }
+            "series-s-720-handheld" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-s".to_string();
+                c.resolution = "1280x720".to_string();
+                c.ultrawide = false;
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "low".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 60;
+                c.texture_detail = "2 levels down".to_string();
+                c.stream_budget_mb = 4096;
+            }
+            "series-x-1440-native" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "2560x1440".to_string();
+                c.upscaler = "off".to_string();
+                c.upscaler_mode = "native".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "off".to_string();
+                c.frame_gen_mode = "off".to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 60;
+            }
+            "series-x-4k-upscaled" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-x".to_string();
+                c.resolution = "3840x2160".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "balanced".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = best_fg.to_string();
+                c.fg_multiplier = 2;
+                c.fps_cap = 120;
+            }
+            "series-s-1080-light" | "series-s-1080-anr2x" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "series-s".to_string();
+                c.resolution = "1920x1080".to_string();
+                c.upscaler = best_upscaler.to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "medium".to_string();
+                c.sharpening = "0.2".to_string();
+                c.frame_gen_mode = if preset_key == "series-s-1080-anr2x" {
+                    "anr".to_string()
+                } else {
+                    "off".to_string()
+                };
+                c.fg_multiplier = 2;
+                c.fps_cap = 60;
+                c.texture_detail = "1 level down".to_string();
+                c.stream_budget_mb = 5632;
+            }
+            _ => return c,
+        }
+        c.normalize(paths)
+    }
+
+    pub fn effective_upscaler_for(&self, engine: ActiveEngine) -> &'static str {
+        let up = match self.upscaler.as_str() {
+            "dlss" => "dlss",
+            "xess" if engine == ActiveEngine::Nvidia => "xess",
+            "xess" => "fsr",
+            "fsr" => "fsr",
+            _ if self.frame_gen_mode == "dlss" => "dlss",
+            _ if self.frame_gen_mode == "xess" && engine == ActiveEngine::Nvidia => "xess",
+            _ if self.frame_gen_mode != "off" => "fsr",
+            _ => "off",
+        };
+        up
+    }
+}
+
+fn closest_fps_cap(fps: u32) -> u32 {
+    *FPS_CAPS
+        .iter()
+        .min_by_key(|&&c| c.abs_diff(fps))
+        .unwrap_or(&60)
+}
+
+pub fn normalize_resolution(res: &str) -> Option<&'static str> {
+    let trimmed = res.trim();
+    if trimmed.eq_ignore_ascii_case("1080") {
+        return Some("1920x1080");
+    }
+    if trimmed.eq_ignore_ascii_case("1440") {
+        return Some("2560x1440");
+    }
+    if trimmed.eq_ignore_ascii_case("4k") || trimmed.eq_ignore_ascii_case("2160") {
+        return Some("3840x2160");
+    }
+    RESOLUTIONS
+        .iter()
+        .copied()
+        .find(|cand| cand.eq_ignore_ascii_case(trimmed))
+}
+
+fn normalize_first_person_fov(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+        return "default".to_string();
+    }
+    if let Ok(deg) = trimmed.parse::<u32>()
+        && (70..=120).contains(&deg)
+    {
+        return deg.to_string();
+    }
+    "default".to_string()
+}
+
+fn normalize_mip_bias(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("auto")
+        || trimmed.eq_ignore_ascii_case("default")
+    {
+        return "auto".to_string();
+    }
+    if let Ok(val) = trimmed.parse::<f32>()
+        && val.is_finite()
+        && (-4.0..=4.0).contains(&val)
+    {
+        // Format cleanly without trailing noise (-0.5 -> "-0.5", 0.0 -> "0")
+        let rounded = (val * 100.0).round() / 100.0;
+        if rounded == 0.0 {
+            return "0".to_string();
+        }
+        return format!("{rounded}");
+    }
+    "auto".to_string()
+}
+
+pub fn resolution_dimensions(res: &str) -> (u32, u32) {
+    let canonical = normalize_resolution(res).unwrap_or("1920x1080");
+    if let Some((w, h)) = canonical.split_once('x')
+        && let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>())
+    {
+        return (w, h);
+    }
+    (1920, 1080)
+}
+
+#[allow(dead_code)]
+pub fn upscaler_mode_scale(mode: &str) -> &'static str {
+    match mode {
+        "ultra quality" => "0.77",
+        "quality" => "0.667",
+        "balanced" => "0.58",
+        "performance" => "0.5",
+        _ => "1.0",
+    }
+}
+
+#[allow(dead_code)]
+pub fn texture_detail_drop(detail: &str) -> &'static str {
+    match detail {
+        "1 level down" => "1",
+        "2 levels down" => "2",
+        _ => "0",
+    }
+}
+
+pub fn parse_extra_switches(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for part in text.split([';', '\r', '\n']) {
+        let trimmed = part.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = trimmed.split_once('=') {
+            let key = k.trim();
+            let val = v.trim();
+            if !key.is_empty() {
+                out.push((key.to_string(), val.to_string()));
+            }
+        }
+    }
+    out
+}
+
+pub fn build_env_vars(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> Vec<(String, String)> {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let mut order: Vec<String> = Vec::new();
+    let mut map: BTreeMap<String, String> = BTreeMap::new();
+
+    let mut set = |k: &str, v: String| {
+        if !map.contains_key(k) {
+            order.push(k.to_string());
+        }
+        map.insert(k.to_string(), v);
+    };
+
+    // Pass installation paths and launch-only flags via LEONI_* env vars.
+    // F10-editable display, scaling, frame-gen, camera, world, and HUD options sync
+    // into settings.ini, menu_style.ini, and nr_fg.ini so F10 stays live and editable.
+    set(
+        "LEONI_CACHE_DIR",
+        paths.shader_cache_dir.to_string_lossy().into_owned(),
+    );
+    set(
+        "LEONI_DATA_DIR",
+        paths.data_dir.to_string_lossy().into_owned(),
+    );
+    set(
+        "LEONI_SHADER_REPLACE",
+        paths
+            .shader_replace_dir_for(engine)
+            .to_string_lossy()
+            .into_owned(),
+    );
+    set("LEONI_FSR_PATH", c.fsr_dir.clone());
+    set("LEONI_ANR_PATH", c.anr_dir.clone());
+    if !c.dlss_dir.is_empty()
+        && (c.upscaler == "dlss"
+            || c.frame_gen_mode == "dlss"
+            || engine == ActiveEngine::Nvidia
+            || Path::new(&c.dlss_dir).is_dir())
+    {
+        set("LEONI_DLSS_PATH", c.dlss_dir.clone());
+    }
+    if paths.controls_ini_path.is_file() {
+        set(
+            "LEONI_CONTROLS_INI",
+            paths.controls_ini_path.to_string_lossy().into_owned(),
+        );
+    }
+    if c.process_priority != "normal" {
+        set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
+    }
+
+    // Shared flags supported by both LEONI-AMD v2.0.2 and LEONI-NVIDIA v2.0.2
+    if c.weather_fix {
+        set("LEONI_WEATHER_FIX", "1".to_string());
+    }
+    if c.subrender_workers != 8 {
+        set("LEONI_SUBRENDER_WORKERS", c.subrender_workers.to_string());
+    }
+    if c.kept_mips_mb > 0 {
+        set("LEONI_KEPT_MIPS_MB", c.kept_mips_mb.to_string());
+    }
+    if c.gpu_crash_diagnostics {
+        set("LEONI_D3D12_DRED", "1".to_string());
+    }
+    if c.disable_native_mods {
+        set("LEONI_NO_MODS", "1".to_string());
+    }
+    if !c.ds_triggers {
+        set("LEONI_DS_TRIGGERS", "0".to_string());
+    }
+    if !c.ds_haptics {
+        set("LEONI_DS_HAPTICS", "0".to_string());
+    }
+    if c.ds_lightbar != "dynamic" {
+        set("LEONI_DS_LIGHTBAR", c.ds_lightbar.clone());
+    }
+
+    match engine {
+        ActiveEngine::Amd => {
+            if c.fsr_version != "auto" {
+                set("LEONI_FSR_VERSION", c.fsr_version.clone());
+            }
+            if c.even_pacing {
+                set("LEONI_EVEN_PACING", "1".to_string());
+            }
+            if c.pipeline_wait_ms > 0 {
+                set("LEONI_PIPELINE_WAIT_MS", c.pipeline_wait_ms.to_string());
+            }
+            set(
+                "LEONI_KEEP_DRAWN_PIPELINES",
+                if c.keep_drawn_pipelines { "1" } else { "0" }.to_string(),
+            );
+            set(
+                "LEONI_KEEP_WORLD_LOAD",
+                if c.keep_world_load { "1" } else { "0" }.to_string(),
+            );
+            if c.audio_lock {
+                set("LEONI_AUDIO_LOCK", "1".to_string());
+            }
+            if c.texture_at_cache {
+                set("LEONI_TEXTURE_AT_CACHE", "1".to_string());
+            }
+            if c.copy_memo {
+                set("LEONI_COPY_MEMO", "1".to_string());
+            }
+            if c.wait_spin_us > 0 {
+                set("LEONI_WAIT_SPIN_US", c.wait_spin_us.to_string());
+            }
+            set(
+                "LEONI_DSTORAGE_STAGING_MB",
+                c.dstorage_staging_mb.to_string(),
+            );
+        }
+        ActiveEngine::Nvidia => {
+            if !c.xess_dir.is_empty()
+                && (c.upscaler == "xess"
+                    || c.frame_gen_mode == "xess"
+                    || Path::new(&c.xess_dir).is_dir())
+            {
+                set("LEONI_XESS_PATH", c.xess_dir.clone());
+            }
+            if c.frame_gen_mode == "xess" {
+                set("LEONI_XESS_FG", c.fg_multiplier.clamp(2, 4).to_string());
+            }
+            set("LEONI_DEFER_LISTS", c.defer_lists.clone());
+            if c.vsync {
+                set("LEONI_VSYNC", "1".to_string());
+            }
+            if c.ultrawide {
+                set("LEONI_ULTRAWIDE", "1".to_string());
+            }
+            if c.hide_pipeline_banner {
+                set("LEONI_HIDE_PIPELINE_BANNER", "1".to_string());
+            }
+            if c.game_language != "auto" {
+                set("LEONI_GAME_LANGUAGE", c.game_language.clone());
+            }
+            if !c.async_compute {
+                set("LEONI_ASYNC_COMPUTE", "0".to_string());
+            }
+            if c.lazy_pipelines {
+                set("LEONI_LAZY_PIPELINES", "1".to_string());
+            }
+            if c.mip_bias != "auto" {
+                set("LEONI_MIP_BIAS", c.mip_bias.clone());
+            }
+            if c.dstorage_cache_gb > 0 {
+                set("LEONI_DSTORAGE_CACHE_GB", c.dstorage_cache_gb.to_string());
+            }
+            match c.ds_input.as_str() {
+                "native" => {
+                    set("LEONI_DUALSENSE", "native".to_string());
+                    set("LEONI_DS_SDL", "0".to_string());
+                }
+                "sdl" => {
+                    set("LEONI_DUALSENSE", "auto".to_string());
+                    set("LEONI_DS_SDL", "1".to_string());
+                }
+                _ => {}
+            }
+            if c.ds_trigger_strength != "strong" {
+                set("LEONI_DS_TRIGGER_STRENGTH", c.ds_trigger_strength.clone());
+            }
+            let mut owned = Vec::new();
+            if c.ultimate_edition {
+                owned.push("9PN4LLBR8RCH");
+            }
+            if c.bonus_content_pack {
+                owned.push("9PLVSSH8849X");
+            }
+            if !owned.is_empty() {
+                set("LEONI_OWNED", owned.join(","));
+            }
+        }
+    }
+
+    for (k, v) in parse_extra_switches(&c.extra_switches) {
+        set(&k, v);
+    }
+
+    order
+        .into_iter()
+        .filter_map(|k| map.remove(&k).map(|v| (k, v)))
+        .collect()
+}
+
+pub fn build_command(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> Vec<String> {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let mut cmd = vec![
+        paths
+            .runtime_exe_for(engine)
+            .to_string_lossy()
+            .into_owned(),
+        "run".to_string(),
+        c.game_exe.clone(),
+        "--execute".to_string(),
+    ];
+    if c.stream_budget_mb > 0 {
+        cmd.push("--stream-budget".to_string());
+        cmd.push(c.stream_budget_mb.to_string());
+    }
+    if c.card_budget_mb > 0 {
+        cmd.push("--card-budget".to_string());
+        cmd.push(c.card_budget_mb.to_string());
+    }
+    if c.skip_intro {
+        cmd.push("--".to_string());
+        cmd.push("-skipToIIS".to_string());
+    }
+    cmd
+}
+
+pub fn build_prewarm_command(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> Vec<String> {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let exe = paths
+        .runtime_exe_for(engine)
+        .to_string_lossy()
+        .into_owned();
+    let game_dir = Path::new(&c.game_exe)
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_string_lossy()
+        .into_owned();
+    match engine {
+        ActiveEngine::Amd => {
+            let jobs = hw.cpu_logical_threads.clamp(4, 16).to_string();
+            vec![
+                exe,
+                "translate".to_string(),
+                game_dir,
+                "--pipelines".to_string(),
+                "--jobs".to_string(),
+                jobs,
+            ]
+        }
+        ActiveEngine::Nvidia => vec![
+            exe,
+            "prepare-shaders".to_string(),
+            game_dir,
+            "--prepare-mode".to_string(),
+            c.prepare_mode,
+        ],
+    }
+}
+
+pub fn format_command_preview(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> String {
+    let env_vars = build_env_vars(cfg, paths, hw);
+    let cmd = build_command(cfg, paths, hw);
+    let mut lines = Vec::with_capacity(env_vars.len() + 2);
+    for (k, v) in env_vars {
+        lines.push(format!("{k}={v}"));
+    }
+    lines.push(String::new());
+    let joined = cmd
+        .iter()
+        .map(|arg| {
+            if arg.contains(' ') {
+                format!("\"{arg}\"")
+            } else {
+                arg.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    lines.push(joined);
+    lines.join("\n")
+}
+
+pub fn sync_nr_fg_ini(cfg: &LeoniConfig, paths: &LeoniPaths) -> std::io::Result<Option<PathBuf>> {
+    let c = cfg.clone().normalize(paths);
+    let ini_path = PathBuf::from(&c.anr_dir).join("nr_fg.ini");
+    let Some(parent) = ini_path.parent() else {
+        return Ok(None);
+    };
+    if !parent.is_dir() {
+        return Ok(None);
+    }
+    let content = format!(
+        "; ANR FG V.B20 (Apex Neural Rendering) - managed by PROJECT LEONI\n\
+         build = user\n\
+         path = {}\n\
+         model_size = auto\n\
+         model_note = ANR FG\n\
+         nits_per_unit = 80\n\
+         max_generated = 5\n\
+         scene_cut = {}\n",
+        c.anr_path,
+        if c.anr_scene_cut { 1 } else { 0 }
+    );
+    fs::write(&ini_path, content)?;
+    Ok(Some(ini_path))
+}
+
+const CPU_BOOST_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "0.5"),
+    ("small_cull_threshold", "2"),
+    ("grass_lod", "0.5"),
+    ("vehicle_hd_count", "2"),
+    ("vehicle_lod_bias", "-0.5"),
+    ("tree_quality", "low"),
+    ("tree_tessellation_enabled", "off"),
+    ("tessellation", "low"),
+    ("imposter_quality", "low"),
+    ("damage_models_enabled", "off"),
+    ("hair_simulation_quality", "low"),
+    ("water_simulation_quality", "low"),
+    ("water_surface_wave_sim_quality", "low"),
+    ("particle_quality", "low"),
+    ("bvh_quality", "low"),
+    ("rt_directional_shadows", "low"),
+    ("rt_local_shadows", "low"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "off"),
+    ("directional_shadow_quality", "medium"),
+    ("local_shadow_quality", "low"),
+    ("shadow_grass_shadows", "low"),
+    ("shadow_long_shadows", "off"),
+    ("shadow_particle_shadows", "off"),
+];
+
+const UQ_SMOOTH_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "0.5"),
+    ("small_cull_threshold", "2"),
+    ("grass_lod", "0.5"),
+    ("vehicle_hd_count", "2"),
+    ("vehicle_lod_bias", "-0.5"),
+    ("tree_quality", "low"),
+    ("tree_tessellation_enabled", "off"),
+    ("tessellation", "low"),
+    ("imposter_quality", "low"),
+    ("damage_models_enabled", "off"),
+    ("hair_simulation_quality", "low"),
+    ("hair_gpu_memory_budget", "low"),
+    ("fur_display_quality", "low"),
+    ("particle_quality", "low"),
+    ("decal_quality", "medium"),
+    ("deepsurface_quality", "low"),
+    ("global_illumination_quality", "medium"),
+    ("lighting_quality", "medium"),
+    ("reflection_quality", "medium"),
+    ("mirror_quality", "low"),
+    ("ssro_sample_count", "1"),
+    ("subsurface_scatter_quality", "medium"),
+    ("alpha_transmission", "medium"),
+    ("pom_quality", "low"),
+    ("timecycle_quality", "medium"),
+    ("bvh_quality", "low"),
+    ("rt_directional_shadows", "low"),
+    ("rt_local_shadows", "low"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "off"),
+    ("directional_shadow_quality", "medium"),
+    ("local_shadow_quality", "low"),
+    ("shadow_soft_shadows", "low"),
+    ("shadow_grass_shadows", "low"),
+    ("shadow_alpha_shadow_quality", "low"),
+    ("shadow_alpha_tinted_shadows", "off"),
+    ("shadow_long_shadows", "off"),
+    ("shadow_particle_shadows", "off"),
+    ("directional_screen_space_shadow_quality", "0"),
+    ("world_height_shadow_quality", "0"),
+    ("water_quality", "medium"),
+    ("water_lighting_quality", "medium"),
+    ("water_reflection_res_x", "512"),
+    ("water_reflection_res_y", "256"),
+    ("water_reflection_ssr", "off"),
+    ("water_simulation_quality", "low"),
+    ("water_surface_wave_sim_quality", "low"),
+    ("water_tessellation_quality", "low"),
+    ("volumetrics_quality", "low"),
+    ("volumetrics_lighting_quality", "low"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+];
+
+const LOW_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "0.5"),
+    ("small_cull_threshold", "2"),
+    ("grass_lod", "0.25"),
+    ("vehicle_hd_count", "1"),
+    ("vehicle_lod_bias", "-1"),
+    ("tree_quality", "low"),
+    ("tree_tessellation_enabled", "off"),
+    ("tessellation", "low"),
+    ("imposter_quality", "low"),
+    ("damage_models_enabled", "off"),
+    ("hair_simulation_quality", "low"),
+    ("hair_gpu_memory_budget", "low"),
+    ("fur_display_quality", "low"),
+    ("particle_quality", "low"),
+    ("decal_quality", "low"),
+    ("deepsurface_quality", "low"),
+    ("global_illumination_quality", "low"),
+    ("lighting_quality", "low"),
+    ("reflection_quality", "low"),
+    ("mirror_quality", "low"),
+    ("ssro_sample_count", "1"),
+    ("subsurface_scatter_quality", "low"),
+    ("alpha_transmission", "low"),
+    ("pom_quality", "low"),
+    ("timecycle_quality", "low"),
+    ("bvh_quality", "low"),
+    ("rt_directional_shadows", "low"),
+    ("rt_local_shadows", "low"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "off"),
+    ("directional_shadow_quality", "low"),
+    ("local_shadow_quality", "low"),
+    ("shadow_soft_shadows", "low"),
+    ("shadow_grass_shadows", "low"),
+    ("shadow_alpha_shadow_quality", "low"),
+    ("shadow_alpha_tinted_shadows", "off"),
+    ("shadow_long_shadows", "off"),
+    ("shadow_particle_shadows", "off"),
+    ("directional_screen_space_shadow_quality", "0"),
+    ("world_height_shadow_quality", "0"),
+    ("water_quality", "low"),
+    ("water_lighting_quality", "low"),
+    ("water_reflection_res_x", "256"),
+    ("water_reflection_res_y", "128"),
+    ("water_reflection_ssr", "off"),
+    ("water_simulation_quality", "low"),
+    ("water_surface_wave_sim_quality", "low"),
+    ("water_tessellation_quality", "low"),
+    ("volumetrics_quality", "low"),
+    ("volumetrics_lighting_quality", "low"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+    ("texture_streaming_quality", "low"),
+    ("texture_upgrades_a_frame", "2"),
+    ("decoration_texture_shift", "2"),
+    ("people_texture_limit", "low"),
+    ("people_props_texture_limit", "low"),
+    ("vehicle_texture_limit", "low"),
+    ("weapon_texture_limit", "low"),
+];
+
+const MEDIUM_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "0.75"),
+    ("small_cull_threshold", "1"),
+    ("grass_lod", "0.75"),
+    ("vehicle_hd_count", "2"),
+    ("vehicle_lod_bias", "0"),
+    ("tree_quality", "medium"),
+    ("tree_tessellation_enabled", "off"),
+    ("tessellation", "medium"),
+    ("imposter_quality", "medium"),
+    ("damage_models_enabled", "on"),
+    ("hair_simulation_quality", "medium"),
+    ("hair_gpu_memory_budget", "medium"),
+    ("fur_display_quality", "medium"),
+    ("particle_quality", "medium"),
+    ("decal_quality", "medium"),
+    ("deepsurface_quality", "medium"),
+    ("global_illumination_quality", "medium"),
+    ("lighting_quality", "medium"),
+    ("reflection_quality", "medium"),
+    ("mirror_quality", "medium"),
+    ("ssro_sample_count", "2"),
+    ("subsurface_scatter_quality", "medium"),
+    ("alpha_transmission", "medium"),
+    ("pom_quality", "medium"),
+    ("timecycle_quality", "medium"),
+    ("bvh_quality", "medium"),
+    ("rt_directional_shadows", "medium"),
+    ("rt_local_shadows", "medium"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "on"),
+    ("directional_shadow_quality", "medium"),
+    ("local_shadow_quality", "medium"),
+    ("shadow_soft_shadows", "medium"),
+    ("shadow_grass_shadows", "medium"),
+    ("shadow_alpha_shadow_quality", "medium"),
+    ("shadow_alpha_tinted_shadows", "off"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "off"),
+    ("directional_screen_space_shadow_quality", "1"),
+    ("world_height_shadow_quality", "1"),
+    ("water_quality", "medium"),
+    ("water_lighting_quality", "medium"),
+    ("water_reflection_res_x", "512"),
+    ("water_reflection_res_y", "256"),
+    ("water_reflection_ssr", "on"),
+    ("water_simulation_quality", "medium"),
+    ("water_surface_wave_sim_quality", "medium"),
+    ("water_tessellation_quality", "medium"),
+    ("volumetrics_quality", "medium"),
+    ("volumetrics_lighting_quality", "medium"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+    ("texture_streaming_quality", "medium"),
+    ("texture_upgrades_a_frame", "5"),
+    ("decoration_texture_shift", "1"),
+    ("people_texture_limit", "medium"),
+    ("people_props_texture_limit", "medium"),
+    ("vehicle_texture_limit", "medium"),
+    ("weapon_texture_limit", "medium"),
+];
+
+const HIGH_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "1"),
+    ("small_cull_threshold", "1"),
+    ("grass_lod", "1"),
+    ("vehicle_hd_count", "4"),
+    ("vehicle_lod_bias", "0"),
+    ("tree_quality", "high"),
+    ("tree_tessellation_enabled", "on"),
+    ("tessellation", "high"),
+    ("imposter_quality", "high"),
+    ("damage_models_enabled", "on"),
+    ("hair_simulation_quality", "high"),
+    ("hair_gpu_memory_budget", "high"),
+    ("fur_display_quality", "high"),
+    ("particle_quality", "high"),
+    ("decal_quality", "high"),
+    ("deepsurface_quality", "high"),
+    ("global_illumination_quality", "high"),
+    ("lighting_quality", "high"),
+    ("reflection_quality", "high"),
+    ("mirror_quality", "high"),
+    ("ssro_sample_count", "4"),
+    ("subsurface_scatter_quality", "high"),
+    ("alpha_transmission", "high"),
+    ("pom_quality", "high"),
+    ("timecycle_quality", "high"),
+    ("bvh_quality", "high"),
+    ("rt_directional_shadows", "high"),
+    ("rt_local_shadows", "high"),
+    ("rt_lod_light_shadows", "on"),
+    ("rt_dynamic_shadows", "on"),
+    ("directional_shadow_quality", "high"),
+    ("local_shadow_quality", "high"),
+    ("shadow_soft_shadows", "high"),
+    ("shadow_grass_shadows", "high"),
+    ("shadow_alpha_shadow_quality", "high"),
+    ("shadow_alpha_tinted_shadows", "on"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "on"),
+    ("directional_screen_space_shadow_quality", "2"),
+    ("world_height_shadow_quality", "2"),
+    ("water_quality", "high"),
+    ("water_lighting_quality", "high"),
+    ("water_reflection_res_x", "1024"),
+    ("water_reflection_res_y", "512"),
+    ("water_reflection_ssr", "on"),
+    ("water_simulation_quality", "high"),
+    ("water_surface_wave_sim_quality", "high"),
+    ("water_tessellation_quality", "high"),
+    ("volumetrics_quality", "high"),
+    ("volumetrics_lighting_quality", "high"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+    ("texture_streaming_quality", "high"),
+    ("texture_upgrades_a_frame", "10"),
+    ("decoration_texture_shift", "0"),
+    ("people_texture_limit", "high"),
+    ("people_props_texture_limit", "high"),
+    ("vehicle_texture_limit", "high"),
+    ("weapon_texture_limit", "high"),
+];
+
+const ULTRA_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "1"),
+    ("small_cull_threshold", "1"),
+    ("grass_lod", "1"),
+    ("vehicle_hd_count", "4"),
+    ("vehicle_lod_bias", "0"),
+    ("tree_quality", "ultra"),
+    ("tree_tessellation_enabled", "on"),
+    ("tessellation", "ultra"),
+    ("imposter_quality", "ultra"),
+    ("damage_models_enabled", "on"),
+    ("hair_simulation_quality", "ultra"),
+    ("hair_gpu_memory_budget", "ultra"),
+    ("fur_display_quality", "ultra"),
+    ("particle_quality", "ultra"),
+    ("decal_quality", "ultra"),
+    ("deepsurface_quality", "ultra"),
+    ("global_illumination_quality", "ultra"),
+    ("lighting_quality", "ultra"),
+    ("reflection_quality", "ultra"),
+    ("mirror_quality", "ultra"),
+    ("ssro_sample_count", "4"),
+    ("subsurface_scatter_quality", "ultra"),
+    ("alpha_transmission", "ultra"),
+    ("pom_quality", "ultra"),
+    ("timecycle_quality", "ultra"),
+    ("bvh_quality", "ultra"),
+    ("rt_directional_shadows", "ultra"),
+    ("rt_local_shadows", "ultra"),
+    ("rt_lod_light_shadows", "on"),
+    ("rt_dynamic_shadows", "on"),
+    ("directional_shadow_quality", "ultra"),
+    ("local_shadow_quality", "ultra"),
+    ("shadow_soft_shadows", "ultra"),
+    ("shadow_grass_shadows", "ultra"),
+    ("shadow_alpha_shadow_quality", "ultra"),
+    ("shadow_alpha_tinted_shadows", "on"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "on"),
+    ("directional_screen_space_shadow_quality", "3"),
+    ("world_height_shadow_quality", "3"),
+    ("water_quality", "ultra"),
+    ("water_lighting_quality", "ultra"),
+    ("water_reflection_res_x", "1024"),
+    ("water_reflection_res_y", "512"),
+    ("water_reflection_ssr", "on"),
+    ("water_simulation_quality", "ultra"),
+    ("water_surface_wave_sim_quality", "ultra"),
+    ("water_tessellation_quality", "ultra"),
+    ("volumetrics_quality", "ultra"),
+    ("volumetrics_lighting_quality", "ultra"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+    ("texture_streaming_quality", "ultra"),
+    ("texture_upgrades_a_frame", "10"),
+    ("decoration_texture_shift", "0"),
+    ("people_texture_limit", "ultra"),
+    ("people_props_texture_limit", "ultra"),
+    ("vehicle_texture_limit", "ultra"),
+    ("weapon_texture_limit", "ultra"),
+];
+
+fn graphics_preset_untested(preset: &str) -> &'static [(&'static str, &'static str)] {
+    match preset {
+        "cpu_boost" => CPU_BOOST_UNTESTED,
+        "uq_smooth" => UQ_SMOOTH_UNTESTED,
+        "low" => LOW_UNTESTED,
+        "medium" => MEDIUM_UNTESTED,
+        "high" => HIGH_UNTESTED,
+        "ultra" => ULTRA_UNTESTED,
+        _ => &[],
+    }
+}
+
+fn remove_ini_keys(lines: &mut Vec<String>, section: &str, keys: &[&str]) {
+    let header = format!("[{section}]");
+    let mut cur_section = String::new();
+    lines.retain(|line| {
+        let t = line.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            cur_section = t.to_string();
+            return true;
+        }
+        if cur_section.eq_ignore_ascii_case(&header)
+            && !t.is_empty()
+            && !t.starts_with([';', '#'])
+            && let Some((k, _)) = t.split_once('=')
+            && keys.contains(&k.trim())
+        {
+            return false;
+        }
+        true
+    });
+}
+
+fn upsert_ini_key(lines: &mut Vec<String>, section: &str, key: &str, value: &str) {
+    let target_line = format!("{key} = {value}");
+    let header = format!("[{section}]");
+
+    let mut cur_section = String::new();
+    for line in lines.iter_mut() {
+        let t = line.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            cur_section = t.to_string();
+            continue;
+        }
+        if cur_section.eq_ignore_ascii_case(&header)
+            && !t.is_empty()
+            && !t.starts_with([';', '#'])
+            && let Some((k, _)) = t.split_once('=')
+            && k.trim() == key
+        {
+            *line = target_line;
+            return;
+        }
+    }
+
+    if let Some(sec_idx) = lines
+        .iter()
+        .position(|l| l.trim().eq_ignore_ascii_case(&header))
+    {
+        let end = lines[sec_idx + 1..]
+            .iter()
+            .position(|l| l.trim().starts_with('['))
+            .map_or(lines.len(), |n| sec_idx + 1 + n);
+        let insert_at = (sec_idx + 1..end)
+            .rev()
+            .find(|&i| {
+                let t = lines[i].trim();
+                !t.is_empty() && !t.starts_with([';', '#'])
+            })
+            .map_or(sec_idx + 1, |i| i + 1);
+        lines.insert(insert_at, target_line);
+    } else {
+        if !lines.is_empty() && !lines.last().is_some_and(|l| l.is_empty()) {
+            lines.push(String::new());
+        }
+        lines.push(header);
+        lines.push(target_line);
+    }
+}
+
+pub fn sync_settings_ini(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+    ini_override: Option<&Path>,
+) -> std::io::Result<PathBuf> {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let ini_path = ini_override
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| paths.settings_ini_path.clone());
+    if let Some(parent) = ini_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let existing = fs::read_to_string(&ini_path).unwrap_or_default();
+    let mut lines: Vec<String> = if existing.trim().is_empty() {
+        vec![
+            "; Managed by PROJECT LEONI Launcher (edits inside F10 menu also persist here)".to_string(),
+            "[picture]".to_string(),
+        ]
+    } else {
+        existing
+            .trim_start_matches('\u{FEFF}')
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+
+    let (w, h) = resolution_dimensions(&c.resolution);
+    let eff_upscaler = c.effective_upscaler_for(engine);
+    let upscaler_mode = if c.upscaler == "off" {
+        "native"
+    } else {
+        c.upscaler_mode.as_str()
+    };
+    let fg_val = if c.frame_gen_mode == "off" {
+        "off".to_string()
+    } else {
+        let mult = match c.frame_gen_mode.as_str() {
+            "fsr" => 2,
+            "dlss" | "mvfg" | "xess" => c.fg_multiplier.clamp(2, 4),
+            _ => c.fg_multiplier.clamp(2, 6),
+        };
+        format!("{mult}x")
+    };
+
+    let scaling_mode = if eff_upscaler == "off" {
+        c.scaling_mode.as_str()
+    } else {
+        "default"
+    };
+    let fg_generator = if c.frame_gen_mode == "off" {
+        "default"
+    } else if c.frame_gen_mode == "xess" && engine == ActiveEngine::Amd {
+        "anr"
+    } else {
+        c.frame_gen_mode.as_str()
+    };
+    let switch_str = |b: bool| if b { "on" } else { "off" };
+    let effective_fps_cap = match engine {
+        ActiveEngine::Amd => c.fps_cap.max(30),
+        ActiveEngine::Nvidia => c.fps_cap,
+    };
+
+    upsert_ini_key(&mut lines, "picture", "resolution", &format!("{w}x{h}"));
+    upsert_ini_key(&mut lines, "picture", "hdr", switch_str(c.hdr));
+    upsert_ini_key(&mut lines, "picture", "frame_rate", &effective_fps_cap.to_string());
+    upsert_ini_key(&mut lines, "picture", "upscaler", eff_upscaler);
+    upsert_ini_key(&mut lines, "picture", "upscaler_mode", upscaler_mode);
+    upsert_ini_key(&mut lines, "picture", "upscaler_sharpening", &c.sharpening);
+    upsert_ini_key(&mut lines, "picture", "scaling_mode", scaling_mode);
+    upsert_ini_key(&mut lines, "picture", "frame_generation", &fg_val);
+    upsert_ini_key(&mut lines, "picture", "frame_generator", fg_generator);
+    upsert_ini_key(
+        &mut lines,
+        "picture",
+        "antilag2",
+        if c.antilag2 && c.frame_gen_mode == "off" {
+            "on"
+        } else {
+            "off"
+        },
+    );
+    upsert_ini_key(&mut lines, "picture", "texture_detail", &c.texture_detail);
+    upsert_ini_key(&mut lines, "picture", "first_person", switch_str(c.first_person));
+    upsert_ini_key(&mut lines, "picture", "vignette", switch_str(c.vignette));
+
+    const NVIDIA_ONLY_PICTURE_KEYS: &[&str] = &[
+        "display_mode",
+        "panel_scale",
+        "first_person_fov",
+        "draw_scale",
+        "crowd_density",
+        "traffic_density",
+        "depth_of_field",
+        "aim_vignette",
+        "dark_edges",
+        "heat_haze",
+    ];
+    match engine {
+        ActiveEngine::Amd => {
+            remove_ini_keys(&mut lines, "picture", NVIDIA_ONLY_PICTURE_KEYS);
+            upsert_ini_key(&mut lines, "picture", "sync_interval", "1");
+        }
+        ActiveEngine::Nvidia => {
+            remove_ini_keys(&mut lines, "picture", &["sync_interval"]);
+            upsert_ini_key(&mut lines, "picture", "display_mode", &c.display_mode);
+            upsert_ini_key(&mut lines, "picture", "panel_scale", &c.panel_scale);
+            if c.first_person_fov == "default" {
+                remove_ini_keys(&mut lines, "picture", &["first_person_fov"]);
+            } else {
+                upsert_ini_key(&mut lines, "picture", "first_person_fov", &c.first_person_fov);
+            }
+            upsert_ini_key(&mut lines, "picture", "draw_scale", &c.draw_scale);
+            upsert_ini_key(&mut lines, "picture", "crowd_density", &c.crowd_density);
+            upsert_ini_key(&mut lines, "picture", "traffic_density", &c.traffic_density);
+            upsert_ini_key(&mut lines, "picture", "depth_of_field", switch_str(c.depth_of_field));
+            upsert_ini_key(&mut lines, "picture", "aim_vignette", switch_str(c.aim_vignette));
+            upsert_ini_key(&mut lines, "picture", "dark_edges", switch_str(c.dark_edges));
+            upsert_ini_key(&mut lines, "picture", "heat_haze", switch_str(c.heat_haze));
+        }
+    }
+
+    // Clear all launcher-managed [untested] tier keys (union of every preset table
+    // plus legacy aliases and stale desired_fps) so switching presets or returning
+    // to "default" never leaves orphaned overrides behind.
+    let mut managed_keys: Vec<&str> = Vec::new();
+    for table in [
+        CPU_BOOST_UNTESTED,
+        UQ_SMOOTH_UNTESTED,
+        LOW_UNTESTED,
+        MEDIUM_UNTESTED,
+        HIGH_UNTESTED,
+        ULTRA_UNTESTED,
+    ] {
+        for &(k, _) in table {
+            if !managed_keys.contains(&k) {
+                managed_keys.push(k);
+            }
+        }
+    }
+    managed_keys.extend_from_slice(&[
+        "desired_fps",
+        "graphics_quality_preset",
+        "lod_scale",
+        "max_tex_upgrades_per_frame",
+        "decoration_resolution_shift",
+        "ped_max_texture_quality",
+        "ped_prop_max_texture_quality",
+        "vehicle_max_texture_quality",
+        "weapon_max_texture_quality",
+    ]);
+    remove_ini_keys(&mut lines, "untested", &managed_keys);
+    for &(k, v) in graphics_preset_untested(&c.graphics_preset) {
+        upsert_ini_key(&mut lines, "untested", k, v);
+    }
+
+    let mut out = lines.join("\n");
+    out.push('\n');
+    fs::write(&ini_path, out)?;
+    Ok(ini_path)
+}
+
+/// Syncs flat `key = value` launcher options into `menu_style.ini` so the runtime loads
+/// every launcher choice cleanly at startup while keeping every F10 option unlocked.
+/// Preserves F10-only visual settings (`panel_corner`, `panel_scale`, `panel_opacity`, etc.).
+pub fn sync_menu_style_ini(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    ini_override: Option<&Path>,
+) -> std::io::Result<PathBuf> {
+    let c = cfg.clone().normalize(paths);
+    let ini_path = ini_override
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| paths.menu_style_ini_path.clone());
+    if let Some(parent) = ini_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let mut map: BTreeMap<String, String> = BTreeMap::new();
+    if let Ok(existing) = fs::read_to_string(&ini_path) {
+        for raw in existing.trim_start_matches('\u{FEFF}').lines() {
+            let clean = raw.split([';', '#']).next().unwrap_or("").trim();
+            if let Some((k, v)) = clean.split_once('=') {
+                let key = k.trim();
+                let val = v.trim();
+                if !key.is_empty() && !val.is_empty() {
+                    map.insert(key.to_string(), val.to_string());
+                }
+            }
+        }
+    }
+
+    // Default F10 menu style to modern tabbed look if unset.
+    map.entry("style".to_string()).or_insert_with(|| "new".to_string());
+
+    let bool_str = |b: bool| if b { "1" } else { "0" }.to_string();
+    map.insert("console".to_string(), c.console.clone());
+    map.insert("display_mode".to_string(), c.display_mode.clone());
+    map.insert("tearing".to_string(), bool_str(c.tearing));
+    map.insert("skip_intro".to_string(), bool_str(c.skip_intro));
+    map.insert("perf_overlay".to_string(), if c.perf_overlay { "1" } else { "0" }.to_string());
+    map.insert("advisor".to_string(), "0".to_string());
+    if c.fsr_version == "auto" {
+        map.remove("fsr_version");
+    } else {
+        map.insert("fsr_version".to_string(), c.fsr_version.clone());
+    }
+    if c.rt_mode == "on" {
+        map.remove("rt_mode");
+    } else {
+        map.insert("rt_mode".to_string(), c.rt_mode.clone());
+    }
+    // Clear stale F10 preset backup keys whenever the launcher owns the active preset
+    // so F10 and launcher never fight over stale pre-preset snapshots.
+    map.retain(|k, _| {
+        !k.starts_with("graphics_preset_backup") && !k.starts_with("performance_preset_backup")
+    });
+    if c.graphics_preset == "default" {
+        map.remove("graphics_preset_active");
+    } else {
+        map.insert("graphics_preset_active".to_string(), c.graphics_preset.clone());
+    }
+    if c.stream_budget_mb == 0 {
+        map.remove("stream_budget");
+    } else {
+        map.insert("stream_budget".to_string(), c.stream_budget_mb.to_string());
+    }
+    if c.card_budget_mb == 0 {
+        map.remove("card_budget");
+    } else {
+        map.insert("card_budget".to_string(), c.card_budget_mb.to_string());
+    }
+    // DualSense options are owned by launch env vars so Xbox pads never inherit forced PS5 flags.
+    for stale_ds in ["ds_triggers", "ds_haptics", "ds_trigger_strength", "ds_lightbar"] {
+        map.remove(stale_ds);
+    }
+    map.insert("anr_backend".to_string(), c.anr_path.clone());
+    map.insert("anr_scene_cut".to_string(), bool_str(c.anr_scene_cut));
+    map.insert("even_pacing".to_string(), bool_str(c.even_pacing));
+    map.insert("pipeline_wait_ms".to_string(), c.pipeline_wait_ms.to_string());
+    map.insert(
+        "pipeline_grace_frames".to_string(),
+        c.pipeline_grace_frames.to_string(),
+    );
+    map.insert("keep_drawn_pipelines".to_string(), bool_str(c.keep_drawn_pipelines));
+    map.insert("keep_world_load".to_string(), bool_str(c.keep_world_load));
+    map.insert("audio_lock".to_string(), bool_str(c.audio_lock));
+    map.insert("texture_at_cache".to_string(), bool_str(c.texture_at_cache));
+    map.insert("copy_memo".to_string(), bool_str(c.copy_memo));
+    map.insert("wait_spin_us".to_string(), c.wait_spin_us.to_string());
+    map.insert("dstorage_staging_mb".to_string(), c.dstorage_staging_mb.to_string());
+    map.insert("process_priority".to_string(), c.process_priority.clone());
+    if c.controls_mode == "auto" {
+        map.remove("controls");
+    } else {
+        map.insert("controls".to_string(), c.controls_mode.clone());
+        // Drop conflicting prompt overrides from an earlier input mode.
+        let conflicting = match (c.controls_mode.as_str(), map.get("prompts").map(String::as_str)) {
+            ("pad", Some("keys")) => true,
+            ("mnk", Some("xbox" | "playstation")) => true,
+            _ => false,
+        };
+        if conflicting {
+            map.remove("prompts");
+        }
+    }
+
+    let text: String = map.iter().map(|(k, v)| format!("{k} = {v}\n")).collect();
+    fs::write(&ini_path, text)?;
+    Ok(ini_path)
+}
+
+pub fn save_and_sync_all(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> Result<(), String> {
+    cfg.save(paths)
+        .map_err(|e| format!("Failed to save leoni-config.json: {e}"))?;
+    sync_nr_fg_ini(cfg, paths).map_err(|e| format!("Failed to write nr_fg.ini: {e}"))?;
+    sync_settings_ini(cfg, paths, hw, None)
+        .map_err(|e| format!("Failed to write settings.ini: {e}"))?;
+    sync_menu_style_ini(cfg, paths, None)
+        .map_err(|e| format!("Failed to write menu_style.ini: {e}"))?;
+    Ok(())
+}
+
+pub fn verify_environment(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> Vec<HealthCheck> {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let active_exe = paths.runtime_exe_for(engine);
+    let active_sr_dir = paths.shader_replace_dir_for(engine);
+    let game = PathBuf::from(&c.game_exe);
+    let anr_dll = PathBuf::from(&c.anr_dir).join("nvngx_dlssg.dll");
+    let d3d12_core = paths.d3d12_dir.join("D3D12Core.dll");
+    let fsr_loader = PathBuf::from(&c.fsr_dir).join("amd_fidelityfx_loader_dx12.dll");
+    let fsr_upscaler = PathBuf::from(&c.fsr_dir).join("amd_fidelityfx_upscaler_dx12.dll");
+    let dlss_sr = PathBuf::from(&c.dlss_dir).join("nvngx_dlss.dll");
+    let dlss_fg = PathBuf::from(&c.dlss_dir).join("nvngx_dlssg.dll");
+
+    let count_dxil = |dir: &Path| -> usize {
+        fs::read_dir(dir)
+            .ok()
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().extension().is_some_and(|ext| ext == "dxil"))
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+    let active_sr_count = count_dxil(active_sr_dir);
+
+    let pipelines_dir = paths.shader_cache_dir.join("pipelines");
+    let drawn_file = pipelines_dir.join("drawn-pipelines.txt");
+    let drawn_lines = fs::read_to_string(&drawn_file)
+        .ok()
+        .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count())
+        .unwrap_or(0);
+    let has_blob_dir = fs::read_dir(&pipelines_dir)
+        .ok()
+        .is_some_and(|rd| {
+            rd.flatten().any(|e| {
+                e.file_type().is_ok_and(|ft| ft.is_dir())
+                    && e.file_name().to_string_lossy().starts_with("blobs-")
+            })
+        });
+    let cache_ok = has_blob_dir || drawn_lines > 0;
+    let cache_detail = if cache_ok {
+        format!(
+            "{} ({drawn_lines} drawn PSOs warm)",
+            paths.shader_cache_dir.display()
+        )
+    } else {
+        format!(
+            "Cold cache at {} (run Pre-Warm Shaders)",
+            paths.shader_cache_dir.display()
+        )
+    };
+
+    let mut checks = vec![
+        HealthCheck {
+            name: format!("Active engine ({})", engine.display_name()),
+            ok: active_exe.is_file(),
+            detail: format!("{} ({})", active_exe.display(), engine.version_label()),
+        },
+        HealthCheck {
+            name: "Dual-engine bundle (AMD + NVIDIA)".to_string(),
+            ok: paths.amd_runtime_exe.is_file() && paths.nvidia_runtime_exe.is_file(),
+            detail: format!(
+                "LEONI-AMD: {}, LEONI-NVIDIA: {}",
+                if paths.amd_runtime_exe.is_file() { "OK" } else { "Missing" },
+                if paths.nvidia_runtime_exe.is_file() { "OK" } else { "Missing" },
+            ),
+        },
+        HealthCheck {
+            name: "Title executable".to_string(),
+            ok: !c.game_exe.is_empty() && game.is_file(),
+            detail: if c.game_exe.is_empty() {
+                "Not set yet (click Browse in System tab to select your title executable)".to_string()
+            } else {
+                game.to_string_lossy().into_owned()
+            },
+        },
+        HealthCheck {
+            name: "DXR shader replacements".to_string(),
+            ok: active_sr_count >= 20,
+            detail: format!(
+                "{} ({active_sr_count} .dxil files)",
+                active_sr_dir.display()
+            ),
+        },
+        HealthCheck {
+            name: "D3D12 Agility SDK".to_string(),
+            ok: d3d12_core.is_file(),
+            detail: d3d12_core.to_string_lossy().into_owned(),
+        },
+        HealthCheck {
+            name: "AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6)".to_string(),
+            ok: fsr_loader.is_file() && fsr_upscaler.is_file(),
+            detail: if fsr_loader.is_file() && fsr_upscaler.is_file() {
+                format!("{} (loader + upscaler 4.1.2/3.1.6)", c.fsr_dir)
+            } else {
+                fsr_loader.to_string_lossy().into_owned()
+            },
+        },
+        HealthCheck {
+            name: "NVIDIA DLSS SDK (SR + FG)".to_string(),
+            ok: dlss_sr.is_file() && dlss_fg.is_file(),
+            detail: if dlss_sr.is_file() && dlss_fg.is_file() {
+                format!("{} (nvngx_dlss + nvngx_dlssg ready)", c.dlss_dir)
+            } else {
+                format!("Missing nvngx_dlss.dll / nvngx_dlssg.dll in {}", c.dlss_dir)
+            },
+        },
+        HealthCheck {
+            name: "ANR V.B20 native DLL".to_string(),
+            ok: anr_dll.is_file(),
+            detail: anr_dll.to_string_lossy().into_owned(),
+        },
+        HealthCheck {
+            name: "Warm shader cache".to_string(),
+            ok: cache_ok,
+            detail: cache_detail,
+        },
+    ];
+    let xess_dll = PathBuf::from(&c.xess_dir).join("libxess.dll");
+    let xess_fg_dll = PathBuf::from(&c.xess_dir).join("libxess_fg.dll");
+    let xess_needed = c.upscaler == "xess" || c.frame_gen_mode == "xess";
+    if xess_needed || xess_dll.is_file() || xess_fg_dll.is_file() {
+        let ok = if c.frame_gen_mode == "xess" {
+            xess_dll.is_file() && xess_fg_dll.is_file()
+        } else {
+            xess_dll.is_file() || xess_fg_dll.is_file()
+        };
+        checks.push(HealthCheck {
+            name: "Intel XeSS SDK (3.0.2)".to_string(),
+            ok,
+            detail: if ok {
+                format!("{} (libxess ready)", c.xess_dir)
+            } else {
+                format!("Missing libxess.dll / libxess_fg.dll in {}", c.xess_dir)
+            },
+        });
+    }
+    checks
+}
+
+pub fn describe_active_mode(
+    cfg: &LeoniConfig,
+    paths: &LeoniPaths,
+    hw: &HardwareProfile,
+) -> String {
+    let c = cfg.clone().normalize(paths);
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let console = if c.console == "series-x" {
+        "Xbox Series X"
+    } else {
+        "Xbox Series S"
+    };
+    let (w, h) = resolution_dimensions(&c.resolution);
+    let eff = c.effective_upscaler_for(engine);
+    let up_tag = match eff {
+        "dlss" => "DLSS",
+        "xess" => "XeSS",
+        _ if c.fsr_version == "3" => "FSR 3.1",
+        _ => "FSR 4",
+    };
+    let rt_tag = match c.rt_mode.as_str() {
+        "off" if engine == ActiveEngine::Nvidia => "RT Off",
+        _ => "Full RT",
+    };
+    let scale = if eff == "off" {
+        format!("{} Native", c.scaling_mode)
+    } else if c.upscaler == "off" || c.upscaler_mode == "native" {
+        if eff == "dlss" {
+            "DLAA (1.0x)".to_string()
+        } else {
+            format!("{up_tag} Native AA (1.0x)")
+        }
+    } else {
+        match c.upscaler_mode.as_str() {
+            "ultra quality" => format!("{up_tag} Ultra Quality (0.77x)"),
+            "quality" => format!("{up_tag} Quality (0.67x)"),
+            "balanced" => format!("{up_tag} Balanced (0.58x)"),
+            "performance" => format!("{up_tag} Perf (0.50x)"),
+            "ultra performance" => format!("{up_tag} Ultra Perf (0.33x)"),
+            other => format!("{up_tag} {other}"),
+        }
+    };
+    let gfx_tag = match c.graphics_preset.as_str() {
+        "cpu_boost" => " | CPU Boost",
+        "uq_smooth" => " | UQ Smooth",
+        "low" => " | Low",
+        "medium" => " | Medium",
+        "high" => " | High",
+        "ultra" => " | Ultra",
+        _ => "",
+    };
+    let fg = match c.frame_gen_mode.as_str() {
+        "anr" => format!("ANR V.B20 {}X", c.fg_multiplier),
+        "dlss" => format!("DLSS FG {}X", c.fg_multiplier.clamp(2, 4)),
+        "fsr" => "AMD FSR FG 2X".to_string(),
+        "xess" => format!("Intel XeSS FG {}X", c.fg_multiplier.clamp(2, 4)),
+        "mvfg" => format!("MVFG {}X", c.fg_multiplier),
+        _ => "FG OFF".to_string(),
+    };
+    let mut extras = String::new();
+    if c.hdr {
+        extras.push_str(" | HDR10");
+    }
+    if c.ultrawide && engine == ActiveEngine::Nvidia {
+        extras.push_str(" | Ultrawide");
+    }
+    format!(
+        "{} | {console} | {w}x{h} | {scale} | {rt_tag}{gfx_tag} | {fg}{extras}",
+        engine.display_name()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(prefix: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = env::temp_dir().join(format!("leoni_v5_test_{prefix}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn mock_amd_hw() -> HardwareProfile {
+        HardwareProfile {
+            gpu_name: "AMD Radeon RX 6800".to_string(),
+            gpu_vendor: GpuVendor::Amd,
+            gpu_vendor_id: 0x1002,
+            gpu_vram_mb: 16_384,
+            gpu_tier: "high".to_string(),
+            device_tier_label: "High-End (16 GB)".to_string(),
+            all_gpus: vec!["AMD Radeon RX 6800".to_string()],
+            cpu_name: "AMD Ryzen 7 5700X 8-Core Processor".to_string(),
+            cpu_physical_cores: 8,
+            cpu_logical_threads: 16,
+            ram_total_mb: 32_768,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            monitor_hz: 144,
+            recommended_engine: ActiveEngine::Amd,
+            high_perf_gpu_registered: true,
+        }
+    }
+
+    fn mock_nvidia_hw(name: &str, vram_mb: u64, cores: u32, ram_mb: u64, w: u32, h: u32, hz: u32) -> HardwareProfile {
+        HardwareProfile {
+            gpu_name: name.to_string(),
+            gpu_vendor: GpuVendor::Nvidia,
+            gpu_vendor_id: 0x10DE,
+            gpu_vram_mb: vram_mb,
+            gpu_tier: crate::hardware::classify_device_tier(name, vram_mb).as_str().to_string(),
+            device_tier_label: crate::hardware::classify_device_tier(name, vram_mb).label().to_string(),
+            all_gpus: vec![name.to_string()],
+            cpu_name: "Test CPU".to_string(),
+            cpu_physical_cores: cores,
+            cpu_logical_threads: cores * 2,
+            ram_total_mb: ram_mb,
+            monitor_width: w,
+            monitor_height: h,
+            monitor_hz: hz,
+            recommended_engine: ActiveEngine::Nvidia,
+            high_perf_gpu_registered: true,
+        }
+    }
+
+    fn env_map(cfg: &LeoniConfig, paths: &LeoniPaths, hw: &HardwareProfile) -> HashMap<String, String> {
+        build_env_vars(cfg, paths, hw).into_iter().collect()
+    }
+
+    #[test]
+    fn default_preset_is_console_exact_series_x_1080p_native_and_keeps_f10_unlocked() {
+        let td = temp_dir("default_sync");
+        let paths = LeoniPaths::from_root(td.clone());
+        let hw = mock_amd_hw();
+        let cfg = LeoniConfig::defaults(&paths);
+        let env = env_map(&cfg, &paths, &hw);
+
+        assert_eq!(cfg.preset, "series-x-1080-native");
+        assert_eq!(cfg.engine_mode, "auto");
+        assert!(env.contains_key("LEONI_CACHE_DIR"));
+        assert!(env.contains_key("LEONI_DATA_DIR"));
+        assert!(
+            env.get("LEONI_SHADER_REPLACE")
+                .is_some_and(|v| v.ends_with("shader-replace-amd"))
+        );
+        assert!(env.contains_key("LEONI_FSR_PATH"));
+        assert!(env.contains_key("LEONI_ANR_PATH"));
+        assert!(!env.contains_key("LEONI_UPSCALER"));
+        assert!(!env.contains_key("LEONI_FRAME_GENERATION"));
+        assert!(!env.contains_key("LEONI_FRAME_RATE"));
+        assert_eq!(env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_PIPELINE_WAIT_MS").map(String::as_str), Some("2"));
+
+        let settings_path = td.join("settings.ini");
+        let menu_path = td.join("menu_style.ini");
+        sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
+        sync_menu_style_ini(&cfg, &paths, Some(&menu_path)).unwrap();
+        let settings_txt = fs::read_to_string(&settings_path).unwrap();
+        let menu_txt = fs::read_to_string(&menu_path).unwrap();
+        assert!(settings_txt.contains("resolution = 1920x1080"));
+        assert!(settings_txt.contains("upscaler = off"));
+        assert!(settings_txt.contains("scaling_mode = 1/1"));
+        assert!(settings_txt.contains("frame_generation = off"));
+        assert!(settings_txt.contains("antilag2 = off"));
+        assert!(settings_txt.contains("texture_detail = full"));
+        assert!(menu_txt.contains("even_pacing = 1"));
+        assert!(menu_txt.contains("style = new"));
+        assert!(menu_txt.contains("console = series-x"));
+        assert!(menu_txt.contains("fsr_version = 4"));
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn auto_optimize_routes_amd_and_nvidia_and_tunes_cpu_vram_and_monitor() {
+        let td = temp_dir("auto_opt");
+        let paths = LeoniPaths::from_root(td.clone());
+
+        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz
+        let amd_hw = mock_amd_hw();
+        let amd_cfg = LeoniConfig::defaults(&paths).auto_optimize(&amd_hw, &paths);
+        assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Amd);
+        assert_eq!(amd_cfg.console, "series-x");
+        assert_eq!(amd_cfg.resolution, "1920x1080");
+        assert_eq!(amd_cfg.fps_cap, 144);
+        assert_eq!(amd_cfg.upscaler, "fsr");
+        assert_eq!(amd_cfg.fsr_version, "4");
+        assert_eq!(amd_cfg.upscaler_mode, "ultra quality");
+        assert_eq!(amd_cfg.subrender_workers, 7);
+        assert_eq!(amd_cfg.dstorage_staging_mb, 256);
+        assert_eq!(amd_cfg.rt_mode, "on");
+        let amd_cmd = build_command(&amd_cfg, &paths, &amd_hw);
+        assert!(amd_cmd[0].ends_with("leoni-amd.exe"));
+        let amd_prewarm = build_prewarm_command(&amd_cfg, &paths, &amd_hw);
+        assert_eq!(amd_prewarm[1], "translate");
+        assert!(amd_prewarm.contains(&"--pipelines".to_string()));
+
+        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz
+        let nv_high = mock_nvidia_hw("NVIDIA GeForce RTX 4070 Ti", 12_288, 12, 32_768, 2560, 1440, 165);
+        let nv_cfg = LeoniConfig::defaults(&paths).auto_optimize(&nv_high, &paths);
+        assert_eq!(resolve_engine(&nv_cfg.engine_mode, &nv_high), ActiveEngine::Nvidia);
+        assert_eq!(nv_cfg.console, "series-x");
+        assert_eq!(nv_cfg.resolution, "2560x1440");
+        assert_eq!(nv_cfg.fps_cap, 144);
+        assert_eq!(nv_cfg.upscaler, "dlss");
+        assert_eq!(nv_cfg.upscaler_mode, "quality");
+        assert_eq!(nv_cfg.subrender_workers, 8);
+        assert_eq!(nv_cfg.defer_lists, "1");
+        let nv_cmd = build_command(&nv_cfg, &paths, &nv_high);
+        assert!(nv_cmd[0].ends_with("leoni-nvidia.exe"));
+        let nv_env = env_map(&nv_cfg, &paths, &nv_high);
+        assert!(
+            nv_env
+                .get("LEONI_SHADER_REPLACE")
+                .is_some_and(|v| v.ends_with("shader-replace-nvidia"))
+        );
+        assert_eq!(nv_env.get("LEONI_DEFER_LISTS").map(String::as_str), Some("1"));
+        let nv_prewarm = build_prewarm_command(&nv_cfg, &paths, &nv_high);
+        assert_eq!(nv_prewarm[1], "prepare-shaders");
+
+        // 3. Entry-level 8 GB NVIDIA RTX 4060 + 6C/12T + 16GB + 1080p 60Hz
+        let nv_entry = mock_nvidia_hw("NVIDIA GeForce RTX 4060", 8_192, 6, 16_384, 1920, 1080, 60);
+        let entry_cfg = LeoniConfig::defaults(&paths).auto_optimize(&nv_entry, &paths);
+        assert_eq!(entry_cfg.console, "series-s");
+        assert_eq!(entry_cfg.texture_detail, "1 level down");
+        assert_eq!(entry_cfg.stream_budget_mb, 5632);
+        assert_eq!(entry_cfg.subrender_workers, 6);
+        assert_eq!(entry_cfg.defer_lists, "0");
+        assert_eq!(entry_cfg.dstorage_staging_mb, 128);
+        assert_eq!(entry_cfg.upscaler, "dlss");
+        assert_eq!(entry_cfg.upscaler_mode, "quality");
+
+        // 4. Manual override routes AMD GPU to LEONI-NVIDIA when explicitly requested
+        let mut forced = amd_cfg.clone();
+        forced.engine_mode = "nvidia".to_string();
+        assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Nvidia);
+        assert!(build_command(&forced, &paths, &amd_hw)[0].ends_with("leoni-nvidia.exe"));
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn presets_adapt_upscaler_and_fg_to_gpu_vendor() {
+        let td = temp_dir("presets_adapt");
+        let paths = LeoniPaths::from_root(td.clone());
+        let amd_hw = mock_amd_hw();
+        let nv40_hw = mock_nvidia_hw("NVIDIA GeForce RTX 4080", 16_384, 8, 32_768, 2560, 1440, 144);
+
+        let amd_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &amd_hw, &paths);
+        assert_eq!(amd_fluid.upscaler, "fsr");
+        assert_eq!(amd_fluid.fsr_version, "4");
+        assert_eq!(amd_fluid.frame_gen_mode, "anr");
+
+        let nv_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &nv40_hw, &paths);
+        assert_eq!(nv_fluid.upscaler, "dlss");
+        assert_eq!(nv_fluid.frame_gen_mode, "dlss");
+
+        let s_nv = td.join("nv_settings.ini");
+        sync_settings_ini(&nv_fluid, &paths, &nv40_hw, Some(&s_nv)).unwrap();
+        let txt = fs::read_to_string(&s_nv).unwrap();
+        assert!(txt.contains("upscaler = dlss"));
+        assert!(txt.contains("frame_generator = dlss"));
+        assert!(txt.contains("frame_generation = 2x"));
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn nr_fg_ini_sync_writes_expected_keys() {
+        let td = temp_dir("anr_ini");
+        let paths = LeoniPaths::from_root(td.clone());
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.anr_dir = td.to_string_lossy().into_owned();
+        cfg.anr_path = "packed".to_string();
+        cfg.anr_scene_cut = true;
+
+        let ini = sync_nr_fg_ini(&cfg, &paths).unwrap().unwrap();
+        let text = fs::read_to_string(ini).unwrap();
+        assert!(text.contains("path = packed"));
+        assert!(text.contains("model_size = auto"));
+        assert!(text.contains("scene_cut = 1"));
+        assert!(text.contains("max_generated = 5"));
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn amd_settings_ini_omits_nvidia_only_keys_and_sets_sync_interval_1() {
+        let td = temp_dir("amd_clean_ini");
+        let paths = LeoniPaths::from_root(td.clone());
+        let amd_hw = mock_amd_hw();
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.fps_cap = 20;
+        let settings_path = td.join("settings.ini");
+        // Pre-seed stale NVIDIA-only keys to verify AMD sync cleans them up.
+        fs::write(
+            &settings_path,
+            "[picture]\ndisplay_mode = borderless\npanel_scale = 100%\ncrowd_density = 100%\nheat_haze = on\n",
+        )
+        .unwrap();
+
+        sync_settings_ini(&cfg, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(txt.contains("frame_rate = 30"), "{txt}");
+        assert!(txt.contains("sync_interval = 1"), "{txt}");
+        for nv_key in [
+            "display_mode =",
+            "panel_scale =",
+            "draw_scale =",
+            "crowd_density =",
+            "traffic_density =",
+            "depth_of_field =",
+            "aim_vignette =",
+            "dark_edges =",
+            "heat_haze =",
+        ] {
+            assert!(!txt.contains(nv_key), "AMD settings.ini should not contain {nv_key}:\n{txt}");
+        }
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v2_json_upgrades_to_v5_preserving_user_settings() {
+        let paths = LeoniPaths::from_root(PathBuf::from("C:/PLAYGROUND/LEONI"));
+        let v2 = serde_json::json!({
+            "schema_version": 2,
+            "preset": "series-x-1440-native",
+            "resolution": "1440",
+            "fps_cap": 120
+        });
+        let cfg = LeoniConfig::from_json_value(&v2, &paths);
+        assert_eq!(cfg.schema_version, CONFIG_SCHEMA_VERSION);
+        assert_eq!(cfg.engine_mode, "auto");
+        assert_eq!(cfg.resolution, "2560x1440");
+        assert_eq!(cfg.fps_cap, 120);
+        assert!(cfg.texture_at_cache);
+        assert!(cfg.copy_memo);
+        assert_eq!(cfg.wait_spin_us, 25);
+        assert_eq!(cfg.prepare_mode, "full");
+        assert!(cfg.async_compute);
+        assert_eq!(cfg.subrender_workers, 8);
+    }
+
+    #[test]
+    fn nvidia_engine_settings_sync_ini_env_and_cli_flags_cleanly() {
+        let td = temp_dir("nv_engine");
+        let paths = LeoniPaths::from_root(td.clone());
+        let hw = mock_nvidia_hw("NVIDIA GeForce RTX 4080", 16_384, 8, 32_768, 3440, 1440, 144);
+        let settings_path = td.join("settings.ini");
+        let menu_path = td.join("menu_style.ini");
+
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.resolution = "3440x1440".to_string();
+        cfg.hdr = true;
+        cfg.vsync = true;
+        cfg.ultrawide = true;
+        cfg.panel_scale = "125%".to_string();
+        cfg.hide_pipeline_banner = true;
+        cfg.game_language = "en-US".to_string();
+        cfg.upscaler = "xess".to_string();
+        cfg.upscaler_mode = "ultra performance".to_string();
+        cfg.frame_gen_mode = "xess".to_string();
+        cfg.fg_multiplier = 6;
+        cfg.first_person = true;
+        cfg.first_person_fov = "95".to_string();
+        cfg.draw_scale = "80%".to_string();
+        cfg.crowd_density = "75%".to_string();
+        cfg.traffic_density = "65%".to_string();
+        cfg.depth_of_field = false;
+        cfg.vignette = false;
+        cfg.aim_vignette = false;
+        cfg.dark_edges = false;
+        cfg.heat_haze = false;
+        cfg.async_compute = false;
+        cfg.weather_fix = true;
+        cfg.subrender_workers = 6;
+        cfg.defer_lists = "0".to_string();
+        cfg.lazy_pipelines = true;
+        cfg.prepare_mode = "balanced".to_string();
+        cfg.mip_bias = "-0.5".to_string();
+        cfg.kept_mips_mb = 512;
+        cfg.card_budget_mb = 12288;
+        cfg.dstorage_cache_gb = 8;
+        cfg.gpu_crash_diagnostics = true;
+        cfg.disable_native_mods = true;
+        cfg.ds_input = "native".to_string();
+        cfg.ds_triggers = false;
+        cfg.ds_trigger_strength = "medium".to_string();
+        cfg.ds_haptics = false;
+        cfg.ds_lightbar = "magenta".to_string();
+        cfg.ultimate_edition = true;
+        cfg.bonus_content_pack = true;
+
+        sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
+        sync_menu_style_ini(&cfg, &paths, Some(&menu_path)).unwrap();
+        let st = fs::read_to_string(&settings_path).unwrap();
+        let mt = fs::read_to_string(&menu_path).unwrap();
+        let env = env_map(&cfg, &paths, &hw);
+        let cmd = build_command(&cfg, &paths, &hw);
+
+        assert!(st.contains("resolution = 3440x1440"));
+        assert!(st.contains("hdr = on"));
+        assert!(st.contains("upscaler = xess"));
+        assert!(st.contains("frame_generator = xess"));
+        assert!(st.contains("frame_generation = 4x"));
+        assert!(mt.contains("card_budget = 12288"));
+        assert!(cmd.windows(2).any(|w| w == ["--card-budget", "12288"]));
+        assert_eq!(env.get("LEONI_XESS_PATH").map(String::as_str), Some(cfg.xess_dir.as_str()));
+        assert_eq!(env.get("LEONI_XESS_FG").map(String::as_str), Some("4"));
+        assert_eq!(env.get("LEONI_DEFER_LISTS").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_VSYNC").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_ULTRAWIDE").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_ASYNC_COMPUTE").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_OWNED").map(String::as_str), Some("9PN4LLBR8RCH,9PLVSSH8849X"));
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn device_preset_recommendations_rank_by_gpu_tier_vram_and_monitor() {
+        // Handheld 4 GB iGPU @ 1280x800 60Hz -> recommends 720p handheld, marks 1440p/4K heavy.
+        let handheld = HardwareProfile {
+            gpu_name: "AMD Radeon 780M Graphics".to_string(),
+            gpu_vendor: GpuVendor::Amd,
+            gpu_vendor_id: 0x1002,
+            gpu_vram_mb: 4_096,
+            gpu_tier: "handheld".to_string(),
+            device_tier_label: "Handheld / iGPU (<=6 GB)".to_string(),
+            all_gpus: vec!["AMD Radeon 780M Graphics".to_string()],
+            cpu_name: "AMD Ryzen Z1 Extreme".to_string(),
+            cpu_physical_cores: 8,
+            cpu_logical_threads: 16,
+            ram_total_mb: 16_384,
+            monitor_width: 1920,
+            monitor_height: 1080,
+            monitor_hz: 120,
+            recommended_engine: ActiveEngine::Amd,
+            high_perf_gpu_registered: true,
+        };
+        let hh_presets = evaluate_presets_for_hardware(&handheld);
+        assert_eq!(hh_presets[0].key, "auto-recommended");
+        assert_eq!(hh_presets[1].key, "series-s-720-handheld");
+        assert_eq!(hh_presets[1].fit, "recommended");
+        let hh_4k = hh_presets.iter().find(|p| p.key == "series-x-4k-upscaled").unwrap();
+        assert_eq!(hh_4k.fit, "heavy");
+
+        // High-end 16 GB AMD @ 1080p 165Hz -> recommends 1080p FSR 4 presets, marks 1440p/4K heavy (oversized).
+        let amd_1080 = mock_amd_hw();
+        let amd_presets = evaluate_presets_for_hardware(&amd_1080);
+        assert_eq!(amd_presets[0].key, "auto-recommended");
+        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-balanced" && p.fit == "recommended" && p.scale_tag.contains("FSR 4")));
+        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-fluid-fg" && p.fit == "recommended" && p.fg_tag == "ANR 2X"));
+        assert!(amd_presets.iter().any(|p| p.key == "series-x-1440-sharp" && p.fit == "heavy"));
+
+        // Flagship 24 GB RTX 4090 @ 3840x2160 120Hz -> recommends 4K DLSS + DLSS FG 2X.
+        let nv_4k = mock_nvidia_hw("NVIDIA GeForce RTX 4090", 24_576, 16, 65_536, 3840, 2160, 120);
+        let nv_presets = evaluate_presets_for_hardware(&nv_4k);
+        let p4k = nv_presets.iter().find(|p| p.key == "series-x-4k-upscaled").unwrap();
+        assert_eq!(p4k.fit, "recommended");
+        assert!(p4k.scale_tag.contains("DLSS"));
+        assert_eq!(p4k.fg_tag, "DLSS FG 2X");
+
+        // Ultrawide 3440x1440 RTX 4080 -> recommends Ultrawide 3440x1440 Sharp.
+        let nv_uw = mock_nvidia_hw("NVIDIA GeForce RTX 4080", 16_384, 8, 32_768, 3440, 1440, 144);
+        let uw_presets = evaluate_presets_for_hardware(&nv_uw);
+        let puw = uw_presets.iter().find(|p| p.key == "series-x-uw1440-sharp").unwrap();
+        assert_eq!(puw.fit, "recommended");
+    }
+}

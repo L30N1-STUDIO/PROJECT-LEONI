@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="PROJECT LEONI dusk horizon backdrop">
+  <defs>
+    <!-- Twilight dusk sky derived from the PROJECT LEONI emblem palette -->
+    <linearGradient id="heroSky" x1="0.12" y1="0.05" x2="0.88" y2="0.52">
+      <stop offset="0%" stop-color="#110D18"/>
+      <stop offset="28%" stop-color="#241242"/>
+      <stop offset="56%" stop-color="#6B256F"/>
+      <stop offset="78%" stop-color="#D94A7B"/>
+      <stop offset="92%" stop-color="#FF9361"/>
+      <stop offset="100%" stop-color="#FFD486"/>
+    </linearGradient>
+
+    <!-- Focused low horizon solar bloom on the open right stage -->
+    <radialGradient id="horizonBloom" cx="0.725" cy="0.415" r="0.34" fx="0.725" fy="0.415">
+      <stop offset="0%" stop-color="#FFF2B8" stop-opacity="0.85"/>
+      <stop offset="28%" stop-color="#FFA968" stop-opacity="0.44"/>
+      <stop offset="62%" stop-color="#FF5B86" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#241242" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Setting sun disc gradient -->
+    <linearGradient id="sunFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#FFC278" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#FF7882" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <!-- Deep ocean water surface below the horizon -->
+    <linearGradient id="oceanSurface" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#35164D"/>
+      <stop offset="14%" stop-color="#211036"/>
+      <stop offset="44%" stop-color="#140C22"/>
+      <stop offset="100%" stop-color="#110D18"/>
+    </linearGradient>
+
+    <!-- Warm vertical reflection cone on the water -->
+    <radialGradient id="waterReflect" cx="0.725" cy="0.02" r="0.32">
+      <stop offset="0%" stop-color="#FFD992" stop-opacity="0.55"/>
+      <stop offset="35%" stop-color="#FF6B8B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#140C22" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Silhouette gradients -->
+    <linearGradient id="ridgeFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#361650"/>
+      <stop offset="100%" stop-color="#1E0E35"/>
+    </linearGradient>
+
+    <linearGradient id="skylineFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#25103B"/>
+      <stop offset="100%" stop-color="#140922"/>
+    </linearGradient>
+
+    <linearGradient id="palmSilhouette" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1D0B31"/>
+      <stop offset="100%" stop-color="#0E0718"/>
+    </linearGradient>
+
+    <linearGradient id="monogramFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF5E6" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#FF9A68" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <clipPath id="aboveHorizon">
+      <rect x="0" y="0" width="1920" height="456"/>
+    </clipPath>
+  </defs>
+
+  <!-- Sky plane -->
+  <rect x="0" y="0" width="1920" height="460" fill="url(#heroSky)"/>
+  <rect x="0" y="0" width="1920" height="460" fill="url(#horizonBloom)"/>
+
+  <!-- Crisp cloud strata bands catching dusk light -->
+  <g opacity="0.22">
+    <path d="M840,210 Q1060,188 1280,204 T1720,196 L1720,216 Q1460,224 1240,218 T840,224 Z" fill="#FF9770"/>
+    <path d="M980,268 Q1210,254 1430,266 T1860,256 L1860,274 Q1610,282 1380,276 T980,280 Z" fill="#FFD194"/>
+    <path d="M1110,152 Q1320,142 1520,154 T1920,146 L1920,160 Q1680,166 1460,160 T1110,162 Z" fill="#C95FA0"/>
+  </g>
+
+  <!-- Subtle architectural L brand monogram watermark on upper mid-right sky -->
+  <g aria-hidden="true">
+    <path
+      d="M956,144 H1032 V328 H1156 V396 H956 Z"
+      fill="url(#monogramFill)"
+      stroke="#FFD79A"
+      stroke-opacity="0.14"
+      stroke-width="2"
+    />
+  </g>
+
+  <!-- Setting sun disc cleanly clipped at horizon line y=456 -->
+  <g clip-path="url(#aboveHorizon)">
+    <circle cx="1392" cy="404" r="144" fill="url(#sunFill)"/>
+    <!-- Thin atmospheric dusk slices near the lower sun edge -->
+    <rect x="1235" y="424" width="314" height="4" fill="#D94A7B" opacity="0.34"/>
+    <rect x="1235" y="438" width="314" height="6" fill="#B63C74" opacity="0.46"/>
+  </g>
+
+  <!-- Distant coastal ridge + minimalist architectural skyline silhouette -->
+  <g>
+    <path d="M740,456 L860,432 L980,440 L1110,424 L1235,442 L1340,456 Z" fill="url(#ridgeFar)" opacity="0.7"/>
+    <!-- Minimalist skyline blocks right of sun -->
+    <g fill="url(#skylineFill)">
+      <rect x="1504" y="408" width="24" height="48"/>
+      <rect x="1532" y="384" width="30" height="72"/>
+      <rect x="1566" y="418" width="22" height="38"/>
+      <rect x="1592" y="362" width="36" height="94"/>
+      <rect x="1632" y="394" width="28" height="62"/>
+      <rect x="1664" y="376" width="34" height="80"/>
+      <rect x="1702" y="402" width="26" height="54"/>
+      <rect x="1732" y="352" width="40" height="104"/>
+      <rect x="1776" y="388" width="32" height="68"/>
+      <rect x="1812" y="410" width="44" height="46"/>
+    </g>
+    <!-- Subtle warm lit architectural window marks -->
+    <g fill="#FFD88A" opacity="0.45">
+      <rect x="1540" y="396" width="5" height="3"/>
+      <rect x="1549" y="396" width="5" height="3"/>
+      <rect x="1540" y="406" width="5" height="3"/>
+      <rect x="1601" y="374" width="6" height="3"/>
+      <rect x="1613" y="374" width="6" height="3"/>
+      <rect x="1601" y="386" width="6" height="3"/>
+      <rect x="1613" y="398" width="6" height="3"/>
+      <rect x="1674" y="390" width="5" height="3"/>
+      <rect x="1684" y="390" width="5" height="3"/>
+      <rect x="1744" y="368" width="7" height="3"/>
+      <rect x="1756" y="368" width="7" height="3"/>
+      <rect x="1744" y="382" width="7" height="3"/>
+      <rect x="1744" y="396" width="7" height="3"/>
+      <rect x="1786" y="400" width="6" height="3"/>
+    </g>
+    <!-- Subtle coastal teal waterfront beacon accent -->
+    <g fill="#4AE2D2" opacity="0.55">
+      <rect x="1528" y="452" width="34" height="2"/>
+      <rect x="1610" y="452" width="52" height="2"/>
+      <rect x="1718" y="452" width="46" height="2"/>
+    </g>
+  </g>
+
+  <!-- Ocean surface plane -->
+  <rect x="0" y="456" width="1920" height="624" fill="url(#oceanSurface)"/>
+  <rect x="0" y="456" width="1920" height="420" fill="url(#waterReflect)"/>
+
+  <!-- Crisp horizon rim line -->
+  <rect x="640" y="455" width="1280" height="2" fill="#FFCA86" opacity="0.48"/>
+
+  <!-- Geometric sunlit water reflection bands (perspective-tapered) -->
+  <g fill="#FFD58E" opacity="0.72">
+    <rect x="1266" y="464" width="252" height="4" rx="2"/>
+    <rect x="1288" y="476" width="208" height="4" rx="2" opacity="0.86"/>
+    <rect x="1308" y="490" width="168" height="4" rx="2" opacity="0.74"/>
+    <rect x="1322" y="506" width="140" height="3.5" rx="1.75" opacity="0.62"/>
+    <rect x="1338" y="524" width="108" height="3" rx="1.5" opacity="0.50"/>
+    <rect x="1352" y="544" width="80" height="3" rx="1.5" opacity="0.38"/>
+    <rect x="1364" y="566" width="56" height="2.5" rx="1.25" opacity="0.28"/>
+    <rect x="1374" y="590" width="36" height="2" rx="1" opacity="0.20"/>
+  </g>
+  <!-- Secondary rose & coastal teal water shimmer ripples -->
+  <g fill="#FF6B8B" opacity="0.28">
+    <rect x="1160" y="482" width="96" height="2.5" rx="1.25"/>
+    <rect x="1520" y="486" width="112" height="2.5" rx="1.25"/>
+    <rect x="1210" y="516" width="84" height="2" rx="1"/>
+    <rect x="1484" y="528" width="92" height="2" rx="1"/>
+  </g>
+  <g fill="#4AE2D2" opacity="0.16">
+    <rect x="1020" y="504" width="120" height="2" rx="1"/>
+    <rect x="1570" y="512" width="136" height="2" rx="1"/>
+    <rect x="1130" y="552" width="94" height="2" rx="1"/>
+    <rect x="1510" y="560" width="108" height="2" rx="1"/>
+  </g>
+
+  <!-- Framing right-edge coastal palm silhouettes (echoing the PROJECT LEONI emblem) -->
+  <g fill="url(#palmSilhouette)" opacity="0.92">
+    <!-- Main foreground right palm trunk sweeping gracefully into lower right -->
+    <path d="M1896,760 C1864,620 1838,480 1810,334 L1790,338 C1814,484 1838,624 1864,760 Z"/>
+    <!-- Left-reaching crown fronds -->
+    <path d="M1802,334 C1748,296 1676,282 1598,294 C1668,298 1732,316 1794,344 Z"/>
+    <path d="M1798,338 C1730,322 1656,336 1588,374 C1658,354 1726,348 1792,350 Z"/>
+    <path d="M1804,332 C1772,270 1726,222 1664,192 C1716,232 1756,278 1792,338 Z"/>
+    <!-- Right-reaching crown fronds -->
+    <path d="M1806,336 C1844,274 1882,232 1924,206 L1924,224 C1884,252 1848,290 1814,344 Z"/>
+    <path d="M1808,342 C1854,322 1892,324 1924,340 L1924,358 C1888,342 1852,340 1812,352 Z"/>
+    <path d="M1806,348 C1852,368 1890,404 1924,448 L1924,470 C1886,422 1848,384 1806,356 Z"/>
+
+    <!-- Secondary mid-distance palm silhouette slightly inward -->
+    <g opacity="0.62">
+      <path d="M1720,690 C1704,588 1692,494 1684,398 L1672,400 C1678,496 1688,590 1700,690 Z"/>
+      <path d="M1678,398 C1638,374 1590,368 1538,380 C1586,382 1630,392 1674,406 Z"/>
+      <path d="M1676,402 C1630,398 1584,412 1544,442 C1586,424 1630,414 1674,412 Z"/>
+      <path d="M1682,396 C1668,352 1644,316 1606,294 C1638,324 1658,358 1674,402 Z"/>
+      <path d="M1684,398 C1718,364 1756,348 1796,350 C1758,360 1722,378 1688,406 Z"/>
+      <path d="M1684,404 C1722,400 1758,414 1790,442 C1756,424 1720,414 1684,412 Z"/>
+    </g>
+  </g>
+</svg>

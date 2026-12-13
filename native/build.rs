@@ -1,0 +1,24 @@
+fn main() {
+    println!("cargo:rerun-if-changed=../assets/leoni-logo.ico");
+    println!("cargo:rerun-if-changed=../assets/leoni-logo.svg");
+    println!("cargo:rerun-if-changed=../assets/leoni-hero.svg");
+    println!("cargo:rerun-if-changed=../assets/leoni-icon-64.png");
+    println!("cargo:rerun-if-changed=ui/index.html");
+    println!("cargo:rerun-if-changed=ui/styles.css");
+    println!("cargo:rerun-if-changed=ui/app.js");
+
+    #[cfg(windows)]
+    {
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("../assets/leoni-logo.ico");
+        res.set("ProductName", "PROJECT LEONI v2.0.2");
+        res.set("FileDescription", "PROJECT LEONI v2.0.2 - Dual-Engine PC Runtime Launcher");
+        res.set("FileVersion", "2.0.2.0");
+        res.set("ProductVersion", "2.0.2");
+        res.set("OriginalFilename", "LEONI.exe");
+        res.set("InternalName", "LEONI");
+        if let Err(err) = res.compile() {
+            println!("cargo:warning=Could not embed Windows icon resource: {err}");
+        }
+    }
+}

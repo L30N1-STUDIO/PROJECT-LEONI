@@ -1,0 +1,1263 @@
+(() => {
+  "use strict";
+
+  const state = {
+    config: null,
+    hardware: null,
+    activeEngine: null,
+    savedSnapshot: "",
+    presets: [],
+    health: [],
+    commandPreview: "",
+    activeTab: "play",
+    presetFilter: "all",
+    runnerState: "idle", // idle | running | warming | stopping
+    logs: [],
+    busy: false,
+  };
+
+  function resolvedEngineId() {
+    const mode = state.config ? state.config.engine_mode : "auto";
+    if (mode === "amd" || mode === "nvidia") return mode;
+    if (state.hardware && state.hardware.recommended_engine) {
+      return state.hardware.recommended_engine;
+    }
+    if (state.activeEngine && state.activeEngine.id) {
+      return state.activeEngine.id;
+    }
+    return "amd";
+  }
+
+  function engineMeta(id) {
+    if (id === "nvidia") {
+      return {
+        id: "nvidia",
+        name: "LEONI-NVIDIA",
+        version: "LEONI-NVIDIA v2.0.2",
+        binary: "leoni-nvidia.exe",
+      };
+    }
+    return {
+      id: "amd",
+      name: "LEONI-AMD",
+      version: "LEONI-AMD v2.0.2",
+      binary: "leoni-amd.exe",
+    };
+  }
+
+  let reqSeq = 1;
+  const pendingIpc = new Map();
+
+  function isNativeIpc() {
+    return Boolean(window.ipc && typeof window.ipc.postMessage === "function");
+  }
+
+  function rpc(action, payload = {}) {
+    if (isNativeIpc()) {
+      return new Promise((resolve, reject) => {
+        const id = reqSeq++;
+        pendingIpc.set(id, { resolve, reject });
+        window.ipc.postMessage(JSON.stringify({ id, action, payload }));
+      });
+    }
+    return fetch(`/api/${encodeURIComponent(action)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(async (res) => {
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    });
+  }
+
+  window.__leoniReceiveResponse = (msg) => {
+    const entry = pendingIpc.get(msg.id);
+    if (!entry) return;
+    pendingIpc.delete(msg.id);
+    if (msg.error) {
+      entry.reject(new Error(msg.error));
+    } else {
+      entry.resolve(msg.data);
+    }
+  };
+
+  window.__leoniReceiveEvent = (evt) => {
+    if (!evt || !evt.kind) return;
+    if (evt.kind === "log" && typeof evt.line === "string") {
+      appendLog(evt.line);
+    } else if (evt.kind === "logs_batch" && Array.isArray(evt.lines)) {
+      appendLogs(evt.lines);
+    } else if (evt.kind === "runner_state") {
+      setRunnerState(evt.state || "idle");
+    } else if (evt.kind === "toast") {
+      showToast(evt.message || "", evt.level || "info");
+    }
+  };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  function showToast(message, level = "info") {
+    const region = $("#toast-region");
+    if (!region || !message) return;
+    const el = document.createElement("div");
+    el.className = `toast ${level === "ok" ? "is-ok" : level === "err" ? "is-err" : ""}`;
+    el.textContent = message;
+    region.appendChild(el);
+    setTimeout(() => {
+      el.remove();
+    }, 3200);
+  }
+
+  function appendLog(line) {
+    state.logs.push(line);
+    if (state.logs.length > 600) {
+      state.logs.splice(0, state.logs.length - 600);
+    }
+    renderLogs();
+  }
+
+  function appendLogs(lines) {
+    if (!lines || lines.length === 0) return;
+    for (let i = 0; i < lines.length; i++) {
+      if (typeof lines[i] === "string") state.logs.push(lines[i]);
+    }
+    if (state.logs.length > 600) {
+      state.logs.splice(0, state.logs.length - 600);
+    }
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const emptyEl = $("#log-empty");
+    const outEl = $("#log-output");
+    const countEl = $("#console-line-count");
+    const bodyEl = $("#console-body");
+    countEl.textContent = `${state.logs.length} ${state.logs.length === 1 ? "line" : "lines"}`;
+    if (state.logs.length === 0) {
+      emptyEl.hidden = false;
+      outEl.hidden = true;
+      outEl.textContent = "";
+      return;
+    }
+    emptyEl.hidden = true;
+    outEl.hidden = false;
+    outEl.textContent = state.logs.join("\n");
+    bodyEl.scrollTop = bodyEl.scrollHeight;
+  }
+
+  function formatActiveMode(cfg) {
+    const engineId = resolvedEngineId();
+    const isX = cfg.console === "series-x";
+    const consoleLabel = isX ? "Xbox Series X" : "Xbox Series S";
+    const resMap = { "1080": "1920x1080", "1440": "2560x1440", "4k": "3840x2160" };
+    const dims = resMap[cfg.resolution] || cfg.resolution || "1920x1080";
+    let effUpscaler = "off";
+    if (cfg.upscaler === "dlss") {
+      effUpscaler = "dlss";
+    } else if (cfg.upscaler === "xess") {
+      effUpscaler = engineId === "nvidia" ? "xess" : "fsr";
+    } else if (cfg.upscaler === "fsr") {
+      effUpscaler = "fsr";
+    } else if (cfg.frame_gen_mode === "dlss") {
+      effUpscaler = "dlss";
+    } else if (cfg.frame_gen_mode === "xess" && engineId === "nvidia") {
+      effUpscaler = "xess";
+    } else if (cfg.frame_gen_mode !== "off") {
+      effUpscaler = "fsr";
+    }
+    const upTag =
+      effUpscaler === "dlss"
+        ? "DLSS"
+        : effUpscaler === "xess"
+          ? "XeSS"
+          : cfg.fsr_version === "3"
+            ? "FSR 3.1"
+            : "FSR 4";
+    let scaleLabel;
+    if (effUpscaler === "off") {
+      scaleLabel = `${cfg.scaling_mode} Native`;
+    } else if (cfg.upscaler === "off" || cfg.upscaler_mode === "native") {
+      scaleLabel = effUpscaler === "dlss" ? "DLAA (1.0x)" : `${upTag} Native AA (1.0x)`;
+    } else if (cfg.upscaler_mode === "ultra quality") {
+      scaleLabel = `${upTag} Ultra Quality (0.77x)`;
+    } else if (cfg.upscaler_mode === "quality") {
+      scaleLabel = `${upTag} Quality (0.67x)`;
+    } else if (cfg.upscaler_mode === "balanced") {
+      scaleLabel = `${upTag} Balanced (0.58x)`;
+    } else if (cfg.upscaler_mode === "ultra performance") {
+      scaleLabel = `${upTag} Ultra Perf (0.33x)`;
+    } else {
+      scaleLabel = `${upTag} Perf (0.50x)`;
+    }
+
+    let rtLabel = "Full RT";
+    if (cfg.rt_mode === "off" && engineId === "nvidia") {
+      rtLabel = "RT Off";
+    }
+    const gfxLabels = {
+      cpu_boost: "CPU Boost",
+      uq_smooth: "UQ Smooth",
+      low: "Low",
+      medium: "Medium",
+      high: "High",
+      ultra: "Ultra",
+    };
+    if (cfg.graphics_preset && gfxLabels[cfg.graphics_preset]) {
+      rtLabel = `${rtLabel} · ${gfxLabels[cfg.graphics_preset]}`;
+    }
+
+    let fgLabel = "FG Off";
+    if (cfg.frame_gen_mode === "anr") {
+      fgLabel = `ANR V.B20 ${cfg.fg_multiplier}X`;
+    } else if (cfg.frame_gen_mode === "dlss") {
+      fgLabel = `DLSS FG ${Math.min(4, Math.max(2, Number(cfg.fg_multiplier) || 2))}X`;
+    } else if (cfg.frame_gen_mode === "fsr") {
+      fgLabel = "AMD FSR FG 2X";
+    } else if (cfg.frame_gen_mode === "xess") {
+      fgLabel = `XeSS FG ${Math.min(4, Math.max(2, Number(cfg.fg_multiplier) || 2))}X`;
+    }
+    const tags = [];
+    if (cfg.hdr) tags.push("HDR10");
+    if (cfg.ultrawide && engineId === "nvidia") tags.push("Ultrawide");
+    const displayDims = tags.length > 0 ? `${dims} (${tags.join(", ")})` : dims;
+    return { consoleLabel, dims: displayDims, scaleLabel, rtLabel, fgLabel };
+  }
+
+  function renderHardware() {
+    const hw = state.hardware;
+    const eng = engineMeta(resolvedEngineId());
+    const badge = $("#engine-badge");
+    const badgeText = $("#engine-badge-text");
+    if (badge && badgeText) {
+      badge.dataset.engine = eng.id;
+      badgeText.textContent = eng.version;
+    }
+
+    const heroHw = $("#hero-hw-line");
+    const routingNote = $("#engine-routing-note");
+    if (!hw) return;
+
+    const vramGb = Math.max(1, Math.round((hw.gpu_vram_mb || 0) / 1024));
+    const ramGb = Math.max(1, Math.round((hw.ram_total_mb || 0) / 1024));
+    const mode = state.config ? state.config.engine_mode : "auto";
+    if (heroHw) {
+      heroHw.textContent = `${hw.gpu_name} (${vramGb} GB) · ${hw.cpu_physical_cores}C/${hw.cpu_logical_threads}T · ${ramGb} GB RAM · ${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`;
+    }
+    if (routingNote) {
+      if (mode === "auto") {
+        routingNote.textContent = `Auto detected ${hw.gpu_name} -> running ${eng.version} (${eng.binary}).`;
+      } else {
+        const rec = engineMeta(hw.recommended_engine || "amd").name;
+        routingNote.textContent = `Manual override active: ${eng.version} (recommended for your GPU: ${rec}).`;
+      }
+    }
+
+    const gpuNameEl = $("#hw-gpu-name");
+    const gpuSubEl = $("#hw-gpu-sub");
+    const cpuNameEl = $("#hw-cpu-name");
+    const cpuSubEl = $("#hw-cpu-sub");
+    const ramDispEl = $("#hw-ram-display");
+    const dispSubEl = $("#hw-display-sub");
+    const engNameEl = $("#hw-engine-name");
+    const gpuPrefEl = $("#hw-gpu-pref");
+    if (gpuNameEl) gpuNameEl.textContent = hw.gpu_name || "Unknown GPU";
+    if (gpuSubEl) {
+      gpuSubEl.textContent = hw.device_tier_label
+        ? `${vramGb} GB VRAM · ${hw.device_tier_label}`
+        : `${vramGb} GB VRAM (${hw.gpu_tier || "auto"} tier)`;
+    }
+    if (cpuNameEl) cpuNameEl.textContent = hw.cpu_name || "Unknown CPU";
+    if (cpuSubEl) cpuSubEl.textContent = `${hw.cpu_physical_cores} cores / ${hw.cpu_logical_threads} threads`;
+    if (ramDispEl) ramDispEl.textContent = `${ramGb} GB System RAM`;
+    if (dispSubEl) dispSubEl.textContent = `${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`;
+    if (engNameEl) engNameEl.textContent = eng.version;
+    if (gpuPrefEl) {
+      gpuPrefEl.textContent = hw.high_perf_gpu_registered
+        ? "Windows GPU: High Performance (auto-set)"
+        : "Windows GPU: Standard";
+    }
+  }
+
+  function updateDirtyIndicator() {
+    if (!state.config) return;
+    const isDirty = JSON.stringify(state.config) !== state.savedSnapshot;
+    const badge = $("#unsaved-indicator");
+    const saveBtn = $("#btn-save");
+    badge.hidden = !isDirty;
+    saveBtn.classList.toggle("is-dirty", isDirty);
+    $("#btn-save-label").textContent = isDirty ? "Save Changes" : "Save Config";
+  }
+
+  function renderReadout() {
+    if (!state.config) return;
+    const cfg = state.config;
+    const { consoleLabel, dims, scaleLabel, rtLabel, fgLabel } = formatActiveMode(cfg);
+    $("#readout-console").textContent = consoleLabel;
+    $("#readout-res").textContent = dims;
+    const activePreset = state.presets.find((p) => p.key === cfg.preset);
+    $("#readout-summary").textContent = activePreset
+      ? `${activePreset.title}: ${activePreset.summary}`
+      : `${consoleLabel} ${dims} custom configuration.`;
+    $("#spec-scale").textContent = scaleLabel;
+    const specRt = $("#spec-rt");
+    if (specRt) specRt.textContent = rtLabel;
+    $("#spec-fg").textContent = fgLabel;
+    $("#spec-fps").textContent = `${cfg.fps_cap} FPS`;
+  }
+
+  function renderPresets() {
+    const container = $("#preset-list");
+    container.innerHTML = "";
+    const filtered = state.presets.filter((p) => {
+      if (state.presetFilter === "all") return true;
+      if (state.presetFilter === "recommended") return p.fit === "recommended";
+      if (state.presetFilter === "series-x") return p.console_tag === "Series X";
+      if (state.presetFilter === "series-s") return p.console_tag === "Series S";
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "state-placeholder";
+      empty.textContent = "No presets match this filter.";
+      container.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((p) => {
+      const active = state.config && state.config.preset === p.key;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `preset-item${p.fit === "heavy" ? " is-heavy" : ""}`;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+      btn.dataset.preset = p.key;
+      btn.dataset.fit = p.fit || "good";
+
+      const top = document.createElement("div");
+      top.className = "preset-row-top";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "preset-title-wrap";
+
+      const name = document.createElement("span");
+      name.className = "preset-name";
+      name.textContent = p.title;
+      titleWrap.append(name);
+
+      if (p.fit === "recommended" || p.fit === "heavy") {
+        const badge = document.createElement("span");
+        badge.className = `preset-fit-badge ${p.fit === "recommended" ? "is-recommended" : "is-heavy"}`;
+        badge.textContent = p.fit_label || (p.fit === "recommended" ? "Recommended" : "Heavy");
+        titleWrap.append(badge);
+      }
+
+      const meta = document.createElement("span");
+      meta.className = "preset-meta-line";
+      meta.textContent = `${p.console_tag} · ${p.scale_tag} · ${p.fg_tag}`;
+
+      top.append(titleWrap, meta);
+
+      const desc = document.createElement("span");
+      desc.className = "preset-desc";
+      desc.textContent = p.summary;
+
+      btn.append(top, desc);
+
+      if (p.reason) {
+        const reason = document.createElement("span");
+        reason.className = `preset-reason${p.fit === "recommended" ? " is-recommended" : p.fit === "heavy" ? " is-heavy" : ""}`;
+        reason.textContent = p.reason;
+        btn.append(reason);
+      }
+
+      btn.addEventListener("click", () => applyPreset(p.key));
+      btn.addEventListener("keydown", (e) => {
+        const items = $$(".preset-item", container);
+        const curIdx = items.indexOf(btn);
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+          e.preventDefault();
+          const next = items[(curIdx + 1) % items.length];
+          if (next) {
+            next.focus();
+            next.click();
+          }
+        } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const prev = items[(curIdx - 1 + items.length) % items.length];
+          if (prev) {
+            prev.focus();
+            prev.click();
+          }
+        }
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function renderHealth() {
+    const list = $("#health-table");
+    const pill = $("#health-summary-btn");
+    const pillText = $("#health-summary-text");
+    const tabCount = $("#paths-issue-count");
+    const alertBox = $("#readiness-alert");
+    const alertBody = $("#readiness-alert-body");
+
+    if (!Array.isArray(state.health) || state.health.length === 0) {
+      list.innerHTML = '<div class="state-placeholder">Unable to inspect environment files. Click Re-Check Files to retry.</div>';
+      pill.dataset.state = "warn";
+      pillText.textContent = "Check unavailable";
+      return;
+    }
+
+    const total = state.health.length;
+    const missing = state.health.filter((h) => !h.ok);
+    const okCount = total - missing.length;
+
+    if (missing.length === 0) {
+      pill.dataset.state = "ok";
+      pillText.textContent = `${okCount}/${total} checks ready`;
+      tabCount.hidden = true;
+    } else {
+      pill.dataset.state = "warn";
+      pillText.textContent = `${missing.length} ${missing.length === 1 ? "issue" : "issues"} found`;
+      tabCount.hidden = false;
+      tabCount.textContent = String(missing.length);
+    }
+
+    const critical = missing.filter(
+      (m) =>
+        m.name.startsWith("Active engine") ||
+        m.name === "Title executable" ||
+        m.name === "DXR shader replacements"
+    );
+    if (critical.length > 0) {
+      alertBox.hidden = false;
+      alertBody.textContent = `Missing: ${critical.map((c) => c.name).join(", ")}.`;
+    } else {
+      alertBox.hidden = true;
+    }
+
+    list.innerHTML = "";
+    state.health.forEach((h) => {
+      const row = document.createElement("div");
+      row.className = "health-row";
+
+      const badge = document.createElement("span");
+      badge.className = `health-badge ${h.ok ? "is-ok" : "is-bad"}`;
+      badge.textContent = h.ok ? "OK" : "MISSING";
+
+      const name = document.createElement("span");
+      name.className = "health-name";
+      name.textContent = h.name;
+
+      const detail = document.createElement("span");
+      detail.className = "health-detail";
+      detail.textContent = h.detail;
+
+      row.append(badge, name, detail);
+      list.appendChild(row);
+    });
+  }
+
+  function renderCommandPreview() {
+    const el = $("#command-preview");
+    el.textContent = state.commandPreview || "Command preview unavailable.";
+  }
+
+  function syncFormFromConfig() {
+    const cfg = state.config;
+    if (!cfg) return;
+
+    $$(".seg-group[data-field]").forEach((group) => {
+      const field = group.dataset.field;
+      const val = String(cfg[field]);
+      $$(".seg-btn", group).forEach((btn) => {
+        btn.setAttribute("aria-checked", btn.dataset.value === val ? "true" : "false");
+      });
+    });
+
+    const upscalerChoice =
+      cfg.upscaler === "dlss"
+        ? "dlss"
+        : cfg.upscaler === "xess"
+          ? "xess"
+          : cfg.upscaler !== "fsr"
+            ? "off"
+            : cfg.fsr_version === "3"
+              ? "fsr3"
+              : "fsr4";
+    $$('[data-upscaler-picker="true"] .seg-btn').forEach((btn) => {
+      btn.setAttribute(
+        "aria-checked",
+        btn.dataset.upscalerChoice === upscalerChoice ? "true" : "false"
+      );
+    });
+
+    $$(".switch-input[data-field]").forEach((input) => {
+      input.checked = Boolean(cfg[input.dataset.field]);
+    });
+
+    const engineId = resolvedEngineId();
+    const rtHint = $("#rt-mode-hint");
+    if (rtHint) {
+      if (cfg.rt_mode === "off" && engineId === "nvidia") {
+        rtHint.textContent = "Experimental on LEONI-NVIDIA: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
+      } else {
+        rtHint.textContent = "Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).";
+      }
+    }
+
+    const gfxHint = $("#graphics-preset-hint");
+    if (gfxHint) {
+      if (cfg.graphics_preset === "cpu_boost") {
+        gfxHint.textContent = "Cuts heavy LODs, tessellation, water/hair simulation, BVH, and RT shadow cost while keeping textures and core lighting sharp.";
+      } else if (cfg.graphics_preset === "uq_smooth") {
+        gfxHint.textContent = "Tuned for FSR 4 Ultra Quality (0.77x) + Full Textures: cuts volumetrics, soft/screen-space shadows, SSRO, water reflections, and CPU LOD/BVH work.";
+      } else if (cfg.graphics_preset === "low") {
+        gfxHint.textContent = "Maximum GPU & CPU headroom: lowers shadows, volumetrics, water reflections (256x128), GI, and LOD distances.";
+      } else if (cfg.graphics_preset === "medium") {
+        gfxHint.textContent = "Balanced visuals and performance: medium shadows, volumetrics, water (512x256), and 0.75x LOD scale.";
+      } else if (cfg.graphics_preset === "high") {
+        gfxHint.textContent = "High fidelity within console limits: full LOD scale, high shadows, volumetrics, and 1024x512 water reflections.";
+      } else if (cfg.graphics_preset === "ultra") {
+        gfxHint.textContent = "Maximum internal quality tiers across shadows, GI, reflections, trees, and water.";
+      } else {
+        gfxHint.textContent = "Console defaults (no overrides written to [untested]).";
+      }
+    }
+
+    $$("input[data-field]:not(.switch-input), select[data-field]").forEach((el) => {
+      const val = cfg[el.dataset.field];
+      if (val !== undefined && val !== null) {
+        el.value = String(val);
+      }
+    });
+
+    const psoWaitRange = $("#range-pso-wait");
+    if (psoWaitRange) psoWaitRange.value = String(cfg.pipeline_wait_ms);
+    const waitSpinRange = $("#range-wait-spin");
+    if (waitSpinRange) waitSpinRange.value = String(cfg.wait_spin_us);
+    const dstorageRange = $("#range-dstorage-mb");
+    if (dstorageRange) dstorageRange.value = String(cfg.dstorage_staging_mb);
+    const dstorageCacheRange = $("#range-dstorage-cache-gb");
+    if (dstorageCacheRange) dstorageCacheRange.value = String(cfg.dstorage_cache_gb || 0);
+
+    // First-person FOV slider + Game Default reset button
+    const fpFovRange = $("#range-fp-fov");
+    const fpFovBtn = $("#btn-fp-fov-default");
+    const fpFovReadout = $("#fp-fov-readout");
+    const isDefaultFov = !cfg.first_person_fov || cfg.first_person_fov === "default";
+    if (fpFovRange && fpFovBtn && fpFovReadout) {
+      fpFovBtn.setAttribute("aria-pressed", isDefaultFov ? "true" : "false");
+      if (isDefaultFov) {
+        fpFovRange.value = "90";
+        fpFovReadout.textContent = "Default";
+      } else {
+        fpFovRange.value = String(cfg.first_person_fov);
+        fpFovReadout.textContent = `${cfg.first_person_fov}°`;
+      }
+    }
+
+    $$(".chip-btn[data-fps]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", Number(btn.dataset.fps) === Number(cfg.fps_cap) ? "true" : "false");
+    });
+
+    const isSeriesS = cfg.console === "series-s";
+    $("#resolution-hint").hidden = !isSeriesS;
+
+    const fgActive = cfg.frame_gen_mode !== "off";
+    const upscalerFgHint = $("#upscaler-fg-hint");
+    if (upscalerFgHint) {
+      upscalerFgHint.hidden = !(fgActive && cfg.upscaler === "off");
+    }
+    const fsrSub = $("#fsr-subsettings");
+    const upscalerActive = cfg.upscaler === "dlss" || cfg.upscaler === "fsr" || cfg.upscaler === "xess";
+    fsrSub.classList.toggle("is-sub-disabled", !upscalerActive);
+    $$("button, select", fsrSub).forEach((el) => {
+      el.disabled = !upscalerActive;
+    });
+    const rowFsrVer = $("#row-fsr-version");
+    if (rowFsrVer) {
+      const fsrVerEnabled = cfg.upscaler === "fsr";
+      rowFsrVer.classList.toggle("is-row-disabled", !fsrVerEnabled);
+      $$("button", rowFsrVer).forEach((btn) => {
+        btn.disabled = !fsrVerEnabled;
+      });
+    }
+
+    const titleScaleDisabled = cfg.upscaler !== "off" || fgActive;
+    $$("#group-scaling-mode .seg-btn").forEach((btn) => {
+      btn.disabled = titleScaleDisabled;
+    });
+
+    const multBtns = $$("#group-fg-mult .seg-btn");
+    multBtns.forEach((btn) => {
+      const m = Number(btn.dataset.value);
+      btn.disabled =
+        !fgActive ||
+        (cfg.frame_gen_mode === "fsr" && m > 2) ||
+        ((cfg.frame_gen_mode === "dlss" || cfg.frame_gen_mode === "mvfg" || cfg.frame_gen_mode === "xess") && m > 4);
+    });
+
+    const anrSub = $("#anr-subsettings");
+    const anrActive = cfg.frame_gen_mode === "anr";
+    anrSub.classList.toggle("is-sub-disabled", !anrActive);
+    $$("select, input", anrSub).forEach((el) => {
+      el.disabled = !anrActive;
+    });
+
+    // DualSense native controls disabled when SDL backend is selected
+    const dsIsSdl = cfg.ds_input === "sdl" && engineId === "nvidia";
+    const dsSdlHint = $("#ds-sdl-hint");
+    if (dsSdlHint) dsSdlHint.hidden = !dsIsSdl;
+    const dsTriggersToggle = $("#toggle-ds-triggers");
+    const dsStrengthSel = $("#select-ds-strength");
+    const dsLightbarSel = $("#select-ds-lightbar");
+    if (dsTriggersToggle) dsTriggersToggle.disabled = dsIsSdl;
+    if (dsStrengthSel) dsStrengthSel.disabled = dsIsSdl || !cfg.ds_triggers;
+    if (dsLightbarSel) dsLightbarSel.disabled = dsIsSdl;
+    const rowDsTriggers = $("#row-ds-triggers");
+    const rowDsStrength = $("#row-ds-strength");
+    const rowDsLightbar = $("#row-ds-lightbar");
+    if (rowDsTriggers) rowDsTriggers.classList.toggle("is-row-disabled", dsIsSdl);
+    if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
+    if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
+
+    // Dynamically enable/disable rows and buttons specific to LEONI-AMD vs LEONI-NVIDIA
+    $$(".setting-row[data-engine-only]").forEach((row) => {
+      const req = row.dataset.engineOnly;
+      const locked = req !== engineId;
+      row.classList.toggle("is-engine-locked", locked);
+      $$("input, select, button", row).forEach((el) => {
+        if (locked) {
+          el.disabled = true;
+        } else if (!el.closest("#row-ds-strength") || (!dsIsSdl && cfg.ds_triggers)) {
+          el.disabled = false;
+        }
+      });
+    });
+    $$(".seg-btn[data-engine-only]").forEach((btn) => {
+      const locked = btn.dataset.engineOnly !== engineId;
+      btn.disabled = locked;
+      btn.title = locked
+        ? `Available when ${engineMeta(btn.dataset.engineOnly).name} is selected`
+        : "";
+    });
+
+    renderHardware();
+    renderReadout();
+    renderPresets();
+    updateDirtyIndicator();
+  }
+
+  function setRunnerState(nextState) {
+    state.runnerState = nextState;
+    const badge = $("#runtime-badge");
+    const badgeText = $("#runtime-badge-text");
+    const launchBtn = $("#btn-launch");
+    const launchLabel = $("#btn-launch-label");
+    const launchIcon = $("#launch-icon");
+    const warmBtn = $("#btn-prewarm");
+    const warmLabel = $("#btn-prewarm-label");
+
+    badge.dataset.state = nextState;
+
+    if (nextState === "stopping") {
+      badgeText.textContent = "Stopping";
+      launchBtn.classList.add("is-running");
+      launchBtn.disabled = true;
+      launchLabel.textContent = "Stopping...";
+      launchIcon.innerHTML = '<rect x="4.5" y="4.5" width="11" height="11" rx="1" fill="currentColor" stroke="none"/>';
+      warmBtn.disabled = true;
+      warmLabel.textContent = "Pre-Warm Shaders";
+    } else if (nextState === "running") {
+      badgeText.textContent = "Running";
+      launchBtn.classList.add("is-running");
+      launchBtn.disabled = state.busy;
+      launchLabel.textContent = "Stop Runtime";
+      launchIcon.innerHTML = '<rect x="4.5" y="4.5" width="11" height="11" rx="1" fill="currentColor" stroke="none"/>';
+      warmBtn.disabled = true;
+      warmLabel.textContent = "Pre-Warm Shaders";
+    } else if (nextState === "warming") {
+      badgeText.textContent = "Pre-Warming";
+      launchBtn.classList.add("is-running");
+      launchBtn.disabled = state.busy;
+      launchLabel.textContent = "Stop Pre-Warm";
+      launchIcon.innerHTML = '<rect x="4.5" y="4.5" width="11" height="11" rx="1" fill="currentColor" stroke="none"/>';
+      warmBtn.disabled = true;
+      warmLabel.textContent = "Warming Shaders...";
+    } else {
+      badgeText.textContent = "Ready";
+      launchBtn.classList.remove("is-running");
+      launchBtn.disabled = state.busy;
+      launchLabel.textContent = "Play";
+      launchIcon.innerHTML = '<polygon points="5,3.5 16.5,10 5,16.5" fill="currentColor" stroke="none"/>';
+      warmBtn.disabled = state.busy;
+      warmLabel.textContent = "Pre-Warm Shaders";
+    }
+  }
+
+  function selectTab(tabKey, focusTab = false) {
+    state.activeTab = tabKey;
+    $$(".tab-btn").forEach((btn) => {
+      const selected = btn.dataset.tab === tabKey;
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
+      btn.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) btn.focus();
+    });
+    $$(".tab-panel").forEach((panel) => {
+      panel.hidden = panel.id !== `panel-${tabKey}`;
+    });
+  }
+
+  let previewTimer = null;
+  function scheduleCommandRefresh() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      if (!state.config) return;
+      try {
+        const res = await rpc("preview_command", { config: state.config });
+        if (res && typeof res.command_preview === "string") {
+          state.commandPreview = res.command_preview;
+          renderCommandPreview();
+        }
+        if (res && res.active_engine) {
+          state.activeEngine = res.active_engine;
+          renderHardware();
+        }
+        if (res && Array.isArray(res.health)) {
+          state.health = res.health;
+          renderHealth();
+        }
+      } catch (_err) {
+        // Keep last preview on transient failure
+      }
+    }, 120);
+  }
+
+  const PRESET_NEUTRAL_FIELDS = new Set([
+    "engine_mode",
+    "game_exe",
+    "anr_dir",
+    "fsr_dir",
+    "dlss_dir",
+    "xess_dir",
+    "display_mode",
+    "tearing",
+    "vsync",
+    "hdr",
+    "ultrawide",
+    "perf_overlay",
+    "panel_scale",
+    "hide_pipeline_banner",
+    "game_language",
+    "first_person",
+    "first_person_fov",
+    "depth_of_field",
+    "vignette",
+    "aim_vignette",
+    "dark_edges",
+    "heat_haze",
+    "prepare_mode",
+    "weather_fix",
+    "gpu_crash_diagnostics",
+    "disable_native_mods",
+    "ds_input",
+    "ds_triggers",
+    "ds_trigger_strength",
+    "ds_haptics",
+    "ds_lightbar",
+    "ultimate_edition",
+    "bonus_content_pack",
+    "skip_intro",
+    "controls_mode",
+    "extra_switches",
+  ]);
+
+  function mutateConfig(field, value) {
+    if (!state.config) return;
+    if (state.config[field] !== value && !PRESET_NEUTRAL_FIELDS.has(field)) {
+      state.config.preset = "custom";
+    }
+    state.config[field] = value;
+    if (field === "frame_gen_mode" && value === "fsr") {
+      state.config.fg_multiplier = 2;
+    } else if (
+      field === "frame_gen_mode" &&
+      (value === "dlss" || value === "mvfg" || value === "xess") &&
+      state.config.fg_multiplier > 4
+    ) {
+      state.config.fg_multiplier = 4;
+    }
+    syncFormFromConfig();
+    scheduleCommandRefresh();
+  }
+
+  const numberBindings = [];
+
+  function commitPendingInputs() {
+    if (!state.config) return;
+    numberBindings.forEach((commit) => commit(true));
+    $$('input[type="text"][data-field]').forEach((input) => {
+      const field = input.dataset.field;
+      if (field && state.config[field] !== input.value) {
+        state.config[field] = input.value;
+      }
+    });
+  }
+
+  async function autoOptimizePc() {
+    if (!state.config) return;
+    try {
+      commitPendingInputs();
+      const res = await rpc("auto_optimize", { config: state.config });
+      state.config = res.config;
+      state.hardware = res.hardware || state.hardware;
+      state.activeEngine = res.active_engine || state.activeEngine;
+      state.presets = res.presets || state.presets;
+      state.savedSnapshot = JSON.stringify(res.config);
+      state.commandPreview = res.command_preview || state.commandPreview;
+      state.health = res.health || state.health;
+      syncFormFromConfig();
+      renderHealth();
+      renderCommandPreview();
+      appendLog(`Auto-optimized for this PC: ${res.summary || "done"}`);
+      showToast("Optimized settings for your GPU, CPU, and display.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function applyPreset(presetKey) {
+    if (!state.config) return;
+    try {
+      const res = await rpc("apply_preset", { config: state.config, preset: presetKey });
+      state.config = res.config;
+      state.activeEngine = res.active_engine || state.activeEngine;
+      state.presets = res.presets || state.presets;
+      state.savedSnapshot = JSON.stringify(res.config);
+      state.commandPreview = res.command_preview || state.commandPreview;
+      state.health = res.health || state.health;
+      syncFormFromConfig();
+      renderHealth();
+      renderCommandPreview();
+      appendLog(`Preset applied: ${res.preset_label || presetKey}`);
+      showToast(`Preset applied: ${res.preset_title || presetKey}`, "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function saveConfig() {
+    if (!state.config) return;
+    commitPendingInputs();
+    const saveBtn = $("#btn-save");
+    saveBtn.disabled = true;
+    try {
+      const res = await rpc("save_config", { config: state.config });
+      state.config = res.config;
+      state.savedSnapshot = JSON.stringify(res.config);
+      state.health = res.health || state.health;
+      state.commandPreview = res.command_preview || state.commandPreview;
+      syncFormFromConfig();
+      renderHealth();
+      renderCommandPreview();
+      appendLog("Configuration, nr_fg.ini, settings.ini, and menu_style.ini saved.");
+      showToast("Configuration saved and synced.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  async function refreshHealth() {
+    const btn = $("#btn-recheck");
+    btn.disabled = true;
+    btn.textContent = "Checking...";
+    try {
+      const res = await rpc("check_health", { config: state.config });
+      state.health = res.health || [];
+      renderHealth();
+      showToast("Environment checks updated.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Re-Check Files";
+    }
+  }
+
+  async function resyncRunnerState() {
+    try {
+      const res = await rpc("init");
+      if (res && typeof res.runner_state === "string") {
+        setRunnerState(res.runner_state);
+        return;
+      }
+    } catch (_err) {
+      // Fall through to safe state refresh below
+    }
+    setRunnerState(state.runnerState === "stopping" ? "idle" : state.runnerState);
+  }
+
+  async function toggleLaunch() {
+    if (!state.config || state.busy || state.runnerState === "stopping") return;
+    const wasActive = state.runnerState === "running" || state.runnerState === "warming";
+    state.busy = true;
+    setRunnerState(wasActive ? "stopping" : state.runnerState);
+    try {
+      if (wasActive) {
+        const res = await rpc("stop_game");
+        state.busy = false;
+        setRunnerState((res && res.runner_state) || "idle");
+      } else {
+        commitPendingInputs();
+        const res = await rpc("launch_game", { config: state.config });
+        state.config = res.config || state.config;
+        state.savedSnapshot = JSON.stringify(state.config);
+        syncFormFromConfig();
+        expandConsole(true);
+        state.busy = false;
+        setRunnerState((res && res.runner_state) || "idle");
+      }
+    } catch (err) {
+      showToast(err.message, "err");
+      if (!wasActive) {
+        appendLog(`Launch blocked: ${err.message}`);
+        expandConsole(true);
+      }
+      state.busy = false;
+      await resyncRunnerState();
+    } finally {
+      if (state.busy) {
+        state.busy = false;
+        setRunnerState(state.runnerState);
+      }
+    }
+  }
+
+  async function runPrewarm() {
+    if (!state.config || state.busy || state.runnerState !== "idle") return;
+    commitPendingInputs();
+    state.busy = true;
+    setRunnerState(state.runnerState);
+    try {
+      const res = await rpc("prewarm", { config: state.config });
+      expandConsole(true);
+      state.busy = false;
+      setRunnerState((res && res.runner_state) || "warming");
+    } catch (err) {
+      showToast(err.message, "err");
+      appendLog(`Pre-warm error: ${err.message}`);
+      state.busy = false;
+      await resyncRunnerState();
+    } finally {
+      if (state.busy) {
+        state.busy = false;
+        setRunnerState(state.runnerState);
+      }
+    }
+  }
+
+  async function browsePath(field, kind) {
+    try {
+      const res = await rpc("browse_path", {
+        kind,
+        current: state.config ? state.config[field] : "",
+      });
+      if (res && res.path) {
+        mutateConfig(field, res.path);
+        await refreshHealth();
+      }
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  function expandConsole(forceOpen = null) {
+    const dock = $("#console-dock");
+    const btn = $("#btn-toggle-console");
+    const body = $("#console-body");
+    const next = forceOpen === null ? dock.dataset.expanded !== "true" : Boolean(forceOpen);
+    dock.dataset.expanded = next ? "true" : "false";
+    btn.setAttribute("aria-expanded", next ? "true" : "false");
+    if (body) body.hidden = !next;
+  }
+
+  function bindEvents() {
+    const tabs = $$(".tab-btn");
+    tabs.forEach((btn, idx) => {
+      btn.addEventListener("click", () => selectTab(btn.dataset.tab));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          selectTab(tabs[(idx + 1) % tabs.length].dataset.tab, true);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          selectTab(tabs[(idx - 1 + tabs.length) % tabs.length].dataset.tab, true);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          selectTab(tabs[0].dataset.tab, true);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          selectTab(tabs[tabs.length - 1].dataset.tab, true);
+        }
+      });
+    });
+
+    $$(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.presetFilter = btn.dataset.filter;
+        $$(".filter-btn").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        renderPresets();
+      });
+    });
+
+    $$('[data-upscaler-picker="true"]').forEach((group) => {
+      const btns = $$(".seg-btn", group);
+      btns.forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (btn.disabled || btn.dataset.locked === "true" || !state.config) return;
+          const choice = btn.dataset.upscalerChoice;
+          state.config.preset = "custom";
+          if (choice === "off") {
+            state.config.upscaler = "off";
+          } else if (choice === "dlss") {
+            state.config.upscaler = "dlss";
+          } else if (choice === "xess") {
+            state.config.upscaler = "xess";
+          } else if (choice === "fsr3") {
+            state.config.upscaler = "fsr";
+            state.config.fsr_version = "3";
+          } else {
+            state.config.upscaler = "fsr";
+            state.config.fsr_version = "4";
+          }
+          syncFormFromConfig();
+          scheduleCommandRefresh();
+        });
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+            e.preventDefault();
+            const next = btns[(idx + 1) % btns.length];
+            if (!next.disabled) {
+              next.focus();
+              next.click();
+            }
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const prev = btns[(idx - 1 + btns.length) % btns.length];
+            if (!prev.disabled) {
+              prev.focus();
+              prev.click();
+            }
+          }
+        });
+      });
+    });
+
+    $$(".seg-group[data-field]").forEach((group) => {
+      const field = group.dataset.field;
+      const isInt = group.dataset.type === "int";
+      const btns = $$(".seg-btn", group);
+      btns.forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (btn.disabled || btn.dataset.locked === "true") return;
+          const val = isInt ? Number(btn.dataset.value) : btn.dataset.value;
+          mutateConfig(field, val);
+        });
+        btn.addEventListener("keydown", (e) => {
+          const step =
+            e.key === "ArrowRight" || e.key === "ArrowDown"
+              ? 1
+              : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                ? -1
+                : 0;
+          if (!step) return;
+          e.preventDefault();
+          for (let offset = 1; offset <= btns.length; offset++) {
+            const candidate = btns[(idx + step * offset + btns.length) % btns.length];
+            if (!candidate.disabled && candidate.dataset.locked !== "true") {
+              candidate.focus();
+              candidate.click();
+              break;
+            }
+          }
+        });
+      });
+    });
+
+    $$(".switch-input[data-field]").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (input.disabled || input.dataset.locked === "true") return;
+        mutateConfig(input.dataset.field, input.checked);
+      });
+    });
+
+    $$("select[data-field]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        mutateConfig(sel.dataset.field, sel.value);
+      });
+    });
+
+    $$('input[type="text"][data-field]').forEach((input) => {
+      input.addEventListener("input", () => {
+        mutateConfig(input.dataset.field, input.value);
+      });
+    });
+
+    const bindNumber = (inputId, rangeId, field, min, max) => {
+      const num = $(inputId);
+      const range = rangeId ? $(rangeId) : null;
+      const commit = (clampEmpty) => {
+        if (!state.config) return;
+        const text = num.value.trim();
+        if (text === "" && !clampEmpty) return;
+        const raw = Math.round(Number(text));
+        if (!Number.isFinite(raw)) {
+          if (!clampEmpty) return;
+          num.value = String(min);
+          if (range) range.value = String(min);
+          if (state.config[field] !== min) mutateConfig(field, min);
+          return;
+        }
+        const clamped = Math.max(min, Math.min(max, raw));
+        if (clampEmpty) {
+          num.value = String(clamped);
+        }
+        if (range) range.value = String(clamped);
+        if (state.config[field] !== clamped) {
+          mutateConfig(field, clamped);
+        }
+      };
+      numberBindings.push(commit);
+      num.addEventListener("input", () => commit(false));
+      num.addEventListener("change", () => commit(true));
+      if (range) {
+        range.addEventListener("input", () => {
+          const val = Number(range.value);
+          num.value = String(val);
+          mutateConfig(field, val);
+        });
+      }
+    };
+
+    bindNumber("#input-pso-wait", "#range-pso-wait", "pipeline_wait_ms", 0, 50);
+    bindNumber("#input-wait-spin", "#range-wait-spin", "wait_spin_us", 0, 200);
+    bindNumber("#input-dstorage-mb", "#range-dstorage-mb", "dstorage_staging_mb", 32, 512);
+    bindNumber("#input-dstorage-cache-gb", "#range-dstorage-cache-gb", "dstorage_cache_gb", 0, 64);
+    bindNumber("#input-kept-mips", null, "kept_mips_mb", 0, 8192);
+    bindNumber("#input-stream-budget", null, "stream_budget_mb", 0, 14336);
+    bindNumber("#input-card-budget", null, "card_budget_mb", 0, 24576);
+
+    const fpFovRange = $("#range-fp-fov");
+    const fpFovDefaultBtn = $("#btn-fp-fov-default");
+    if (fpFovRange) {
+      fpFovRange.addEventListener("input", () => {
+        mutateConfig("first_person_fov", String(Math.min(120, Math.max(70, Math.round(Number(fpFovRange.value))))));
+      });
+    }
+    if (fpFovDefaultBtn) {
+      fpFovDefaultBtn.addEventListener("click", () => {
+        mutateConfig("first_person_fov", "default");
+      });
+    }
+
+    $$(".chip-btn[data-fps]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mutateConfig("fps_cap", Number(btn.dataset.fps));
+      });
+    });
+
+    $$("[data-browse]").forEach((btn) => {
+      btn.addEventListener("click", () => browsePath(btn.dataset.browse, btn.dataset.kind));
+    });
+
+    $("#btn-launch").addEventListener("click", toggleLaunch);
+    $("#btn-prewarm").addEventListener("click", runPrewarm);
+    const autoOptBtn = $("#btn-auto-optimize");
+    if (autoOptBtn) autoOptBtn.addEventListener("click", autoOptimizePc);
+    const autoOptEngBtn = $("#btn-auto-optimize-engine");
+    if (autoOptEngBtn) autoOptEngBtn.addEventListener("click", autoOptimizePc);
+    const openSettingsBtn = $("#btn-open-settings");
+    if (openSettingsBtn) {
+      openSettingsBtn.addEventListener("click", () => selectTab("display", true));
+    }
+    $("#btn-save").addEventListener("click", saveConfig);
+    $("#btn-recheck").addEventListener("click", refreshHealth);
+    $("#health-summary-btn").addEventListener("click", () => selectTab("paths", true));
+    $("#btn-fix-paths").addEventListener("click", () => selectTab("paths", true));
+    $("#btn-open-logs").addEventListener("click", () => rpc("open_logs").catch((e) => showToast(e.message, "err")));
+    $("#btn-open-saves").addEventListener("click", () => rpc("open_saves").catch((e) => showToast(e.message, "err")));
+
+    $("#btn-copy-cmd").addEventListener("click", async () => {
+      const text = $("#command-preview").textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Launch command copied.", "ok");
+      } catch (_err) {
+        showToast("Clipboard unavailable in this context.", "err");
+      }
+    });
+
+    $("#btn-toggle-console").addEventListener("click", () => expandConsole());
+    $("#btn-clear-logs").addEventListener("click", () => {
+      state.logs = [];
+      renderLogs();
+    });
+    $("#btn-copy-logs").addEventListener("click", async () => {
+      if (state.logs.length === 0) {
+        showToast("No logs to copy yet.", "info");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(state.logs.join("\n"));
+        showToast("Runtime logs copied.", "ok");
+      } catch (_err) {
+        showToast("Clipboard unavailable in this context.", "err");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveConfig();
+      } else if (e.key === "Escape") {
+        if ($("#console-dock").dataset.expanded === "true") {
+          expandConsole(false);
+        }
+      }
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    try {
+      const data = await rpc("init");
+      state.config = data.config;
+      state.hardware = data.hardware || null;
+      state.activeEngine = data.active_engine || null;
+      state.savedSnapshot = JSON.stringify(data.config);
+      state.presets = data.presets || [];
+      state.health = data.health || [];
+      state.commandPreview = data.command_preview || "";
+      syncFormFromConfig();
+      renderHealth();
+      renderCommandPreview();
+      setRunnerState(data.runner_state || "idle");
+    } catch (err) {
+      $("#readout-summary").textContent = "Failed to load PROJECT LEONI configuration.";
+      $("#preset-list").innerHTML = `<div class="state-placeholder">Error loading presets: ${err.message}</div>`;
+      $("#health-table").innerHTML = `<div class="state-placeholder">Error verifying environment: ${err.message}</div>`;
+      showToast(`Startup error: ${err.message}`, "err");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
