@@ -541,6 +541,7 @@ select {
   text-transform: uppercase;
 }
 
+.engine-pill[data-engine="unified"],
 .engine-pill[data-engine="nvidia"] {
   border-color: var(--teal-line);
   background: var(--teal-bg);

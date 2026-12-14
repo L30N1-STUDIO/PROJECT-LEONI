@@ -1,23 +1,23 @@
 <p align="center">
-  <img src="assets/leoni-logo.png" width="96" height="96" alt="PROJECT LEONI v2.0.2">
+  <img src="assets/leoni-logo.png" width="96" height="96" alt="PROJECT LEONI v3.0.0">
 </p>
 
-<h1 align="center">PROJECT LEONI v2.0.2</h1>
+<h1 align="center">PROJECT LEONI v3.0.0</h1>
 
 <p align="center">
-  Native Windows desktop launcher and dual-engine compatibility bundle for running Xbox Series builds on PC.
+  Native Windows desktop launcher and unified Xbox Series compatibility engine for PC.
 </p>
 
-PROJECT LEONI v2.0.2 detects your GPU vendor, VRAM tier, CPU cores, RAM, and display refresh rate on startup, then selects and tunes the matching runtime engine and preset recommendations for your hardware.
+PROJECT LEONI v3.0.0 detects your GPU vendor, VRAM tier, CPU cores, RAM, and display refresh rate on startup, then tunes the Unified Engine and preset recommendations for your hardware.
 
-## Dual-Engine Architecture (v2.0.2)
+## Unified Engine Architecture (v3.0.0)
 
-| GPU Vendor | Default Engine | Based On | Binary | Shader Set | Key Strengths |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **AMD Radeon / Intel / Other** | **LEONI-AMD v2.0.2** | **LARP CITY** | `bin/leoni-amd.exe` | `bin/shader-replace-amd/` | AMD root-signature fixes, FSR 4.1.2 / 3.1.6 version pinning, ANR V.B20 Frame Gen (2X to 6X), dedicated high-priority present queue, Anti-Lag 2, even frame pacing, and per-frame PSO wait budgets. |
-| **NVIDIA GeForce (RTX / GTX)** | **LEONI-NVIDIA v2.0.2** | **VODKA** | `bin/leoni-nvidia.exe` | `bin/shader-replace-nvidia/` | NVIDIA-tuned runtime with DLSS Super Resolution & Frame Gen, adaptive `LARP_DEFER_LISTS` scaling, clean Ampere compute shaders, Blackwell sidecars, XeSS 3.0, and ultrawide patches. |
+| Runtime Mode | Engine | Binary | Shader Set | Key Capabilities |
+| :--- | :--- | :--- | :--- | :--- |
+| **Auto / Default (All GPUs)** | **LEONI Unified v3.0.0** | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | High-throughput VODKA v0.7.1 core paired with strict PR #376 per-adapter/driver PSO blob scoping, 4-tier WDDM residency priority, runtime-gated AMD VGPR/SGPR and 256 KiB copyheap packing, Even Pacing, AMD Anti-Lag 2, 1024-pt R2C/C2R FFT reverb, DLSS SR/RR/FG, FSR 4.1.2 / 3.1.6, XeSS 3.0 / XeFG, ANR V.B20 Frame Gen (2X to 6X), and ultrawide patches. |
+| **Manual Fallback** | **LEONI Legacy AMD** | `bin/leoni-amd.exe` | `bin/shader-replace-amd/` | Optional legacy LARP compatibility runtime kept as a manual fallback in the **Engine** tab. |
 
-You can override automatic engine selection at any time from the **Engine** tab (`Auto`, `LEONI-AMD`, or `LEONI-NVIDIA`).
+You can override automatic engine selection at any time from the **Engine** tab (`Auto`, `Unified v3.0`, or `Legacy AMD`).
 
 ## Device-Aware Preset Recommendations & Auto-Optimization
 
@@ -29,13 +29,13 @@ On launch (and whenever you click **Auto-Optimize PC**), PROJECT LEONI classifie
 - **High-End (`16 GB` VRAM)**: Prioritizes uncapped Series X 1080p/1440p profiles with full textures and high-refresh Frame Generation.
 - **Flagship (`20 GB+` VRAM)**: Unlocks top-ranked recommendations for 1440p Native Pure and 4K UHD + Frame Gen 2X on matching displays.
 
-Every launch profile in the **Play** tab adapts its upscaler and Frame Gen tags to your GPU (**DLSS** on RTX, **FSR 4** on AMD RDNA 2/3/4, **FSR 3.1** on older AMD/Intel/GTX), ranks the best-fitting presets at the top with **Recommended** / **Heavy** badges and a 1-line hardware reason, and registers `LEONI.exe`, `leoni-amd.exe`, and `leoni-nvidia.exe` for Windows High Performance GPU preference (`GpuPreference=2`).
+Every launch profile in the **Play** tab adapts its upscaler and Frame Gen tags to your GPU (**DLSS** on RTX, **FSR 4** on AMD RDNA 2/3/4, **FSR 3.1** on older AMD/Intel/GTX, **XeSS 3.0** on Intel Arc), ranks the best-fitting presets at the top with **Recommended** / **Heavy** badges and a 1-line hardware reason, and registers `LEONI.exe` and `leoni-unified.exe` for Windows High Performance GPU preference (`GpuPreference=2`).
 
 ## Quick Start
 
 ### Option A: One-Click Windows Installer (Recommended)
 
-1. Download `PROJECT-LEONI-v2.0.2-Setup.exe` from the [Releases](https://github.com/L30N1-STUDIO/LEONI/releases) page and run it.
+1. Download `PROJECT-LEONI-v3.0.0-Setup.exe` from the [Releases](https://github.com/L30N1-STUDIO/LEONI/releases) page and run it.
    - If Windows SmartScreen warns about an unsigned binary, click **More info -> Run anyway**.
    - Installs per-user into `%LOCALAPPDATA%\Programs\PROJECT LEONI` (no administrator rights required) with Start Menu / Desktop shortcuts and a clean Windows uninstaller that keeps your saves intact.
 2. Launch **PROJECT LEONI** from the Start Menu or Desktop shortcut.
@@ -56,7 +56,7 @@ All user saves, shader caches, logs, and WebView2 state are stored under `%LOCAL
   - **5 Focused Tabs**: `Display`, `Upscale`, `World`, `Controls` (including live Keyboard & Mouse key rebinding), and `System` (F9 overlay tuning, memory budgets, and profile tools).
   - **Live Telemetry Strip & Inspector**: Shows real-time resolution, active upscaler, and active Frame Gen state at the top, plus instant/restart status badges and live engine readouts at the bottom.
   - **Full Input Parity**: Instant toggles, inline slider bars, and `< >` steppers supporting Mouse (hover, click, slider drag, scroll wheel), Keyboard, and Gamepad with automatic cursor hiding when navigating by controller.
-- **F9**: Toggle the PROJECT LEONI performance overlay (`AMD V2.0.2` / `NV V2.0.2` with FPS, frame time, 1% lows, VRAM pools, CPU load, and live graphs).
+- **F9**: Toggle the PROJECT LEONI performance overlay (`V3.0.0 XSX` / `V3.0.0 XSS` with FPS, frame time, 1% lows, VRAM pools, CPU load, and live graphs).
 - **F7**: Toggle first-person camera view.
 - **Alt+Enter**: Switch between borderless fullscreen and windowed mode.
 
@@ -68,21 +68,21 @@ If Windows resets the GPU driver during heavy first-time shader compilation, dou
 
 ```text
 LEONI/
-├── LEONI.exe                     # Native Rust + WebView2 universal launcher (v2.0.2)
+├── LEONI.exe                     # Native Rust + WebView2 universal launcher (v3.0.0)
 ├── fix_tdr_60s.reg               # Optional 60s Windows TDR timeout tweak
 ├── leoni-config.example.json     # Clean default configuration template
 ├── assets/                       # PROJECT LEONI emblem & hero art (SVG, PNG, ICO)
 ├── installer/                    # Inno Setup 6 installer script (leoni-setup.iss)
 ├── anr/                          # ANR V.B20 neural frame generation runtime
 ├── bin/
-│   ├── leoni-amd.exe             # LEONI-AMD v2.0.2 engine (based on LARP CITY)
-│   ├── leoni-nvidia.exe          # LEONI-NVIDIA v2.0.2 engine (based on VODKA)
-│   ├── shader-replace-amd/       # DXR/compute shader replacements for LEONI-AMD
-│   ├── shader-replace-nvidia/    # DXR/compute shader replacements for LEONI-NVIDIA
+│   ├── leoni-unified.exe         # LEONI Unified v3.0.0 engine (AMD, NVIDIA, Intel)
+│   ├── shader-replace-unified/   # DXR/compute shader replacements for LEONI Unified
+│   ├── leoni-amd.exe             # Optional Legacy AMD fallback engine (LARP)
+│   ├── shader-replace-amd/       # Shader replacements for Legacy AMD fallback
 │   ├── D3D12/                    # DirectX 12 Agility SDK
 │   ├── fsr/                      # AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6 / FG)
 │   ├── dlss/                     # NVIDIA DLSS SDK (SR / RR / FG)
-│   └── controls.ini              # Default keyboard & mouse bindings
+│   └── controls.ini              # Default keyboard & mouse bindings for Legacy AMD
 └── native/                       # Rust source code for LEONI.exe
 ```
 
@@ -106,9 +106,9 @@ To package a single-file Windows installer with **Inno Setup 6**:
 
 PROJECT LEONI builds on top of the following engines and runtime technologies:
 
-- **LARP CITY**: Upstream compatibility engine that **LEONI-AMD** (`bin/leoni-amd.exe`) is based on.
-- **VODKA**: Upstream NVIDIA-focused compatibility engine that **LEONI-NVIDIA** (`bin/leoni-nvidia.exe`) is based on.
-- **ANR**: Neural frame generation runtime (`anr/`, V.B20) powering multi-frame interpolation (2X to 6X) in **LEONI-AMD**.
+- **VODKA**: High-throughput runtime core powering **LEONI Unified v3.0.0** (`bin/leoni-unified.exe`).
+- **LARP CITY**: Upstream compatibility foundation contributing PR #376 PSO blob scoping, 4-tier WDDM residency, AMD VGPR/SGPR and copyheap optimizations, Even Pacing, Anti-Lag 2, and the optional **Legacy AMD** fallback (`bin/leoni-amd.exe`).
+- **ANR**: Neural frame generation runtime (`anr/`, V.B20) powering multi-frame interpolation (2X to 6X).
 
 ## Disclaimer
 

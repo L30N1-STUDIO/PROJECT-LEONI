@@ -391,8 +391,9 @@ impl ProcessManager {
         let launcher_exe = paths.launcher_exe();
         let _ = hardware::ensure_high_performance_gpu_preferences(&[
             launcher_exe.as_path(),
-            paths.amd_runtime_exe.as_path(),
+            paths.unified_runtime_exe.as_path(),
             paths.nvidia_runtime_exe.as_path(),
+            paths.amd_runtime_exe.as_path(),
         ]);
 
         let _ = std::fs::create_dir_all(&paths.shader_cache_dir);
@@ -706,7 +707,7 @@ impl ProcessManager {
                 "Pre-warming {} shader translations & D3D12 pipelines offline (translate --pipelines)...",
                 engine.version_label()
             ),
-            ActiveEngine::Nvidia => format!(
+            ActiveEngine::Unified => format!(
                 "Pre-warming {} shader translations & D3D12 pipelines offline (prepare-shaders --prepare-mode {})...",
                 engine.version_label(),
                 clean.prepare_mode

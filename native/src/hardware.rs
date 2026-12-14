@@ -24,43 +24,45 @@ impl GpuVendor {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ActiveEngine {
+    #[serde(alias = "nvidia")]
+    Unified,
+    #[serde(alias = "legacy-amd", alias = "legacy_amd")]
     Amd,
-    Nvidia,
 }
 
 impl ActiveEngine {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Unified => "unified",
             Self::Amd => "amd",
-            Self::Nvidia => "nvidia",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Amd => "LEONI-AMD",
-            Self::Nvidia => "LEONI-NVIDIA",
+            Self::Unified => "LEONI Unified",
+            Self::Amd => "LEONI Legacy AMD",
         }
     }
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Amd => "LEONI-AMD v2.0.2",
-            Self::Nvidia => "LEONI-NVIDIA v2.0.2",
+            Self::Unified => "LEONI Unified v3.0.0",
+            Self::Amd => "LEONI Legacy AMD",
         }
     }
 
     pub fn binary_name(self) -> &'static str {
         match self {
+            Self::Unified => "leoni-unified.exe",
             Self::Amd => "leoni-amd.exe",
-            Self::Nvidia => "leoni-nvidia.exe",
         }
     }
 
     pub fn shader_replace_dirname(self) -> &'static str {
         match self {
+            Self::Unified => "shader-replace-unified",
             Self::Amd => "shader-replace-amd",
-            Self::Nvidia => "shader-replace-nvidia",
         }
     }
 }
@@ -206,17 +208,16 @@ impl HardwareProfile {
     }
 }
 
-pub fn recommended_engine_for_vendor(vendor: GpuVendor) -> ActiveEngine {
-    match vendor {
-        GpuVendor::Nvidia => ActiveEngine::Nvidia,
-        GpuVendor::Amd | GpuVendor::Intel | GpuVendor::Other => ActiveEngine::Amd,
-    }
+pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
+    // LEONI Unified v3.0.0 combines the fast VODKA v0.7.1 core with full
+    // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
+    ActiveEngine::Unified
 }
 
 pub fn resolve_engine(engine_mode: &str, hw: &HardwareProfile) -> ActiveEngine {
     match engine_mode.trim().to_ascii_lowercase().as_str() {
-        "amd" => ActiveEngine::Amd,
-        "nvidia" => ActiveEngine::Nvidia,
+        "amd" | "legacy" | "legacy-amd" | "legacy_amd" => ActiveEngine::Amd,
+        "unified" | "nvidia" => ActiveEngine::Unified,
         _ => hw.recommended_engine,
     }
 }
@@ -690,11 +691,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vendor_routing_selects_nvidia_for_geforce_and_amd_for_radeon_or_intel() {
-        assert_eq!(recommended_engine_for_vendor(GpuVendor::Nvidia), ActiveEngine::Nvidia);
-        assert_eq!(recommended_engine_for_vendor(GpuVendor::Amd), ActiveEngine::Amd);
-        assert_eq!(recommended_engine_for_vendor(GpuVendor::Intel), ActiveEngine::Amd);
-        assert_eq!(recommended_engine_for_vendor(GpuVendor::Other), ActiveEngine::Amd);
+    fn vendor_routing_selects_unified_for_all_gpu_vendors() {
+        assert_eq!(recommended_engine_for_vendor(GpuVendor::Nvidia), ActiveEngine::Unified);
+        assert_eq!(recommended_engine_for_vendor(GpuVendor::Intel), ActiveEngine::Unified);
+        assert_eq!(recommended_engine_for_vendor(GpuVendor::Amd), ActiveEngine::Unified);
+        assert_eq!(recommended_engine_for_vendor(GpuVendor::Other), ActiveEngine::Unified);
     }
 
     #[test]

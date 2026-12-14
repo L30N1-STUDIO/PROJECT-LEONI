@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_SCHEMA_VERSION: u32 = 5;
 
-pub const ENGINE_MODES: &[&str] = &["auto", "amd", "nvidia"];
+pub const ENGINE_MODES: &[&str] = &["auto", "unified", "amd"];
 pub const CONSOLES: &[&str] = &["series-x", "series-s"];
 pub const RESOLUTIONS: &[&str] = &[
     "3840x2400",
@@ -261,8 +261,10 @@ pub struct HealthCheck {
 pub struct LeoniPaths {
     pub root_dir: PathBuf,
     pub bin_dir: PathBuf,
+    pub unified_runtime_exe: PathBuf,
     pub amd_runtime_exe: PathBuf,
     pub nvidia_runtime_exe: PathBuf,
+    pub unified_shader_replace_dir: PathBuf,
     pub amd_shader_replace_dir: PathBuf,
     pub nvidia_shader_replace_dir: PathBuf,
     pub d3d12_dir: PathBuf,
@@ -311,7 +313,8 @@ impl LeoniPaths {
         }
 
         for dir in &candidates {
-            if dir.join("bin").join("leoni-amd.exe").is_file()
+            if dir.join("bin").join("leoni-unified.exe").is_file()
+                || dir.join("bin").join("leoni-amd.exe").is_file()
                 || dir.join("bin").join("leoni-nvidia.exe").is_file()
                 || dir.join("bin").join("leoni-runtime.exe").is_file()
                 || dir.join("leoni-config.json").is_file()
@@ -330,8 +333,10 @@ impl LeoniPaths {
 
     pub fn from_root(root: PathBuf) -> Self {
         let bin_dir = root.join("bin");
+        let unified_runtime_exe = bin_dir.join("leoni-unified.exe");
         let amd_runtime_exe = bin_dir.join("leoni-amd.exe");
         let nvidia_runtime_exe = bin_dir.join("leoni-nvidia.exe");
+        let unified_shader_replace_dir = bin_dir.join("shader-replace-unified");
         let amd_shader_replace_dir = bin_dir.join("shader-replace-amd");
         let nvidia_shader_replace_dir = bin_dir.join("shader-replace-nvidia");
         let d3d12_dir = bin_dir.join("D3D12");
@@ -369,8 +374,10 @@ impl LeoniPaths {
         Self {
             root_dir: root,
             bin_dir,
+            unified_runtime_exe,
             amd_runtime_exe,
             nvidia_runtime_exe,
+            unified_shader_replace_dir,
             amd_shader_replace_dir,
             nvidia_shader_replace_dir,
             d3d12_dir,
@@ -392,15 +399,27 @@ impl LeoniPaths {
 
     pub fn runtime_exe_for(&self, engine: ActiveEngine) -> &Path {
         match engine {
+            ActiveEngine::Unified => {
+                if self.unified_runtime_exe.is_file() || !self.nvidia_runtime_exe.is_file() {
+                    &self.unified_runtime_exe
+                } else {
+                    &self.nvidia_runtime_exe
+                }
+            }
             ActiveEngine::Amd => &self.amd_runtime_exe,
-            ActiveEngine::Nvidia => &self.nvidia_runtime_exe,
         }
     }
 
     pub fn shader_replace_dir_for(&self, engine: ActiveEngine) -> &Path {
         match engine {
+            ActiveEngine::Unified => {
+                if self.unified_shader_replace_dir.is_dir() || !self.nvidia_shader_replace_dir.is_dir() {
+                    &self.unified_shader_replace_dir
+                } else {
+                    &self.nvidia_shader_replace_dir
+                }
+            }
             ActiveEngine::Amd => &self.amd_shader_replace_dir,
-            ActiveEngine::Nvidia => &self.nvidia_shader_replace_dir,
         }
     }
 
@@ -988,6 +1007,9 @@ impl LeoniConfig {
     pub fn normalize(mut self, paths: &LeoniPaths) -> Self {
         let def = Self::defaults(paths);
         self.schema_version = CONFIG_SCHEMA_VERSION;
+        if self.engine_mode.eq_ignore_ascii_case("nvidia") {
+            self.engine_mode = "unified".to_string();
+        }
         if !ENGINE_MODES.contains(&self.engine_mode.as_str()) {
             self.engine_mode = def.engine_mode;
         }
@@ -1093,7 +1115,7 @@ impl LeoniConfig {
         self.pipeline_wait_ms = self.pipeline_wait_ms.min(50);
         self.pipeline_grace_frames = self.pipeline_grace_frames.min(300);
         self.wait_spin_us = self.wait_spin_us.min(200);
-        self.dstorage_staging_mb = self.dstorage_staging_mb.clamp(32, 512);
+        self.dstorage_staging_mb = self.dstorage_staging_mb.clamp(32, 1024);
         if self.stream_budget_mb != 0 {
             self.stream_budget_mb = self.stream_budget_mb.clamp(2048, 14336);
         }
@@ -1364,7 +1386,12 @@ impl LeoniConfig {
                 };
                 c.async_compute = true;
             }
-            GpuVendor::Intel | GpuVendor::Other => {
+            GpuVendor::Intel => {
+                c.upscaler = "xess".to_string();
+                c.upscaler_mode = "quality".to_string();
+                c.async_compute = true;
+            }
+            GpuVendor::Other => {
                 c.upscaler = "fsr".to_string();
                 c.fsr_version = "3".to_string();
                 c.upscaler_mode = "quality".to_string();
@@ -1678,11 +1705,11 @@ impl LeoniConfig {
     pub fn effective_upscaler_for(&self, engine: ActiveEngine) -> &'static str {
         let up = match self.upscaler.as_str() {
             "dlss" => "dlss",
-            "xess" if engine == ActiveEngine::Nvidia => "xess",
+            "xess" if engine == ActiveEngine::Unified => "xess",
             "xess" => "fsr",
             "fsr" => "fsr",
             _ if self.frame_gen_mode == "dlss" => "dlss",
-            _ if self.frame_gen_mode == "xess" && engine == ActiveEngine::Nvidia => "xess",
+            _ if self.frame_gen_mode == "xess" && engine == ActiveEngine::Unified => "xess",
             _ if self.frame_gen_mode != "off" => "fsr",
             _ => "off",
         };
@@ -1837,22 +1864,19 @@ pub fn build_env_vars(
     if !c.dlss_dir.is_empty()
         && (c.upscaler == "dlss"
             || c.frame_gen_mode == "dlss"
-            || engine == ActiveEngine::Nvidia
+            || engine == ActiveEngine::Unified
             || Path::new(&c.dlss_dir).is_dir())
     {
         set("LEONI_DLSS_PATH", c.dlss_dir.clone());
-    }
-    if paths.controls_ini_path.is_file() {
-        set(
-            "LEONI_CONTROLS_INI",
-            paths.controls_ini_path.to_string_lossy().into_owned(),
-        );
     }
     if c.process_priority != "normal" {
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI-AMD v2.0.2 and LEONI-NVIDIA v2.0.2
+    // Shared flags supported by both LEONI Unified v3.0.0 and Legacy AMD (LARP)
+    if c.fsr_version != "auto" {
+        set("LEONI_FSR_VERSION", c.fsr_version.clone());
+    }
     if c.weather_fix {
         set("LEONI_WEATHER_FIX", "1".to_string());
     }
@@ -1861,6 +1885,20 @@ pub fn build_env_vars(
     }
     if c.kept_mips_mb > 0 {
         set("LEONI_KEPT_MIPS_MB", c.kept_mips_mb.to_string());
+    }
+    if c.dstorage_cache_gb > 0 {
+        set("LEONI_DSTORAGE_CACHE_GB", c.dstorage_cache_gb.to_string());
+    }
+    let effective_staging_mb = match engine {
+        ActiveEngine::Amd => c.dstorage_staging_mb.clamp(32, 512),
+        ActiveEngine::Unified => c.dstorage_staging_mb.clamp(32, 1024),
+    };
+    set("LEONI_DSTORAGE_STAGING_MB", effective_staging_mb.to_string());
+    if c.even_pacing {
+        set("LEONI_EVEN_PACING", "1".to_string());
+    }
+    if c.texture_at_cache {
+        set("LEONI_TEXTURE_AT_CACHE", "1".to_string());
     }
     if c.gpu_crash_diagnostics {
         set("LEONI_D3D12_DRED", "1".to_string());
@@ -1871,20 +1909,33 @@ pub fn build_env_vars(
     if !c.ds_triggers {
         set("LEONI_DS_TRIGGERS", "0".to_string());
     }
+    if c.ds_trigger_strength != "strong" {
+        set("LEONI_DS_TRIGGER_STRENGTH", c.ds_trigger_strength.clone());
+    }
     if !c.ds_haptics {
         set("LEONI_DS_HAPTICS", "0".to_string());
     }
     if c.ds_lightbar != "dynamic" {
         set("LEONI_DS_LIGHTBAR", c.ds_lightbar.clone());
     }
+    let mut owned = Vec::new();
+    if c.ultimate_edition {
+        owned.push("9PN4LLBR8RCH");
+    }
+    if c.bonus_content_pack {
+        owned.push("9PLVSSH8849X");
+    }
+    if !owned.is_empty() {
+        set("LEONI_OWNED", owned.join(","));
+    }
 
     match engine {
         ActiveEngine::Amd => {
-            if c.fsr_version != "auto" {
-                set("LEONI_FSR_VERSION", c.fsr_version.clone());
-            }
-            if c.even_pacing {
-                set("LEONI_EVEN_PACING", "1".to_string());
+            if paths.controls_ini_path.is_file() {
+                set(
+                    "LEONI_CONTROLS_INI",
+                    paths.controls_ini_path.to_string_lossy().into_owned(),
+                );
             }
             if c.pipeline_wait_ms > 0 {
                 set("LEONI_PIPELINE_WAIT_MS", c.pipeline_wait_ms.to_string());
@@ -1900,21 +1951,26 @@ pub fn build_env_vars(
             if c.audio_lock {
                 set("LEONI_AUDIO_LOCK", "1".to_string());
             }
-            if c.texture_at_cache {
-                set("LEONI_TEXTURE_AT_CACHE", "1".to_string());
-            }
             if c.copy_memo {
                 set("LEONI_COPY_MEMO", "1".to_string());
             }
             if c.wait_spin_us > 0 {
                 set("LEONI_WAIT_SPIN_US", c.wait_spin_us.to_string());
             }
-            set(
-                "LEONI_DSTORAGE_STAGING_MB",
-                c.dstorage_staging_mb.to_string(),
-            );
         }
-        ActiveEngine::Nvidia => {
+        ActiveEngine::Unified => {
+            // Unified Engine (VODKA core) reads PascalCase `bindings.ini` via
+            // `LARP_MNK_BINDINGS`, separate from Legacy AMD's snake_case `controls.ini`.
+            let bin_bindings = paths.bin_dir.join("bindings.ini");
+            let bindings_path = if bin_bindings.is_file() {
+                bin_bindings
+            } else {
+                paths.data_dir.join("bindings.ini")
+            };
+            set(
+                "LEONI_MNK_BINDINGS",
+                bindings_path.to_string_lossy().into_owned(),
+            );
             if !c.xess_dir.is_empty()
                 && (c.upscaler == "xess"
                     || c.frame_gen_mode == "xess"
@@ -1947,9 +2003,6 @@ pub fn build_env_vars(
             if c.mip_bias != "auto" {
                 set("LEONI_MIP_BIAS", c.mip_bias.clone());
             }
-            if c.dstorage_cache_gb > 0 {
-                set("LEONI_DSTORAGE_CACHE_GB", c.dstorage_cache_gb.to_string());
-            }
             match c.ds_input.as_str() {
                 "native" => {
                     set("LEONI_DUALSENSE", "native".to_string());
@@ -1960,19 +2013,6 @@ pub fn build_env_vars(
                     set("LEONI_DS_SDL", "1".to_string());
                 }
                 _ => {}
-            }
-            if c.ds_trigger_strength != "strong" {
-                set("LEONI_DS_TRIGGER_STRENGTH", c.ds_trigger_strength.clone());
-            }
-            let mut owned = Vec::new();
-            if c.ultimate_edition {
-                owned.push("9PN4LLBR8RCH");
-            }
-            if c.bonus_content_pack {
-                owned.push("9PLVSSH8849X");
-            }
-            if !owned.is_empty() {
-                set("LEONI_OWNED", owned.join(","));
             }
         }
     }
@@ -2046,7 +2086,7 @@ pub fn build_prewarm_command(
                 jobs,
             ]
         }
-        ActiveEngine::Nvidia => vec![
+        ActiveEngine::Unified => vec![
             exe,
             "prepare-shaders".to_string(),
             game_dir,
@@ -2575,7 +2615,7 @@ pub fn sync_settings_ini(
     let switch_str = |b: bool| if b { "on" } else { "off" };
     let effective_fps_cap = match engine {
         ActiveEngine::Amd => c.fps_cap.max(30),
-        ActiveEngine::Nvidia => c.fps_cap,
+        ActiveEngine::Unified => c.fps_cap,
     };
 
     upsert_ini_key(&mut lines, "picture", "resolution", &format!("{w}x{h}"));
@@ -2618,7 +2658,7 @@ pub fn sync_settings_ini(
             remove_ini_keys(&mut lines, "picture", NVIDIA_ONLY_PICTURE_KEYS);
             upsert_ini_key(&mut lines, "picture", "sync_interval", "1");
         }
-        ActiveEngine::Nvidia => {
+        ActiveEngine::Unified => {
             remove_ini_keys(&mut lines, "picture", &["sync_interval"]);
             upsert_ini_key(&mut lines, "picture", "display_mode", &c.display_mode);
             upsert_ini_key(&mut lines, "picture", "panel_scale", &c.panel_scale);
@@ -2755,10 +2795,8 @@ pub fn sync_menu_style_ini(
     map.insert("anr_scene_cut".to_string(), bool_str(c.anr_scene_cut));
     map.insert("even_pacing".to_string(), bool_str(c.even_pacing));
     map.insert("pipeline_wait_ms".to_string(), c.pipeline_wait_ms.to_string());
-    map.insert(
-        "pipeline_grace_frames".to_string(),
-        c.pipeline_grace_frames.to_string(),
-    );
+    // `pipeline_grace_frames` is unused by both engines; remove any stale key.
+    map.remove("pipeline_grace_frames");
     map.insert("keep_drawn_pipelines".to_string(), bool_str(c.keep_drawn_pipelines));
     map.insert("keep_world_load".to_string(), bool_str(c.keep_world_load));
     map.insert("audio_lock".to_string(), bool_str(c.audio_lock));
@@ -2865,12 +2903,17 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Dual-engine bundle (AMD + NVIDIA)".to_string(),
-            ok: paths.amd_runtime_exe.is_file() && paths.nvidia_runtime_exe.is_file(),
+            name: "Runtime binaries (Unified v3.0.0)".to_string(),
+            ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "LEONI-AMD: {}, LEONI-NVIDIA: {}",
-                if paths.amd_runtime_exe.is_file() { "OK" } else { "Missing" },
-                if paths.nvidia_runtime_exe.is_file() { "OK" } else { "Missing" },
+                "Unified: {} ({}), Legacy AMD fallback: {}",
+                if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
+                paths
+                    .runtime_exe_for(ActiveEngine::Unified)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("leoni-unified.exe"),
+                if paths.amd_runtime_exe.is_file() { "OK" } else { "Not installed" },
             ),
         },
         HealthCheck {
@@ -2967,7 +3010,7 @@ pub fn describe_active_mode(
         _ => "FSR 4",
     };
     let rt_tag = match c.rt_mode.as_str() {
-        "off" if engine == ActiveEngine::Nvidia => "RT Off",
+        "off" if engine == ActiveEngine::Unified => "RT Off",
         _ => "Full RT",
     };
     let scale = if eff == "off" {
@@ -3009,7 +3052,7 @@ pub fn describe_active_mode(
     if c.hdr {
         extras.push_str(" | HDR10");
     }
-    if c.ultrawide && engine == ActiveEngine::Nvidia {
+    if c.ultrawide && engine == ActiveEngine::Unified {
         extras.push_str(" | Ultrawide");
     }
     format!(
@@ -3050,7 +3093,7 @@ mod tests {
             monitor_width: 1920,
             monitor_height: 1080,
             monitor_hz: 144,
-            recommended_engine: ActiveEngine::Amd,
+            recommended_engine: ActiveEngine::Unified,
             high_perf_gpu_registered: true,
         }
     }
@@ -3071,7 +3114,7 @@ mod tests {
             monitor_width: w,
             monitor_height: h,
             monitor_hz: hz,
-            recommended_engine: ActiveEngine::Nvidia,
+            recommended_engine: ActiveEngine::Unified,
             high_perf_gpu_registered: true,
         }
     }
@@ -3094,7 +3137,7 @@ mod tests {
         assert!(env.contains_key("LEONI_DATA_DIR"));
         assert!(
             env.get("LEONI_SHADER_REPLACE")
-                .is_some_and(|v| v.ends_with("shader-replace-amd"))
+                .is_some_and(|v| v.ends_with("shader-replace-unified"))
         );
         assert!(env.contains_key("LEONI_FSR_PATH"));
         assert!(env.contains_key("LEONI_ANR_PATH"));
@@ -3102,7 +3145,7 @@ mod tests {
         assert!(!env.contains_key("LEONI_FRAME_GENERATION"));
         assert!(!env.contains_key("LEONI_FRAME_RATE"));
         assert_eq!(env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
-        assert_eq!(env.get("LEONI_PIPELINE_WAIT_MS").map(String::as_str), Some("2"));
+        assert!(env.get("LEONI_MNK_BINDINGS").is_some_and(|v| v.ends_with("bindings.ini")));
 
         let settings_path = td.join("settings.ini");
         let menu_path = td.join("menu_style.ini");
@@ -3128,10 +3171,10 @@ mod tests {
         let td = temp_dir("auto_opt");
         let paths = LeoniPaths::from_root(td.clone());
 
-        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz
+        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.0.0
         let amd_hw = mock_amd_hw();
         let amd_cfg = LeoniConfig::defaults(&paths).auto_optimize(&amd_hw, &paths);
-        assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Amd);
+        assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Unified);
         assert_eq!(amd_cfg.console, "series-x");
         assert_eq!(amd_cfg.resolution, "1920x1080");
         assert_eq!(amd_cfg.fps_cap, 144);
@@ -3142,15 +3185,14 @@ mod tests {
         assert_eq!(amd_cfg.dstorage_staging_mb, 256);
         assert_eq!(amd_cfg.rt_mode, "on");
         let amd_cmd = build_command(&amd_cfg, &paths, &amd_hw);
-        assert!(amd_cmd[0].ends_with("leoni-amd.exe"));
+        assert!(amd_cmd[0].ends_with("leoni-unified.exe"));
         let amd_prewarm = build_prewarm_command(&amd_cfg, &paths, &amd_hw);
-        assert_eq!(amd_prewarm[1], "translate");
-        assert!(amd_prewarm.contains(&"--pipelines".to_string()));
+        assert_eq!(amd_prewarm[1], "prepare-shaders");
 
-        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz
+        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz routes to Unified Engine v3.0.0
         let nv_high = mock_nvidia_hw("NVIDIA GeForce RTX 4070 Ti", 12_288, 12, 32_768, 2560, 1440, 165);
         let nv_cfg = LeoniConfig::defaults(&paths).auto_optimize(&nv_high, &paths);
-        assert_eq!(resolve_engine(&nv_cfg.engine_mode, &nv_high), ActiveEngine::Nvidia);
+        assert_eq!(resolve_engine(&nv_cfg.engine_mode, &nv_high), ActiveEngine::Unified);
         assert_eq!(nv_cfg.console, "series-x");
         assert_eq!(nv_cfg.resolution, "2560x1440");
         assert_eq!(nv_cfg.fps_cap, 144);
@@ -3159,14 +3201,15 @@ mod tests {
         assert_eq!(nv_cfg.subrender_workers, 8);
         assert_eq!(nv_cfg.defer_lists, "1");
         let nv_cmd = build_command(&nv_cfg, &paths, &nv_high);
-        assert!(nv_cmd[0].ends_with("leoni-nvidia.exe"));
+        assert!(nv_cmd[0].ends_with("leoni-unified.exe"));
         let nv_env = env_map(&nv_cfg, &paths, &nv_high);
         assert!(
             nv_env
                 .get("LEONI_SHADER_REPLACE")
-                .is_some_and(|v| v.ends_with("shader-replace-nvidia"))
+                .is_some_and(|v| v.ends_with("shader-replace-unified"))
         );
         assert_eq!(nv_env.get("LEONI_DEFER_LISTS").map(String::as_str), Some("1"));
+        assert_eq!(nv_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
         let nv_prewarm = build_prewarm_command(&nv_cfg, &paths, &nv_high);
         assert_eq!(nv_prewarm[1], "prepare-shaders");
 
@@ -3182,11 +3225,14 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes AMD GPU to LEONI-NVIDIA when explicitly requested
+        // 4. Manual override routes to Legacy AMD (LARP) when explicitly requested
         let mut forced = amd_cfg.clone();
-        forced.engine_mode = "nvidia".to_string();
-        assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Nvidia);
-        assert!(build_command(&forced, &paths, &amd_hw)[0].ends_with("leoni-nvidia.exe"));
+        forced.engine_mode = "amd".to_string();
+        assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Amd);
+        assert!(build_command(&forced, &paths, &amd_hw)[0].ends_with("leoni-amd.exe"));
+        let legacy_prewarm = build_prewarm_command(&forced, &paths, &amd_hw);
+        assert_eq!(legacy_prewarm[1], "translate");
+        assert!(legacy_prewarm.contains(&"--pipelines".to_string()));
 
         let _ = fs::remove_dir_all(&td);
     }
@@ -3242,6 +3288,7 @@ mod tests {
         let paths = LeoniPaths::from_root(td.clone());
         let amd_hw = mock_amd_hw();
         let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.engine_mode = "amd".to_string();
         cfg.fps_cap = 20;
         let settings_path = td.join("settings.ini");
         // Pre-seed stale NVIDIA-only keys to verify AMD sync cleans them up.
@@ -3277,13 +3324,14 @@ mod tests {
         let paths = LeoniPaths::from_root(PathBuf::from("C:/PLAYGROUND/LEONI"));
         let v2 = serde_json::json!({
             "schema_version": 2,
+            "engine_mode": "nvidia",
             "preset": "series-x-1440-native",
             "resolution": "1440",
             "fps_cap": 120
         });
         let cfg = LeoniConfig::from_json_value(&v2, &paths);
         assert_eq!(cfg.schema_version, CONFIG_SCHEMA_VERSION);
-        assert_eq!(cfg.engine_mode, "auto");
+        assert_eq!(cfg.engine_mode, "unified");
         assert_eq!(cfg.resolution, "2560x1440");
         assert_eq!(cfg.fps_cap, 120);
         assert!(cfg.texture_at_cache);
@@ -3387,7 +3435,7 @@ mod tests {
             monitor_width: 1920,
             monitor_height: 1080,
             monitor_hz: 120,
-            recommended_engine: ActiveEngine::Amd,
+            recommended_engine: ActiveEngine::Unified,
             high_perf_gpu_registered: true,
         };
         let hh_presets = evaluate_presets_for_hardware(&handheld);
@@ -3418,5 +3466,75 @@ mod tests {
         let uw_presets = evaluate_presets_for_hardware(&nv_uw);
         let puw = uw_presets.iter().find(|p| p.key == "series-x-uw1440-sharp").unwrap();
         assert_eq!(puw.fit, "recommended");
+    }
+
+    #[test]
+    fn shared_env_wiring_and_intel_arc_xess_routing_work_cleanly() {
+        let td = temp_dir("shared_env_arc");
+        let paths = LeoniPaths::from_root(td.clone());
+        fs::create_dir_all(&paths.bin_dir).unwrap();
+        fs::write(&paths.controls_ini_path, "enabled = 1\n").unwrap();
+
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.dstorage_cache_gb = 32;
+        cfg.dstorage_staging_mb = 1024;
+        cfg.ds_trigger_strength = "medium".to_string();
+        cfg.ultimate_edition = true;
+        cfg.fsr_version = "4".to_string();
+        cfg.texture_at_cache = true;
+
+        // Legacy AMD receives shared DStorage cache, trigger strength, owned, FSR version,
+        // texture_at_cache, controls.ini, and clamps staging to 512 MiB.
+        let amd_hw = mock_amd_hw();
+        let mut legacy_cfg = cfg.clone();
+        legacy_cfg.engine_mode = "amd".to_string();
+        let amd_env = env_map(&legacy_cfg, &paths, &amd_hw);
+        assert_eq!(amd_env.get("LEONI_DSTORAGE_CACHE_GB").map(String::as_str), Some("32"));
+        assert_eq!(amd_env.get("LEONI_DS_TRIGGER_STRENGTH").map(String::as_str), Some("medium"));
+        assert_eq!(amd_env.get("LEONI_OWNED").map(String::as_str), Some("9PN4LLBR8RCH"));
+        assert_eq!(amd_env.get("LEONI_FSR_VERSION").map(String::as_str), Some("4"));
+        assert_eq!(amd_env.get("LEONI_TEXTURE_AT_CACHE").map(String::as_str), Some("1"));
+        assert_eq!(amd_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+        assert_eq!(amd_env.get("LEONI_DSTORAGE_STAGING_MB").map(String::as_str), Some("512"));
+        assert!(amd_env.contains_key("LEONI_CONTROLS_INI"));
+        assert!(!amd_env.contains_key("LEONI_MNK_BINDINGS"));
+
+        // Unified Engine (default for AMD, NVIDIA, and Intel) receives LEONI_MNK_BINDINGS
+        // (not LEONI_CONTROLS_INI), full 1024 MiB staging, Even Pacing, FSR version pinning,
+        // and texture_at_cache.
+        let nv_hw = mock_nvidia_hw("NVIDIA GeForce RTX 4070", 12_288, 8, 32_768, 2560, 1440, 144);
+        let nv_env = env_map(&cfg, &paths, &nv_hw);
+        assert!(!nv_env.contains_key("LEONI_CONTROLS_INI"));
+        assert!(nv_env.get("LEONI_MNK_BINDINGS").is_some_and(|v| v.ends_with("bindings.ini")));
+        assert_eq!(nv_env.get("LEONI_DSTORAGE_STAGING_MB").map(String::as_str), Some("1024"));
+        assert_eq!(nv_env.get("LEONI_FSR_VERSION").map(String::as_str), Some("4"));
+        assert_eq!(nv_env.get("LEONI_TEXTURE_AT_CACHE").map(String::as_str), Some("1"));
+        assert_eq!(nv_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+
+        // Intel Arc routes to Unified Engine and auto-selects XeSS instead of downgrading to FSR.
+        let arc_hw = HardwareProfile {
+            gpu_name: "Intel(R) Arc(TM) B580 Graphics".to_string(),
+            gpu_vendor: GpuVendor::Intel,
+            gpu_vendor_id: 0x8086,
+            gpu_vram_mb: 12_288,
+            gpu_tier: "mid".to_string(),
+            device_tier_label: "Mid-Range (10-12 GB)".to_string(),
+            all_gpus: vec!["Intel(R) Arc(TM) B580 Graphics".to_string()],
+            cpu_name: "Intel Core Ultra 7".to_string(),
+            cpu_physical_cores: 12,
+            cpu_logical_threads: 20,
+            ram_total_mb: 32_768,
+            monitor_width: 2560,
+            monitor_height: 1440,
+            monitor_hz: 144,
+            recommended_engine: crate::hardware::recommended_engine_for_vendor(GpuVendor::Intel),
+            high_perf_gpu_registered: true,
+        };
+        let arc_cfg = LeoniConfig::defaults(&paths).auto_optimize(&arc_hw, &paths);
+        assert_eq!(resolve_engine(&arc_cfg.engine_mode, &arc_hw), ActiveEngine::Unified);
+        assert_eq!(arc_cfg.upscaler, "xess");
+        assert_eq!(arc_cfg.effective_upscaler_for(ActiveEngine::Unified), "xess");
+
+        let _ = fs::remove_dir_all(&td);
     }
 }

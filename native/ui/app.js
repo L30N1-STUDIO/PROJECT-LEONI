@@ -18,30 +18,31 @@
 
   function resolvedEngineId() {
     const mode = state.config ? state.config.engine_mode : "auto";
-    if (mode === "amd" || mode === "nvidia") return mode;
+    if (mode === "amd") return "amd";
+    if (mode === "unified" || mode === "nvidia") return "unified";
     if (state.hardware && state.hardware.recommended_engine) {
-      return state.hardware.recommended_engine;
+      return state.hardware.recommended_engine === "amd" ? "amd" : "unified";
     }
     if (state.activeEngine && state.activeEngine.id) {
-      return state.activeEngine.id;
+      return state.activeEngine.id === "amd" ? "amd" : "unified";
     }
-    return "amd";
+    return "unified";
   }
 
   function engineMeta(id) {
-    if (id === "nvidia") {
+    if (id === "amd") {
       return {
-        id: "nvidia",
-        name: "LEONI-NVIDIA",
-        version: "LEONI-NVIDIA v2.0.2",
-        binary: "leoni-nvidia.exe",
+        id: "amd",
+        name: "LEONI Legacy AMD",
+        version: "LEONI Legacy AMD",
+        binary: "leoni-amd.exe",
       };
     }
     return {
-      id: "amd",
-      name: "LEONI-AMD",
-      version: "LEONI-AMD v2.0.2",
-      binary: "leoni-amd.exe",
+      id: "unified",
+      name: "LEONI Unified",
+      version: "LEONI Unified v3.0.0",
+      binary: "leoni-unified.exe",
     };
   }
 
@@ -159,12 +160,12 @@
     if (cfg.upscaler === "dlss") {
       effUpscaler = "dlss";
     } else if (cfg.upscaler === "xess") {
-      effUpscaler = engineId === "nvidia" ? "xess" : "fsr";
+      effUpscaler = engineId === "unified" ? "xess" : "fsr";
     } else if (cfg.upscaler === "fsr") {
       effUpscaler = "fsr";
     } else if (cfg.frame_gen_mode === "dlss") {
       effUpscaler = "dlss";
-    } else if (cfg.frame_gen_mode === "xess" && engineId === "nvidia") {
+    } else if (cfg.frame_gen_mode === "xess" && engineId === "unified") {
       effUpscaler = "xess";
     } else if (cfg.frame_gen_mode !== "off") {
       effUpscaler = "fsr";
@@ -195,7 +196,7 @@
     }
 
     let rtLabel = "Full RT";
-    if (cfg.rt_mode === "off" && engineId === "nvidia") {
+    if (cfg.rt_mode === "off" && engineId === "unified") {
       rtLabel = "RT Off";
     }
     const gfxLabels = {
@@ -222,7 +223,7 @@
     }
     const tags = [];
     if (cfg.hdr) tags.push("HDR10");
-    if (cfg.ultrawide && engineId === "nvidia") tags.push("Ultrawide");
+    if (cfg.ultrawide && engineId === "unified") tags.push("Ultrawide");
     const displayDims = tags.length > 0 ? `${dims} (${tags.join(", ")})` : dims;
     return { consoleLabel, dims: displayDims, scaleLabel, rtLabel, fgLabel };
   }
@@ -251,7 +252,7 @@
       if (mode === "auto") {
         routingNote.textContent = `Auto detected ${hw.gpu_name} -> running ${eng.version} (${eng.binary}).`;
       } else {
-        const rec = engineMeta(hw.recommended_engine || "amd").name;
+        const rec = engineMeta(hw.recommended_engine || "unified").name;
         routingNote.textContent = `Manual override active: ${eng.version} (recommended for your GPU: ${rec}).`;
       }
     }
@@ -505,8 +506,8 @@
     const engineId = resolvedEngineId();
     const rtHint = $("#rt-mode-hint");
     if (rtHint) {
-      if (cfg.rt_mode === "off" && engineId === "nvidia") {
-        rtHint.textContent = "Experimental on LEONI-NVIDIA: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
+      if (cfg.rt_mode === "off" && engineId === "unified") {
+        rtHint.textContent = "Experimental on LEONI Unified: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
       } else {
         rtHint.textContent = "Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).";
       }
@@ -612,7 +613,7 @@
     });
 
     // DualSense native controls disabled when SDL backend is selected
-    const dsIsSdl = cfg.ds_input === "sdl" && engineId === "nvidia";
+    const dsIsSdl = cfg.ds_input === "sdl" && engineId === "unified";
     const dsSdlHint = $("#ds-sdl-hint");
     if (dsSdlHint) dsSdlHint.hidden = !dsIsSdl;
     const dsTriggersToggle = $("#toggle-ds-triggers");
@@ -628,7 +629,7 @@
     if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
     if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
 
-    // Dynamically enable/disable rows and buttons specific to LEONI-AMD vs LEONI-NVIDIA
+    // Dynamically enable/disable rows and buttons specific to LEONI Unified vs Legacy AMD
     $$(".setting-row[data-engine-only]").forEach((row) => {
       const req = row.dataset.engineOnly;
       const locked = req !== engineId;
@@ -1150,7 +1151,7 @@
 
     bindNumber("#input-pso-wait", "#range-pso-wait", "pipeline_wait_ms", 0, 50);
     bindNumber("#input-wait-spin", "#range-wait-spin", "wait_spin_us", 0, 200);
-    bindNumber("#input-dstorage-mb", "#range-dstorage-mb", "dstorage_staging_mb", 32, 512);
+    bindNumber("#input-dstorage-mb", "#range-dstorage-mb", "dstorage_staging_mb", 32, 1024);
     bindNumber("#input-dstorage-cache-gb", "#range-dstorage-cache-gb", "dstorage_cache_gb", 0, 64);
     bindNumber("#input-kept-mips", null, "kept_mips_mb", 0, 8192);
     bindNumber("#input-stream-budget", null, "stream_budget_mb", 0, 14336);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v2.0.2 | Dual-Engine PC Runtime</title>
+  <title>PROJECT LEONI v3.0.0 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v2.0.2 emblem"
+          alt="PROJECT LEONI v3.0.0 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -148,8 +148,8 @@
               <span id="runtime-badge" class="runtime-pill" data-state="idle">
                 <span id="runtime-badge-text">Ready</span>
               </span>
-              <span id="engine-badge" class="engine-pill" data-engine="amd">
-                <span id="engine-badge-text">LEONI-AMD v2.0.2</span>
+              <span id="engine-badge" class="engine-pill" data-engine="unified">
+                <span id="engine-badge-text">LEONI Unified v3.0.0</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -340,13 +340,13 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-ultrawide" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-ultrawide" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Ultrawide mode (VI-Ultrawide)</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Enables built-in aspect and HUD patches on LEONI-NVIDIA (configured via ultrawide\uw-options.ini).</span>
+                  <span class="setting-desc">Enables built-in aspect and HUD patches on LEONI Unified (configured via ultrawide\uw-options.ini).</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-ultrawide" class="switch-input" data-field="ultrawide">
@@ -362,7 +362,7 @@
               <div class="setting-row" id="group-upscaler-backend">
                 <div class="setting-info">
                   <span class="setting-label">Upscaler backend</span>
-                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR 4 (4.1.2), FSR 3.1 (3.1.6), Intel XeSS 3.0 (LEONI-NVIDIA), or Off for native console TAA2.</span>
+                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR 4 (4.1.2), FSR 3.1 (3.1.6), Intel XeSS 3.0 (LEONI Unified), or Off for native console TAA2.</span>
                   <span id="upscaler-fg-hint" class="setting-note" hidden>Frame Generation active: running Native AA (1.0x) automatically to feed depth and motion vectors.</span>
                 </div>
                 <div class="setting-control">
@@ -371,7 +371,7 @@
                     <button type="button" role="radio" class="seg-btn" data-upscaler-choice="dlss" aria-checked="false">DLSS</button>
                     <button type="button" role="radio" class="seg-btn" data-upscaler-choice="fsr4" aria-checked="false">FSR 4</button>
                     <button type="button" role="radio" class="seg-btn" data-upscaler-choice="fsr3" aria-checked="false">FSR 3.1</button>
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="xess" data-engine-only="nvidia" aria-checked="false">XeSS 3.0</button>
+                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="xess" data-engine-only="unified" aria-checked="false">XeSS 3.0</button>
                   </div>
                 </div>
               </div>
@@ -460,7 +460,7 @@
                 <div class="setting-control">
                   <div class="seg-group" data-field="rt_mode" role="radiogroup" aria-label="Hardware ray tracing">
                     <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="true">Full RT (Recommended)</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="off" data-engine-only="nvidia" aria-checked="false">Off (Experimental)</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" data-engine-only="unified" aria-checked="false">Off (Experimental)</button>
                   </div>
                 </div>
               </div>
@@ -500,11 +500,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-vsync" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-vsync" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">VSync</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Synchronizes presentation with display refresh to eliminate tearing (adds input latency).</span>
                 </span>
@@ -541,11 +541,11 @@
                 </div>
               </div>
 
-              <label class="setting-row is-toggle" for="toggle-hide-pipeline-banner" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-hide-pipeline-banner" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Hide shader compilation banner</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Hides the on-screen PSO compilation progress bar while compilation continues in the background.</span>
                 </span>
@@ -606,7 +606,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>World, Camera &amp; Effects</h2>
-            <p>Configure first-person camera, world population multipliers, screen-effect toggles, and content entitlements. Options marked LEONI-NVIDIA activate when using the NVIDIA engine.</p>
+            <p>Configure first-person camera, world population multipliers, screen-effect toggles, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.0.0 engine.</p>
           </header>
 
           <div class="settings-group">
@@ -640,11 +640,11 @@
           <div class="settings-group">
             <h3 class="group-title">World Density &amp; Draw Distance</h3>
             <div class="settings-sheet">
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="select-draw-scale">Draw distance scale</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Scales object and grass LOD distances live in F10 (values below 100% cut CPU draw calls).</span>
                 </div>
@@ -665,11 +665,11 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="select-crowd-density">Crowd density</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Live ambient pedestrian and scenario spawn multiplier (0% to 150%, build 1.0.2.1).</span>
                 </div>
@@ -690,11 +690,11 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="select-traffic-density">Traffic density</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Live road and parked vehicle spawn multiplier (0% to 150%, build 1.0.2.1).</span>
                 </div>
@@ -720,11 +720,11 @@
           <div class="settings-group">
             <h3 class="group-title">Screen Effects &amp; Post-Processing</h3>
             <div class="settings-sheet">
-              <label class="setting-row is-toggle" for="toggle-dof" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-dof" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Depth of field</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Applied at shader startup. Turn off to remove background focus blur.</span>
                 </span>
@@ -745,11 +745,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-aim-vignette" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-aim-vignette" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Aim and speed vignette</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Applied at startup (build 1.0.2.1). Turn off to skip extra darkening while aiming or driving fast.</span>
                 </span>
@@ -759,11 +759,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-dark-edges" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-dark-edges" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Dark screen edges</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Experimental. Turn off to remove top, bottom, and side edge gradient darkening.</span>
                 </span>
@@ -773,11 +773,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-heat-haze" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-heat-haze" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Heat haze</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Applied at shader startup. Turn off to skip heat shimmer distortion while keeping sky intact.</span>
                 </span>
@@ -792,12 +792,9 @@
           <div class="settings-group">
             <h3 class="group-title">Content &amp; Entitlements</h3>
             <div class="settings-sheet">
-              <label class="setting-row is-toggle" for="toggle-ultimate-edition" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-ultimate-edition">
                 <span class="setting-info">
-                  <span class="setting-label-row">
-                    <span class="setting-label">Ultimate Edition flag</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
-                  </span>
+                  <span class="setting-label">Ultimate Edition flag</span>
                   <span class="setting-desc">Reports Store entitlement 9PN4LLBR8RCH via LEONI_OWNED at launch.</span>
                 </span>
                 <span class="setting-control">
@@ -806,12 +803,9 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-bonus-content-pack" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-bonus-content-pack">
                 <span class="setting-info">
-                  <span class="setting-label-row">
-                    <span class="setting-label">Bonus Content Pack flag</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
-                  </span>
+                  <span class="setting-label">Bonus Content Pack flag</span>
                   <span class="setting-desc">Reports Store entitlement 9PLVSSH8849X via LEONI_OWNED at launch.</span>
                 </span>
                 <span class="setting-control">
@@ -852,7 +846,7 @@
                     <button type="button" role="radio" class="seg-btn" data-value="anr" aria-checked="false">ANR V.B20</button>
                     <button type="button" role="radio" class="seg-btn" data-value="dlss" aria-checked="false">DLSS FG</button>
                     <button type="button" role="radio" class="seg-btn" data-value="fsr" aria-checked="false">FSR FG</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="xess" data-engine-only="nvidia" aria-checked="false">XeSS FG</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="xess" data-engine-only="unified" aria-checked="false">XeSS FG</button>
                   </div>
                 </div>
               </div>
@@ -905,14 +899,11 @@
           </div>
 
           <div class="settings-group">
-            <h3 class="group-title">Latency &amp; Frame Pacing (LEONI-AMD)</h3>
+            <h3 class="group-title">Latency &amp; Frame Pacing</h3>
             <div class="settings-sheet">
-              <label class="setting-row is-toggle" for="toggle-antilag2" data-engine-only="amd">
+              <label class="setting-row is-toggle" for="toggle-antilag2">
                 <span class="setting-info">
-                  <span class="setting-label-row">
-                    <span class="setting-label">AMD Radeon Anti-Lag 2</span>
-                    <span class="engine-tag">LEONI-AMD</span>
-                  </span>
+                  <span class="setting-label">AMD Radeon Anti-Lag 2</span>
                   <span class="setting-desc">Reduces input-to-display latency on supported AMD Radeon GPUs when Frame Generation is Off.</span>
                 </span>
                 <span class="setting-control">
@@ -921,13 +912,10 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-even-pacing" data-engine-only="amd">
+              <label class="setting-row is-toggle" for="toggle-even-pacing">
                 <span class="setting-info">
-                  <span class="setting-label-row">
-                    <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
-                    <span class="engine-tag">LEONI-AMD</span>
-                  </span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI-AMD v2.0.2 (LEONI-NVIDIA uses a built-in 1.5 ms pacer).</span>
+                  <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across both LEONI Unified v3.0.0 and Legacy AMD.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -950,7 +938,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>Choose automatic dual-engine routing (LEONI-NVIDIA v2.0.2 for NVIDIA GPUs, LEONI-AMD v2.0.2 for AMD and Intel GPUs), tune CPU threads, VRAM budgets, DirectStorage, and DualSense input.</p>
+            <p>LEONI Unified v3.0.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating. Legacy AMD (LARP) remains available as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -962,14 +950,14 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto routes NVIDIA GPUs to LEONI-NVIDIA v2.0.2 and AMD/Intel GPUs to LEONI-AMD v2.0.2.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.0.0 on all GPUs. Switch to Legacy AMD only if you need the older LARP runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="amd" aria-checked="false">LEONI-AMD</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="nvidia" aria-checked="false">LEONI-NVIDIA</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.0</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="amd" aria-checked="false">Legacy AMD</button>
                   </div>
                 </div>
               </div>
@@ -1025,15 +1013,15 @@
           </div>
 
           <div class="settings-group">
-            <h3 class="group-title">LEONI-NVIDIA Pipeline &amp; Compute</h3>
+            <h3 class="group-title">LEONI Unified Pipeline &amp; Compute</h3>
             <div class="settings-sheet">
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Command-list deferral (LEONI_DEFER_LISTS)</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Controls subrender deferred recording on LEONI-NVIDIA (Direct avoids lock stalls on 4 to 6 core CPUs; Parallel scales on 12+ cores).</span>
+                  <span class="setting-desc">Controls subrender deferred recording on LEONI Unified (Direct avoids lock stalls on 4 to 6 core CPUs; Parallel scales on 12+ cores).</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="defer_lists" role="radiogroup" aria-label="Command-list deferral">
@@ -1044,13 +1032,13 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Shader preparation mode (Pre-Warm)</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Controls --prepare-mode when running Pre-Warm Shaders on LEONI-NVIDIA. Full builds all pipelines; Balanced uses play history; Fast translates only.</span>
+                  <span class="setting-desc">Controls --prepare-mode when running Pre-Warm Shaders on LEONI Unified. Full builds all pipelines; Balanced uses play history; Fast translates only.</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="prepare_mode" role="radiogroup" aria-label="Shader preparation mode">
@@ -1061,11 +1049,11 @@
                 </div>
               </div>
 
-              <label class="setting-row is-toggle" for="toggle-async-compute" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-async-compute" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Async compute queue</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Runs compute work on a parallel D3D12 async compute queue for higher GPU throughput. Turn off only if your driver crashes.</span>
                 </span>
@@ -1075,11 +1063,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-lazy-pipelines" data-engine-only="nvidia">
+              <label class="setting-row is-toggle" for="toggle-lazy-pipelines" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Lazy pipeline compilation</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Skips upfront PSO preload for faster startup, at the cost of first-visit stutter in new areas.</span>
                 </span>
@@ -1088,17 +1076,28 @@
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
+
+              <label class="setting-row is-toggle" for="toggle-texture-at-cache">
+                <span class="setting-info">
+                  <span class="setting-label">Per-thread texture lookup cache</span>
+                  <span class="setting-desc">Enables thread-local texture lookup caching (LEONI_TEXTURE_AT_CACHE) to lower CPU recording overhead.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-texture-at-cache" class="switch-input" data-field="texture_at_cache">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
             </div>
           </div>
 
           <div class="settings-group">
-            <h3 class="group-title">LEONI-AMD v2.0.2 Anti-Stutter &amp; Pipeline Tuning</h3>
+            <h3 class="group-title">Legacy AMD (LARP) Pipeline Tuning</h3>
             <div class="settings-sheet">
               <div class="setting-row" data-engine-only="amd">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="input-pso-wait">Async PSO wait budget (ms)</label>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Maximum milliseconds per frame to wait for new graphics pipelines (LEONI_PIPELINE_WAIT_MS; 0 = synchronous stall).</span>
                 </div>
@@ -1112,7 +1111,7 @@
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="input-wait-spin">Title wait poll spin (us)</label>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Short busy-spin before OS wait (LEONI_WAIT_SPIN_US) for steadier frame delivery without excess CPU load.</span>
                 </div>
@@ -1126,7 +1125,7 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Keep drawn pipelines resident</span>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Keeps previously drawn graphics PSOs resident across launches (LEONI_KEEP_DRAWN_PIPELINES) to cut repeat hitches.</span>
                 </span>
@@ -1140,7 +1139,7 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Keep world-load pipelines resident</span>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Retains pipelines compiled during world load (LEONI_KEEP_WORLD_LOAD) for smoother driving transitions.</span>
                 </span>
@@ -1154,7 +1153,7 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Lock audio heap in RAM</span>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Locks the APU audio buffer in physical RAM (LEONI_AUDIO_LOCK) to prevent audio crackle during disk loads.</span>
                 </span>
@@ -1164,25 +1163,11 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-texture-at-cache" data-engine-only="amd">
-                <span class="setting-info">
-                  <span class="setting-label-row">
-                    <span class="setting-label">Per-thread texture lookup cache</span>
-                    <span class="engine-tag">LEONI-AMD</span>
-                  </span>
-                  <span class="setting-desc">Enables thread-local texture lookup caching (LEONI_TEXTURE_AT_CACHE) to lower CPU recording overhead.</span>
-                </span>
-                <span class="setting-control">
-                  <input type="checkbox" id="toggle-texture-at-cache" class="switch-input" data-field="texture_at_cache">
-                  <span class="switch-track" aria-hidden="true"></span>
-                </span>
-              </label>
-
               <label class="setting-row is-toggle" for="toggle-copy-memo" data-engine-only="amd">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Per-list weak copy memo</span>
-                    <span class="engine-tag">LEONI-AMD</span>
+                    <span class="engine-tag">LEGACY AMD</span>
                   </span>
                   <span class="setting-desc">Caches repeated shadow copy lookups within each command list (LEONI_COPY_MEMO).</span>
                 </span>
@@ -1211,11 +1196,11 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <label class="setting-label" for="select-mip-bias">Texture mip bias (LEONI_MIP_BIAS)</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Negative values sharpen textures (useful with upscaling); positive values soften them.</span>
                 </div>
@@ -1298,17 +1283,14 @@
                   <span class="setting-desc">Minimum staging buffer size for world asset streaming.</span>
                 </div>
                 <div class="setting-control slider-control">
-                  <input type="range" id="range-dstorage-mb" min="32" max="512" step="32" value="128" aria-label="DirectStorage staging megabytes slider">
-                  <input type="number" id="input-dstorage-mb" class="num-input" data-field="dstorage_staging_mb" min="32" max="512" step="32" value="128">
+                  <input type="range" id="range-dstorage-mb" min="32" max="1024" step="32" value="128" aria-label="DirectStorage staging megabytes slider">
+                  <input type="number" id="input-dstorage-mb" class="num-input" data-field="dstorage_staging_mb" min="32" max="1024" step="32" value="128">
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row">
                 <div class="setting-info">
-                  <span class="setting-label-row">
-                    <label class="setting-label" for="input-dstorage-cache-gb">DirectStorage disk cache cap (GB)</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
-                  </span>
+                  <label class="setting-label" for="input-dstorage-cache-gb">DirectStorage disk cache cap (GB)</label>
                   <span class="setting-desc">Caps decoded DirectStorage disk cache size (LEONI_DSTORAGE_CACHE_GB). Set 0 for automatic cap.</span>
                 </div>
                 <div class="setting-control slider-control">
@@ -1365,11 +1347,11 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="nvidia">
+              <div class="setting-row" data-engine-only="unified">
                 <div class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">PlayStation input backend</span>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
                   <span class="setting-desc">Auto detects DualSense HID with SDL fallback. Switch to SDL if a PlayStation pad does not respond.</span>
                   <span id="ds-sdl-hint" class="setting-note" hidden>SDL backend selected: native adaptive triggers and light bar controls are unavailable under SDL.</span>
@@ -1394,12 +1376,9 @@
                 </span>
               </label>
 
-              <div class="setting-row" id="row-ds-strength" data-engine-only="nvidia">
+              <div class="setting-row" id="row-ds-strength">
                 <div class="setting-info">
-                  <span class="setting-label-row">
-                    <label class="setting-label" for="select-ds-strength">DualSense trigger strength</label>
-                    <span class="engine-tag">LEONI-NVIDIA</span>
-                  </span>
+                  <label class="setting-label" for="select-ds-strength">DualSense trigger strength</label>
                   <span class="setting-desc">Resistance intensity for L2/R2 adaptive triggers.</span>
                 </div>
                 <div class="setting-control">
@@ -1456,7 +1435,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>System &amp; Paths</h2>
-            <p>Review detected PC hardware, verify dual-engine installation files, and inspect the exact command passed to the active LEONI engine.</p>
+            <p>Review detected PC hardware, verify installation files, and inspect the exact command passed to the active LEONI engine.</p>
           </header>
 
           <div class="settings-group">
@@ -1479,7 +1458,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI-AMD</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.0.0</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>
