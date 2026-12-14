@@ -71,7 +71,7 @@ Source: "..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\fix_tdr_60s.reg"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\leoni-config.example.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\*"; DestDir: "{app}\assets"; Excludes: "*.bak,*.tmp,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\bin\*"; DestDir: "{app}\bin"; Excludes: "*.log,*.pdb,*.bak,*.tmp,leoni-nvidia.exe,leoni-amd.exe,shader-replace-nvidia\*,shader-replace-amd\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\bin\*"; DestDir: "{app}\bin"; Excludes: "*.log,*.pdb,*.bak,*.tmp,leoni-nvidia.exe,shader-replace-nvidia\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\anr\*"; DestDir: "{app}\anr"; Excludes: "*.log,*.bak,*.tmp"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
