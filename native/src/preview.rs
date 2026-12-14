@@ -91,6 +91,7 @@ pub fn dispatch_rpc(
                 "config": cfg,
                 "hardware": hw,
                 "active_engine": active_engine_json(&cfg, hw),
+                "legacy_amd_available": paths.amd_runtime_exe.is_file(),
                 "presets": presets,
                 "health": health,
                 "command_preview": command,
@@ -157,6 +158,7 @@ pub fn dispatch_rpc(
                 .unwrap_or_else(|| LeoniConfig::load(paths));
             Ok(json!({
                 "active_engine": active_engine_json(&cfg, hw),
+                "legacy_amd_available": paths.amd_runtime_exe.is_file(),
                 "health": core::verify_environment(&cfg, paths, hw),
             }))
         }

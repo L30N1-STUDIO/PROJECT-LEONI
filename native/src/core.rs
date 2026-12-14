@@ -1873,7 +1873,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI Unified v3.0.0 and Legacy AMD (LARP)
+    // Shared flags supported by both LEONI Unified v3.0.0 and Legacy AMD
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -1959,8 +1959,8 @@ pub fn build_env_vars(
             }
         }
         ActiveEngine::Unified => {
-            // Unified Engine (VODKA core) reads PascalCase `bindings.ini` via
-            // `LARP_MNK_BINDINGS`, separate from Legacy AMD's snake_case `controls.ini`.
+            // Unified Engine reads PascalCase `bindings.ini` via `LEONI_MNK_BINDINGS`,
+            // separate from Legacy AMD's snake_case `controls.ini`.
             let bin_bindings = paths.bin_dir.join("bindings.ini");
             let bindings_path = if bin_bindings.is_file() {
                 bin_bindings
@@ -3225,7 +3225,7 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes to Legacy AMD (LARP) when explicitly requested
+        // 4. Manual override routes to Legacy AMD when explicitly requested
         let mut forced = amd_cfg.clone();
         forced.engine_mode = "amd".to_string();
         assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Amd);

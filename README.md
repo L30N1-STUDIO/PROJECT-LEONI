@@ -14,8 +14,8 @@ PROJECT LEONI v3.0.0 detects your GPU vendor, VRAM tier, CPU cores, RAM, and dis
 
 | Runtime Mode | Engine | Binary | Shader Set | Key Capabilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **Auto / Default (All GPUs)** | **LEONI Unified v3.0.0** | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | High-throughput VODKA v0.7.1 core paired with strict PR #376 per-adapter/driver PSO blob scoping, 4-tier WDDM residency priority, runtime-gated AMD VGPR/SGPR and 256 KiB copyheap packing, Even Pacing, AMD Anti-Lag 2, 1024-pt R2C/C2R FFT reverb, DLSS SR/RR/FG, FSR 4.1.2 / 3.1.6, XeSS 3.0 / XeFG, ANR V.B20 Frame Gen (2X to 6X), and ultrawide patches. |
-| **Manual Fallback** | **LEONI Legacy AMD** | `bin/leoni-amd.exe` | `bin/shader-replace-amd/` | Optional legacy LARP compatibility runtime kept as a manual fallback in the **Engine** tab. |
+| **Auto / Default (All GPUs)** | **LEONI Unified v3.0.0** | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | High-throughput v3 unified runtime core with strict per-adapter/driver PSO blob scoping, 4-tier WDDM residency priority, runtime-gated AMD VGPR/SGPR and 256 KiB copyheap packing, Even Pacing, AMD Anti-Lag 2, 1024-pt R2C/C2R FFT reverb, DLSS SR/RR/FG, FSR 4.1.2 / 3.1.6, XeSS 3.0 / XeFG, ANR V.B20 Frame Gen (2X to 6X), and ultrawide patches. |
+| **Manual Fallback** | **LEONI Legacy AMD** | `bin/leoni-amd.exe` | `bin/shader-replace-amd/` | Optional legacy v2 AMD compatibility runtime kept as a manual fallback in the **Engine** tab. |
 
 You can override automatic engine selection at any time from the **Engine** tab (`Auto`, `Unified v3.0`, or `Legacy AMD`).
 
@@ -77,7 +77,7 @@ LEONI/
 ├── bin/
 │   ├── leoni-unified.exe         # LEONI Unified v3.0.0 engine (AMD, NVIDIA, Intel)
 │   ├── shader-replace-unified/   # DXR/compute shader replacements for LEONI Unified
-│   ├── leoni-amd.exe             # Optional Legacy AMD fallback engine (LARP)
+│   ├── leoni-amd.exe             # Optional Legacy AMD fallback engine (v2)
 │   ├── shader-replace-amd/       # Shader replacements for Legacy AMD fallback
 │   ├── D3D12/                    # DirectX 12 Agility SDK
 │   ├── fsr/                      # AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6 / FG)
@@ -104,11 +104,11 @@ To package a single-file Windows installer with **Inno Setup 6**:
 
 ## Credits
 
-PROJECT LEONI builds on top of the following engines and runtime technologies:
+PROJECT LEONI v3.0.0 integrates the following runtime technologies and SDKs:
 
-- **VODKA**: High-throughput runtime core powering **LEONI Unified v3.0.0** (`bin/leoni-unified.exe`).
-- **LARP CITY**: Upstream compatibility foundation contributing PR #376 PSO blob scoping, 4-tier WDDM residency, AMD VGPR/SGPR and copyheap optimizations, Even Pacing, Anti-Lag 2, and the optional **Legacy AMD** fallback (`bin/leoni-amd.exe`).
-- **ANR**: Neural frame generation runtime (`anr/`, V.B20) powering multi-frame interpolation (2X to 6X).
+- **LEONI Unified Engine (`bin/leoni-unified.exe`)**: Unified Xbox Series PC runtime with runtime-gated AMD, NVIDIA, and Intel optimizations, per-adapter PSO cache scoping, 4-tier WDDM residency, Even Pacing, Anti-Lag 2, and 1024-pt FFT audio DSP.
+- **ANR V.B20 (`anr/`)**: Neural frame generation runtime powering multi-frame interpolation (2X to 6X).
+- **DirectX 12 Agility SDK, AMD FidelityFX SDK, NVIDIA DLSS SDK, and Intel XeSS SDK**: Hardware rendering, upscaling, and frame generation backends.
 
 ## Disclaimer
 

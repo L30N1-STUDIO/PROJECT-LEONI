@@ -209,7 +209,7 @@ impl HardwareProfile {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.0.0 combines the fast VODKA v0.7.1 core with full
+    // LEONI Unified v3.0.0 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }

@@ -938,7 +938,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.0.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating. Legacy AMD (LARP) remains available as a manual fallback.</p>
+            <p>LEONI Unified v3.0.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating. Legacy AMD remains available as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -947,17 +947,17 @@
               <button type="button" id="btn-auto-optimize-engine" class="btn-subtle">Auto-Optimize for This PC</button>
             </div>
             <div class="settings-sheet">
-              <div class="setting-row">
+              <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.0.0 on all GPUs. Switch to Legacy AMD only if you need the older LARP runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.0.0 on all GPUs. Switch to Legacy AMD only if you need the older v2 AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
                     <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.0</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="amd" aria-checked="false">Legacy AMD</button>
+                    <button type="button" role="radio" class="seg-btn" id="btn-engine-legacy-amd" data-value="amd" aria-checked="false">Legacy AMD</button>
                   </div>
                 </div>
               </div>
@@ -1090,8 +1090,8 @@
             </div>
           </div>
 
-          <div class="settings-group">
-            <h3 class="group-title">Legacy AMD (LARP) Pipeline Tuning</h3>
+          <div class="settings-group" id="group-legacy-amd-tuning">
+            <h3 class="group-title">Legacy AMD Pipeline Tuning</h3>
             <div class="settings-sheet">
               <div class="setting-row" data-engine-only="amd">
                 <div class="setting-info">
@@ -1315,7 +1315,7 @@
               <div class="setting-row is-stacked">
                 <div class="setting-info">
                   <label class="setting-label" for="input-extra">Extra environment overrides</label>
-                  <span class="setting-desc">Optional semicolon-separated LEONI / LARP variables (KEY=VAL; KEY2=VAL2).</span>
+                  <span class="setting-desc">Optional semicolon-separated LEONI environment variables (KEY=VAL; KEY2=VAL2).</span>
                 </div>
                 <input
                   type="text"

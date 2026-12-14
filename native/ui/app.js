@@ -5,6 +5,7 @@
     config: null,
     hardware: null,
     activeEngine: null,
+    legacyAmdAvailable: false,
     savedSnapshot: "",
     presets: [],
     health: [],
@@ -650,6 +651,16 @@
         : "";
     });
 
+    // Hide Legacy AMD fallback controls cleanly when v3 Unified-only install is active
+    const legacyAmdBtn = $("#btn-engine-legacy-amd");
+    if (legacyAmdBtn) {
+      legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+    }
+    const legacyAmdGroup = $("#group-legacy-amd-tuning");
+    if (legacyAmdGroup) {
+      legacyAmdGroup.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+    }
+
     renderHardware();
     renderReadout();
     renderPresets();
@@ -729,7 +740,17 @@
         }
         if (res && res.active_engine) {
           state.activeEngine = res.active_engine;
-          renderHardware();
+          // Hide Legacy AMD fallback controls cleanly when v3 Unified-only install is active
+    const legacyAmdBtn = $("#btn-engine-legacy-amd");
+    if (legacyAmdBtn) {
+      legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+    }
+    const legacyAmdGroup = $("#group-legacy-amd-tuning");
+    if (legacyAmdGroup) {
+      legacyAmdGroup.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+    }
+
+    renderHardware();
         }
         if (res && Array.isArray(res.health)) {
           state.health = res.health;
@@ -884,6 +905,10 @@
     try {
       const res = await rpc("check_health", { config: state.config });
       state.health = res.health || [];
+      if (typeof res.legacy_amd_available === "boolean") {
+        state.legacyAmdAvailable = res.legacy_amd_available;
+        syncFormFromConfig();
+      }
       renderHealth();
       showToast("Environment checks updated.", "ok");
     } catch (err) {
@@ -1244,6 +1269,7 @@
       state.config = data.config;
       state.hardware = data.hardware || null;
       state.activeEngine = data.active_engine || null;
+      state.legacyAmdAvailable = Boolean(data.legacy_amd_available);
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
       state.health = data.health || [];
