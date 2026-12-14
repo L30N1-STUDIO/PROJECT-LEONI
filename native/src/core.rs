@@ -37,7 +37,7 @@ pub const UPSCALER_MODES: &[&str] = &[
 pub const SCALING_MODES: &[&str] = &["1/1", "5/6", "3/4", "2/3"];
 pub const FSR_VERSIONS: &[&str] = &["4", "3", "auto"];
 pub const RT_MODES: &[&str] = &["on", "no_shadows", "gi_only", "off"];
-pub const GRAPHICS_PRESETS: &[&str] = &["default", "cpu_boost", "uq_smooth", "low", "medium", "high", "ultra"];
+pub const GRAPHICS_PRESETS: &[&str] = &["default", "cpu_boost", "uq_smooth", "uq_high", "low", "medium", "high", "ultra"];
 pub const SHARPENING_LEVELS: &[&str] = &[
     "off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1",
 ];
@@ -2179,6 +2179,60 @@ const UQ_SMOOTH_UNTESTED: &[(&str, &str)] = &[
     ("volumetrics_raymarch_resolution_unclamped", "off"),
 ];
 
+const UQ_HIGH_UNTESTED: &[(&str, &str)] = &[
+    ("object_detail_distance", "0.75"),
+    ("small_cull_threshold", "1"),
+    ("grass_lod", "0.75"),
+    ("vehicle_hd_count", "3"),
+    ("vehicle_lod_bias", "0"),
+    ("tree_quality", "medium"),
+    ("tree_tessellation_enabled", "off"),
+    ("tessellation", "medium"),
+    ("imposter_quality", "medium"),
+    ("damage_models_enabled", "on"),
+    ("hair_simulation_quality", "medium"),
+    ("hair_gpu_memory_budget", "medium"),
+    ("fur_display_quality", "medium"),
+    ("particle_quality", "medium"),
+    ("decal_quality", "high"),
+    ("deepsurface_quality", "medium"),
+    ("global_illumination_quality", "high"),
+    ("lighting_quality", "high"),
+    ("reflection_quality", "high"),
+    ("mirror_quality", "medium"),
+    ("ssro_sample_count", "2"),
+    ("subsurface_scatter_quality", "high"),
+    ("alpha_transmission", "high"),
+    ("pom_quality", "medium"),
+    ("timecycle_quality", "high"),
+    ("bvh_quality", "medium"),
+    ("rt_directional_shadows", "medium"),
+    ("rt_local_shadows", "medium"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "on"),
+    ("directional_shadow_quality", "high"),
+    ("local_shadow_quality", "medium"),
+    ("shadow_soft_shadows", "medium"),
+    ("shadow_grass_shadows", "medium"),
+    ("shadow_alpha_shadow_quality", "medium"),
+    ("shadow_alpha_tinted_shadows", "off"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "off"),
+    ("directional_screen_space_shadow_quality", "1"),
+    ("world_height_shadow_quality", "1"),
+    ("water_quality", "high"),
+    ("water_lighting_quality", "high"),
+    ("water_reflection_res_x", "512"),
+    ("water_reflection_res_y", "256"),
+    ("water_reflection_ssr", "on"),
+    ("water_simulation_quality", "medium"),
+    ("water_surface_wave_sim_quality", "medium"),
+    ("water_tessellation_quality", "medium"),
+    ("volumetrics_quality", "medium"),
+    ("volumetrics_lighting_quality", "medium"),
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+];
+
 const LOW_UNTESTED: &[(&str, &str)] = &[
     ("object_detail_distance", "0.5"),
     ("small_cull_threshold", "2"),
@@ -2427,6 +2481,7 @@ fn graphics_preset_untested(preset: &str) -> &'static [(&'static str, &'static s
     match preset {
         "cpu_boost" => CPU_BOOST_UNTESTED,
         "uq_smooth" => UQ_SMOOTH_UNTESTED,
+        "uq_high" => UQ_HIGH_UNTESTED,
         "low" => LOW_UNTESTED,
         "medium" => MEDIUM_UNTESTED,
         "high" => HIGH_UNTESTED,
@@ -2613,6 +2668,7 @@ pub fn sync_settings_ini(
     for table in [
         CPU_BOOST_UNTESTED,
         UQ_SMOOTH_UNTESTED,
+        UQ_HIGH_UNTESTED,
         LOW_UNTESTED,
         MEDIUM_UNTESTED,
         HIGH_UNTESTED,
@@ -2963,6 +3019,7 @@ pub fn describe_active_mode(
     let gfx_tag = match c.graphics_preset.as_str() {
         "cpu_boost" => " | CPU Boost",
         "uq_smooth" => " | UQ Smooth",
+        "uq_high" => " | UQ High",
         "low" => " | Low",
         "medium" => " | Medium",
         "high" => " | High",
@@ -3471,6 +3528,47 @@ mod tests {
         assert_eq!(resolve_engine(&arc_cfg.engine_mode, &arc_hw), ActiveEngine::Unified);
         assert_eq!(arc_cfg.upscaler, "xess");
         assert_eq!(arc_cfg.effective_upscaler_for(ActiveEngine::Unified), "xess");
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn uq_high_preset_keeps_textures_default_and_cleans_up_on_default() {
+        let td = temp_dir("uq_high");
+        let paths = LeoniPaths::from_root(td.clone());
+        let hw = mock_amd_hw();
+        let settings_path = td.join("settings.ini");
+
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.graphics_preset = "uq_high".to_string();
+        sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
+        let txt = fs::read_to_string(&settings_path).unwrap();
+
+        assert!(txt.contains("global_illumination_quality = high"), "{txt}");
+        assert!(txt.contains("lighting_quality = high"), "{txt}");
+        assert!(txt.contains("reflection_quality = high"), "{txt}");
+        assert!(txt.contains("directional_shadow_quality = high"), "{txt}");
+        assert!(txt.contains("water_quality = high"), "{txt}");
+        assert!(txt.contains("water_reflection_ssr = on"), "{txt}");
+        assert!(txt.contains("damage_models_enabled = on"), "{txt}");
+        assert!(txt.contains("ssro_sample_count = 2"), "{txt}");
+        assert!(txt.contains("bvh_quality = medium"), "{txt}");
+        assert!(txt.contains("volumetrics_quality = medium"), "{txt}");
+        for tex_key in [
+            "texture_streaming_quality =",
+            "decoration_texture_shift =",
+            "people_texture_limit =",
+            "vehicle_texture_limit =",
+            "weapon_texture_limit =",
+        ] {
+            assert!(!txt.contains(tex_key), "UQ High should leave {tex_key} at console default:\n{txt}");
+        }
+
+        cfg.graphics_preset = "default".to_string();
+        sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
+        let cleaned = fs::read_to_string(&settings_path).unwrap();
+        assert!(!cleaned.contains("global_illumination_quality ="), "{cleaned}");
+        assert!(!cleaned.contains("bvh_quality ="), "{cleaned}");
 
         let _ = fs::remove_dir_all(&td);
     }

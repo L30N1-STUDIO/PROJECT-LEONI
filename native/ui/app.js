@@ -203,6 +203,7 @@
     const gfxLabels = {
       cpu_boost: "CPU Boost",
       uq_smooth: "UQ Smooth",
+      uq_high: "UQ High",
       low: "Low",
       medium: "Medium",
       high: "High",
@@ -520,6 +521,8 @@
         gfxHint.textContent = "Cuts heavy LODs, tessellation, water/hair simulation, BVH, and RT shadow cost while keeping textures and core lighting sharp.";
       } else if (cfg.graphics_preset === "uq_smooth") {
         gfxHint.textContent = "Tuned for FSR 4 Ultra Quality (0.77x) + Full Textures: cuts volumetrics, soft/screen-space shadows, SSRO, water reflections, and CPU LOD/BVH work.";
+      } else if (cfg.graphics_preset === "uq_high") {
+        gfxHint.textContent = "Closest to console Default with smoother frame times: keeps Full textures, High GI/lighting/reflections/sun shadows/water, damage models, and SSR while trimming BVH, volumetrics, SSRO samples, and far LOD cost.";
       } else if (cfg.graphics_preset === "low") {
         gfxHint.textContent = "Maximum GPU & CPU headroom: lowers shadows, volumetrics, water reflections (256x128), GI, and LOD distances.";
       } else if (cfg.graphics_preset === "medium") {
