@@ -12,12 +12,26 @@ PROJECT LEONI v3.0.0 detects your GPU vendor, VRAM tier, CPU cores, RAM, and dis
 
 ## Unified Engine Architecture (v3.0.0)
 
-| Runtime Mode | Engine | Binary | Shader Set | Key Capabilities |
-| :--- | :--- | :--- | :--- | :--- |
-| **Auto / Default (All GPUs)** | **LEONI Unified v3.0.0** | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | High-throughput v3 unified runtime core with strict per-adapter/driver PSO blob scoping, 4-tier WDDM residency priority, runtime-gated AMD VGPR/SGPR and 256 KiB copyheap packing, Even Pacing, AMD Anti-Lag 2, 1024-pt R2C/C2R FFT reverb, DLSS SR/RR/FG, FSR 4.1.2 / 3.1.6, XeSS 3.0 / XeFG, ANR V.B20 Frame Gen (2X to 6X), and ultrawide patches. |
-| **Manual Fallback** | **LEONI Legacy AMD** | `bin/leoni-amd.exe` | `bin/shader-replace-amd/` | Optional legacy v2 AMD compatibility runtime kept as a manual fallback in the **Engine** tab. |
+Version 3.0.0 replaces the separate v2 engines with a single **LEONI Unified Engine** (`bin/leoni-unified.exe`, compiled for `x86-64-v3` with Fat LTO) and one unified replacement shader pack (`bin/shader-replace-unified/`, 110 `.dxil` modules). Vendor-specific optimizations activate automatically at runtime without affecting other GPUs:
 
-You can override automatic engine selection at any time from the **Engine** tab (`Auto`, `Unified v3.0`, or `Legacy AMD`).
+| GPU Vendor | Upscaler & Frame Gen | Runtime-Gated Capabilities |
+| :--- | :--- | :--- |
+| **AMD Radeon (RDNA 2/3/4 & iGPU)** | FSR 4.1.2 / 3.1.6, FSR FG (2X), ANR V.B20 (2X to 6X) | AMD Radeon Anti-Lag 2, 13-SGPR root constant hoisting, compact `v_perm_b32` and O(log N) VGPR select-tree lowering, Wave64 compute retry, and automatic 256 KiB copy-heap packing on `< 10 GB` VRAM cards. |
+| **NVIDIA GeForce (RTX / GTX)** | DLSS SR & RR, DLSS FG (2X to 4X), ANR V.B20 (2X to 6X) | Reflex low latency, Streamline / NGX integration, adaptive command-list deferral, and Blackwell `-Od` shadow sidecars. |
+| **Intel Arc** | XeSS 3.0 SR, XeFG (2X to 4X), ANR V.B20 (2X to 6X) | Native XeSS 3.0 upscaling and multi-frame generation with automatic hardware detection. |
+
+### Shared v3.0.0 Core Features (All GPUs)
+- **Strict Windows Pipeline Cache Scoping**: Scopes cached PSO blobs per adapter, driver version, and PIX state with bounded in-memory retention and parallel disk writers.
+- **4-Tier WDDM Residency Priority**: Keeps render targets, heaps, and frame-generation buffers prioritized alongside asynchronous texture paging.
+- **Even Frame Pacing (`LEONI_EVEN_PACING=1`)**: Spaces frame presentation evenly with 2 ms drift snapping to cut micro-stutter bursts.
+- **1024-pt R2C/C2R FFT Audio DSP & Lock-Free Buffer Lookup**: Faster split FFT reverb on dedicated audio threads (`LEONI_DSP_REVERB=0` optional dry passthrough), cache-line-aligned seqlock range filtering (`ObjectsFast`), and Dual-CCD CPU thread placement (`LEONI_CORES=ccd`).
+
+See [RELEASE_NOTES_v3.0.0.md](RELEASE_NOTES_v3.0.0.md) for the full v3.0.0 changelog and SHA-256 verification checksums.
+
+## System Requirements
+- **OS**: Windows 10 or Windows 11 (64-bit)
+- **CPU**: `x86-64-v3` capable processor (AVX2, BMI2, FMA)
+- **GPU**: DirectX 12 GPU with Enhanced Barriers and Hardware Ray Tracing Tier 1.1 support
 
 ## Device-Aware Preset Recommendations & Auto-Optimization
 
@@ -35,7 +49,7 @@ Every launch profile in the **Play** tab adapts its upscaler and Frame Gen tags 
 
 ### Option A: One-Click Windows Installer (Recommended)
 
-1. Download `PROJECT-LEONI-v3.0.0-Setup.exe` from the [Releases](https://github.com/L30N1-STUDIO/LEONI/releases) page and run it.
+1. Download `PROJECT-LEONI-v3.0.0-Setup.exe` from the [Releases](https://github.com/L30N1-STUDIO/LEONI-PROJECT/releases) page and run it.
    - If Windows SmartScreen warns about an unsigned binary, click **More info -> Run anyway**.
    - Installs per-user into `%LOCALAPPDATA%\Programs\PROJECT LEONI` (no administrator rights required) with Start Menu / Desktop shortcuts and a clean Windows uninstaller that keeps your saves intact.
 2. Launch **PROJECT LEONI** from the Start Menu or Desktop shortcut.
@@ -69,6 +83,7 @@ If Windows resets the GPU driver during heavy first-time shader compilation, dou
 ```text
 LEONI/
 ├── LEONI.exe                     # Native Rust + WebView2 universal launcher (v3.0.0)
+├── RELEASE_NOTES_v3.0.0.md       # Full v3.0.0 changelog and SHA-256 checksums
 ├── fix_tdr_60s.reg               # Optional 60s Windows TDR timeout tweak
 ├── leoni-config.example.json     # Clean default configuration template
 ├── assets/                       # PROJECT LEONI emblem & hero art (SVG, PNG, ICO)
@@ -77,12 +92,10 @@ LEONI/
 ├── bin/
 │   ├── leoni-unified.exe         # LEONI Unified v3.0.0 engine (AMD, NVIDIA, Intel)
 │   ├── shader-replace-unified/   # DXR/compute shader replacements for LEONI Unified
-│   ├── leoni-amd.exe             # Optional Legacy AMD fallback engine (v2)
-│   ├── shader-replace-amd/       # Shader replacements for Legacy AMD fallback
 │   ├── D3D12/                    # DirectX 12 Agility SDK
 │   ├── fsr/                      # AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6 / FG)
 │   ├── dlss/                     # NVIDIA DLSS SDK (SR / RR / FG)
-│   └── controls.ini              # Default keyboard & mouse bindings for Legacy AMD
+│   └── controls.ini              # Default keyboard & mouse reference bindings
 └── native/                       # Rust source code for LEONI.exe
 ```
 
