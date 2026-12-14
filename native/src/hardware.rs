@@ -41,14 +41,14 @@ impl ActiveEngine {
     pub fn display_name(self) -> &'static str {
         match self {
             Self::Unified => "LEONI Unified",
-            Self::Amd => "LEONI Legacy AMD",
+            Self::Amd => "LEONI AMD",
         }
     }
 
     pub fn version_label(self) -> &'static str {
         match self {
             Self::Unified => "LEONI Unified v3.0.1",
-            Self::Amd => "LEONI Legacy AMD",
+            Self::Amd => "LEONI AMD v3.0.1",
         }
     }
 
@@ -61,8 +61,7 @@ impl ActiveEngine {
 
     pub fn shader_replace_dirname(self) -> &'static str {
         match self {
-            Self::Unified => "shader-replace-unified",
-            Self::Amd => "shader-replace-amd",
+            Self::Unified | Self::Amd => "shader-replace-unified",
         }
     }
 }

@@ -12,7 +12,7 @@ PROJECT LEONI v3.0.1 detects your GPU vendor, VRAM tier, CPU cores, RAM, and dis
 
 ## Unified Engine Architecture (v3.0.1)
 
-Version 3.0.1 ships the **LEONI Unified Engine** (`bin/leoni-unified.exe`, compiled for `x86-64-v3` with Fat LTO) and its unified replacement shader pack (`bin/shader-replace-unified/`) as the default runtime for all GPUs. `Auto` mode always selects `LEONI Unified v3.0.1` across AMD Radeon, NVIDIA GeForce, and Intel Arc, while **LEONI Legacy AMD** (`bin/leoni-amd.exe` + `bin/shader-replace-amd/`) remains bundled as an optional manual fallback selectable in the **Engine** tab. Vendor-specific optimizations activate automatically at runtime without affecting other GPUs:
+Version 3.0.1 ships the **LEONI Unified Engine** (`bin/leoni-unified.exe`, compiled for `x86-64-v3` with Fat LTO) as the default runtime for all GPUs, alongside **LEONI AMD Edition** (`bin/leoni-amd.exe`, the pre-unified AMD runtime) as an optional manual fallback selectable in the **Engine** tab. Both engines share the unified replacement shader pack (`bin/shader-replace-unified/`), full launcher feature parity (`prepare-shaders`, `bindings.ini`, 1024 MiB DirectStorage staging, Ultrawide, XeSS 3.0, FSR 4.1.2/3.1.6, ANR V.B20, F9 HUD, F10 Quick Settings), and `Auto` mode always selects `LEONI Unified v3.0.1` across AMD Radeon, NVIDIA GeForce, and Intel Arc. Vendor-specific optimizations activate automatically at runtime without affecting other GPUs:
 
 | GPU Vendor | Upscaler & Frame Gen | Runtime-Gated Capabilities |
 | :--- | :--- | :--- |
@@ -91,9 +91,8 @@ LEONI/
 ├── anr/                          # ANR V.B20 neural frame generation runtime
 ├── bin/
 │   ├── leoni-unified.exe         # LEONI Unified v3.0.1 engine (Auto default: AMD, NVIDIA, Intel)
-│   ├── shader-replace-unified/   # DXR/compute shader replacements for LEONI Unified
-│   ├── leoni-amd.exe             # LEONI Legacy AMD manual fallback engine (Engine tab)
-│   ├── shader-replace-amd/       # Shader replacements for LEONI Legacy AMD fallback
+│   ├── leoni-amd.exe             # LEONI AMD v3.0.1 pre-unified fallback engine (Engine tab)
+│   ├── shader-replace-unified/   # Shared DXR/compute shader replacements (Unified + AMD Edition)
 │   ├── D3D12/                    # DirectX 12 Agility SDK
 │   ├── fsr/                      # AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6 / FG)
 │   ├── dlss/                     # NVIDIA DLSS SDK (SR / RR / FG)
@@ -122,7 +121,7 @@ To package a single-file Windows installer with **Inno Setup 6**:
 PROJECT LEONI v3.0.1 integrates the following runtime technologies and SDKs:
 
 - **LEONI Unified Engine (`bin/leoni-unified.exe`)**: Unified Xbox Series PC runtime (selected by `Auto` on all GPUs) with runtime-gated AMD, NVIDIA, and Intel optimizations, per-adapter PSO cache scoping, 4-tier WDDM residency, Even Pacing, Anti-Lag 2, and 1024-pt FFT audio DSP.
-- **LEONI Legacy AMD (`bin/leoni-amd.exe`)**: Bundled manual fallback engine selectable in the **Engine** tab for Radeon troubleshooting or A/B comparison.
+- **LEONI AMD Edition (`bin/leoni-amd.exe`)**: Bundled pre-unified AMD fallback engine selectable in the **Engine** tab for Radeon stability or A/B comparison, sharing `bin/shader-replace-unified/`, `prepare-shaders`, FSR 4.1.2/3.1.6, ANR V.B20, and the LEONI F9/F10 UI.
 - **ANR V.B20 (`anr/`)**: Neural frame generation runtime powering multi-frame interpolation (2X to 6X).
 - **DirectX 12 Agility SDK, AMD FidelityFX SDK, NVIDIA DLSS SDK, and Intel XeSS SDK**: Hardware rendering, upscaling, and frame generation backends.
 

@@ -34,8 +34,8 @@
     if (id === "amd") {
       return {
         id: "amd",
-        name: "LEONI Legacy AMD",
-        version: "LEONI Legacy AMD",
+        name: "LEONI AMD",
+        version: "LEONI AMD v3.0.1",
         binary: "leoni-amd.exe",
       };
     }
@@ -161,12 +161,12 @@
     if (cfg.upscaler === "dlss") {
       effUpscaler = "dlss";
     } else if (cfg.upscaler === "xess") {
-      effUpscaler = engineId === "unified" ? "xess" : "fsr";
+      effUpscaler = "xess";
     } else if (cfg.upscaler === "fsr") {
       effUpscaler = "fsr";
     } else if (cfg.frame_gen_mode === "dlss") {
       effUpscaler = "dlss";
-    } else if (cfg.frame_gen_mode === "xess" && engineId === "unified") {
+    } else if (cfg.frame_gen_mode === "xess") {
       effUpscaler = "xess";
     } else if (cfg.frame_gen_mode !== "off") {
       effUpscaler = "fsr";
@@ -197,7 +197,7 @@
     }
 
     let rtLabel = "Full RT";
-    if (cfg.rt_mode === "off" && engineId === "unified") {
+    if (cfg.rt_mode === "off") {
       rtLabel = "RT Off";
     }
     const gfxLabels = {
@@ -224,7 +224,7 @@
     }
     const tags = [];
     if (cfg.hdr) tags.push("HDR10");
-    if (cfg.ultrawide && engineId === "unified") tags.push("Ultrawide");
+    if (cfg.ultrawide) tags.push("Ultrawide");
     const displayDims = tags.length > 0 ? `${dims} (${tags.join(", ")})` : dims;
     return { consoleLabel, dims: displayDims, scaleLabel, rtLabel, fgLabel };
   }
@@ -507,8 +507,8 @@
     const engineId = resolvedEngineId();
     const rtHint = $("#rt-mode-hint");
     if (rtHint) {
-      if (cfg.rt_mode === "off" && engineId === "unified") {
-        rtHint.textContent = "Experimental on LEONI Unified: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
+      if (cfg.rt_mode === "off") {
+        rtHint.textContent = "Experimental: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
       } else {
         rtHint.textContent = "Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).";
       }
@@ -540,10 +540,6 @@
       }
     });
 
-    const psoWaitRange = $("#range-pso-wait");
-    if (psoWaitRange) psoWaitRange.value = String(cfg.pipeline_wait_ms);
-    const waitSpinRange = $("#range-wait-spin");
-    if (waitSpinRange) waitSpinRange.value = String(cfg.wait_spin_us);
     const dstorageRange = $("#range-dstorage-mb");
     if (dstorageRange) dstorageRange.value = String(cfg.dstorage_staging_mb);
     const dstorageCacheRange = $("#range-dstorage-cache-gb");
@@ -614,7 +610,7 @@
     });
 
     // DualSense native controls disabled when SDL backend is selected
-    const dsIsSdl = cfg.ds_input === "sdl" && engineId === "unified";
+    const dsIsSdl = cfg.ds_input === "sdl";
     const dsSdlHint = $("#ds-sdl-hint");
     if (dsSdlHint) dsSdlHint.hidden = !dsIsSdl;
     const dsTriggersToggle = $("#toggle-ds-triggers");
@@ -630,7 +626,7 @@
     if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
     if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
 
-    // Dynamically enable/disable rows and buttons specific to LEONI Unified vs Legacy AMD
+    // Dynamically enable/disable rows and buttons specific to LEONI Unified
     $$(".setting-row[data-engine-only]").forEach((row) => {
       const req = row.dataset.engineOnly;
       const locked = req !== engineId;
@@ -651,14 +647,10 @@
         : "";
     });
 
-    // Hide Legacy AMD fallback controls cleanly when v3 Unified-only install is active
+    // Hide AMD Edition fallback button cleanly when leoni-amd.exe is absent
     const legacyAmdBtn = $("#btn-engine-legacy-amd");
     if (legacyAmdBtn) {
       legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
-    }
-    const legacyAmdGroup = $("#group-legacy-amd-tuning");
-    if (legacyAmdGroup) {
-      legacyAmdGroup.hidden = !state.legacyAmdAvailable && engineId !== "amd";
     }
 
     renderHardware();
@@ -740,17 +732,12 @@
         }
         if (res && res.active_engine) {
           state.activeEngine = res.active_engine;
-          // Hide Legacy AMD fallback controls cleanly when v3 Unified-only install is active
-    const legacyAmdBtn = $("#btn-engine-legacy-amd");
-    if (legacyAmdBtn) {
-      legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
-    }
-    const legacyAmdGroup = $("#group-legacy-amd-tuning");
-    if (legacyAmdGroup) {
-      legacyAmdGroup.hidden = !state.legacyAmdAvailable && engineId !== "amd";
-    }
-
-    renderHardware();
+          const engineId = resolvedEngineId();
+          const legacyAmdBtn = $("#btn-engine-legacy-amd");
+          if (legacyAmdBtn) {
+            legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+          }
+          renderHardware();
         }
         if (res && Array.isArray(res.health)) {
           state.health = res.health;
@@ -1174,8 +1161,6 @@
       }
     };
 
-    bindNumber("#input-pso-wait", "#range-pso-wait", "pipeline_wait_ms", 0, 50);
-    bindNumber("#input-wait-spin", "#range-wait-spin", "wait_spin_us", 0, 200);
     bindNumber("#input-dstorage-mb", "#range-dstorage-mb", "dstorage_staging_mb", 32, 1024);
     bindNumber("#input-dstorage-cache-gb", "#range-dstorage-cache-gb", "dstorage_cache_gb", 0, 64);
     bindNumber("#input-kept-mips", null, "kept_mips_mb", 0, 8192);
