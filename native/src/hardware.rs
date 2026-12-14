@@ -47,7 +47,7 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.0.0",
+            Self::Unified => "LEONI Unified v3.0.1",
             Self::Amd => "LEONI Legacy AMD",
         }
     }
@@ -209,7 +209,7 @@ impl HardwareProfile {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.0.0 combines the high-throughput v3 core with full
+    // LEONI Unified v3.0.1 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }

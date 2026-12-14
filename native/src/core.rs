@@ -1873,7 +1873,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI Unified v3.0.0 and Legacy AMD
+    // Shared flags supported by both LEONI Unified v3.0.1 and Legacy AMD
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2903,7 +2903,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.0.0)".to_string(),
+            name: "Runtime binaries (Unified v3.0.1)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), Legacy AMD fallback: {}",
@@ -3171,7 +3171,7 @@ mod tests {
         let td = temp_dir("auto_opt");
         let paths = LeoniPaths::from_root(td.clone());
 
-        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.0.0
+        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.0.1
         let amd_hw = mock_amd_hw();
         let amd_cfg = LeoniConfig::defaults(&paths).auto_optimize(&amd_hw, &paths);
         assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Unified);
@@ -3189,7 +3189,7 @@ mod tests {
         let amd_prewarm = build_prewarm_command(&amd_cfg, &paths, &amd_hw);
         assert_eq!(amd_prewarm[1], "prepare-shaders");
 
-        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz routes to Unified Engine v3.0.0
+        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz routes to Unified Engine v3.0.1
         let nv_high = mock_nvidia_hw("NVIDIA GeForce RTX 4070 Ti", 12_288, 12, 32_768, 2560, 1440, 165);
         let nv_cfg = LeoniConfig::defaults(&paths).auto_optimize(&nv_high, &paths);
         assert_eq!(resolve_engine(&nv_cfg.engine_mode, &nv_high), ActiveEngine::Unified);
