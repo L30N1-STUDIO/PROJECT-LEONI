@@ -16,7 +16,7 @@ Version 3.0.1 ships the **LEONI Unified Engine** (`bin/leoni-unified.exe`, compi
 
 | GPU Vendor | Upscaler & Frame Gen | Runtime-Gated Capabilities |
 | :--- | :--- | :--- |
-| **AMD Radeon (RDNA 2/3/4 & iGPU)** | FSR 4.1.2 / 3.1.6, FSR FG (2X), ANR V.B20 (2X to 6X) | AMD Radeon Anti-Lag 2, Safe AMD Fast-FP (`0x19`, NaN/Inf-safe), pixel-shader first-lane heap handle preservation, AMD-safe replacement shader gating, spec-valid async compute queue Enhanced Barriers, 13-SGPR root constant hoisting, Wave64 compute retry, and automatic 256 KiB copy-heap packing on `< 10 GB` VRAM cards. |
+| **AMD Radeon (RDNA 2/3/4 & iGPU)** | FSR 4.1.2 / 3.1.6, FSR FG (2X), ANR V.B20 (2X to 6X) | AMD Radeon Anti-Lag 2, strict IEEE FP lighting/shadow accuracy on RDNA 2/3 (opt-in `LEONI_AMD_FAST_FP`), pixel-shader first-lane heap handle preservation, AMD-safe replacement shader gating, spec-valid async compute queue Enhanced Barriers, 13-SGPR root constant hoisting, Wave64 compute retry, and automatic 256 KiB copy-heap packing on `< 10 GB` VRAM cards. |
 | **NVIDIA GeForce (RTX / GTX)** | DLSS SR & RR, DLSS FG (2X to 4X), ANR V.B20 (2X to 6X) | Reflex low latency, Streamline / NGX integration, adaptive command-list deferral, and Blackwell `-Od` shadow sidecars. |
 | **Intel Arc** | XeSS 3.0 SR, XeFG (2X to 4X), ANR V.B20 (2X to 6X) | Native XeSS 3.0 upscaling and multi-frame generation with automatic hardware detection. |
 

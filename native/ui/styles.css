@@ -1022,9 +1022,10 @@ select {
 
 .setting-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 14px 24px;
   padding: 15px 18px;
 }
 
@@ -1033,6 +1034,7 @@ select {
 }
 
 .setting-row.is-toggle {
+  flex-wrap: nowrap;
   transition: background var(--t-fast) var(--ease);
 }
 
@@ -1042,8 +1044,17 @@ select {
 
 .setting-row.is-stacked {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
-  gap: 8px;
+  gap: 12px;
+}
+
+.setting-row.is-stacked .setting-info {
+  flex: none;
+}
+
+.setting-row.is-stacked .setting-control {
+  width: 100%;
 }
 
 .setting-row.is-locked {
@@ -1084,6 +1095,7 @@ select {
 }
 
 .setting-info {
+  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1099,16 +1111,20 @@ select {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--ink-muted);
+  overflow-wrap: break-word;
 }
 
 .setting-note {
   font-size: 12px;
+  line-height: 1.45;
   color: var(--sunset-gold-ink);
   margin-top: 2px;
+  overflow-wrap: break-word;
 }
 
 .setting-control {
   flex: none;
+  max-width: 100%;
   display: flex;
   align-items: center;
 }
@@ -1118,6 +1134,7 @@ select {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   padding: 3px;
   border-radius: var(--r-md);
   border: 1px solid var(--line);
