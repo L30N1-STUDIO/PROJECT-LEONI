@@ -35,14 +35,14 @@
       return {
         id: "amd",
         name: "LEONI AMD",
-        version: "LEONI AMD v3.0.1",
+        version: "LEONI AMD v3.0.2",
         binary: "leoni-amd.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.0.1",
+      version: "LEONI Unified v3.0.2",
       binary: "leoni-unified.exe",
     };
   }

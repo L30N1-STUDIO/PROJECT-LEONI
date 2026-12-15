@@ -1,15 +1,15 @@
-; PROJECT LEONI v3.0.1 - Inno Setup 6 Installer Script
+; PROJECT LEONI v3.0.2 - Inno Setup 6 Installer Script
 ; Build default (Clean Public) installer:
 ;   ISCC.exe installer\leoni-setup.iss
 ;
 ; Optional overrides:
 ;   /DLauncherExe="path\to\LEONI.exe"
 ;   /DAppTitle="PROJECT LEONI"
-;   /DOutputBaseName="PROJECT-LEONI-v3.0.1-Setup"
+;   /DOutputBaseName="PROJECT-LEONI-v3.0.2-Setup"
 ;   /DOutputDir="path\to\output"
 
 #ifndef AppVersion
-  #define AppVersion "3.0.1"
+  #define AppVersion "3.0.2"
 #endif
 
 #ifndef AppTitle
@@ -21,7 +21,7 @@
 #endif
 
 #ifndef OutputBaseName
-  #define OutputBaseName "PROJECT-LEONI-v3.0.1-Setup"
+  #define OutputBaseName "PROJECT-LEONI-v3.0.2-Setup"
 #endif
 
 #ifndef OutputDir
@@ -72,7 +72,7 @@ Source: "..\fix_tdr_60s.reg"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\leoni-config.example.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\*"; DestDir: "{app}\assets"; Excludes: "*.bak,*.tmp,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\bin\*"; DestDir: "{app}\bin"; Excludes: "*.log,*.pdb,*.bak,*.tmp,leoni-nvidia.exe,shader-replace-nvidia\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\anr\*"; DestDir: "{app}\anr"; Excludes: "*.log,*.bak,*.tmp"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\anr\*"; DestDir: "{app}\anr"; Excludes: "*.log,*.dmp,*.bak,*.tmp"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\LEONI.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\leoni-logo.ico"
@@ -83,3 +83,4 @@ Filename: "{app}\LEONI.exe"; Description: "Launch {#AppTitle} v{#AppVersion}"; F
 
 [UninstallDelete]
 Type: files; Name: "{app}\anr\*.log"
+Type: files; Name: "{app}\anr\*.dmp"
