@@ -87,6 +87,9 @@ pub fn dispatch_rpc(
             let health = core::verify_environment(&cfg, paths, hw);
             let command = core::format_command_preview(&cfg, paths, hw);
             let presets = core::evaluate_presets_for_hardware(hw);
+            let vram_fit = core::evaluate_vram_fit(&cfg, hw, paths);
+            let pc_setup = hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir);
+            let last_crash = core::analyze_last_crash(paths, hw);
             Ok(json!({
                 "config": cfg,
                 "hardware": hw,
@@ -94,6 +97,9 @@ pub fn dispatch_rpc(
                 "legacy_amd_available": paths.amd_runtime_exe.is_file(),
                 "presets": presets,
                 "health": health,
+                "vram_fit": vram_fit,
+                "pc_setup": pc_setup,
+                "last_crash": last_crash,
                 "command_preview": command,
                 "runner_state": runner.state().as_str(),
             }))
@@ -111,6 +117,7 @@ pub fn dispatch_rpc(
                 "active_engine": active_engine_json(&updated, hw),
                 "presets": core::evaluate_presets_for_hardware(hw),
                 "health": core::verify_environment(&updated, paths, hw),
+                "vram_fit": core::evaluate_vram_fit(&updated, hw, paths),
                 "command_preview": core::format_command_preview(&updated, paths, hw),
                 "summary": core::describe_active_mode(&updated, paths, hw),
             }))
@@ -133,6 +140,7 @@ pub fn dispatch_rpc(
                 "active_engine": active_engine_json(&updated, hw),
                 "presets": evaluated,
                 "health": core::verify_environment(&updated, paths, hw),
+                "vram_fit": core::evaluate_vram_fit(&updated, hw, paths),
                 "command_preview": core::format_command_preview(&updated, paths, hw),
                 "preset_label": meta.map(|m| m.label.as_str()).unwrap_or(preset_key),
                 "preset_title": meta.map(|m| m.title).unwrap_or(preset_key),
@@ -148,6 +156,7 @@ pub fn dispatch_rpc(
                 "config": cfg,
                 "active_engine": active_engine_json(&cfg, hw),
                 "health": core::verify_environment(&cfg, paths, hw),
+                "vram_fit": core::evaluate_vram_fit(&cfg, hw, paths),
                 "command_preview": core::format_command_preview(&cfg, paths, hw),
             }))
         }
@@ -160,6 +169,7 @@ pub fn dispatch_rpc(
                 "active_engine": active_engine_json(&cfg, hw),
                 "legacy_amd_available": paths.amd_runtime_exe.is_file(),
                 "health": core::verify_environment(&cfg, paths, hw),
+                "pc_setup": hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir),
             }))
         }
         "preview_command" => {
@@ -169,9 +179,49 @@ pub fn dispatch_rpc(
                 .unwrap_or_else(|| LeoniConfig::load(paths));
             Ok(json!({
                 "active_engine": active_engine_json(&cfg, hw),
+                "vram_fit": core::evaluate_vram_fit(&cfg, hw, paths),
                 "command_preview": core::format_command_preview(&cfg, paths, hw),
                 "health": core::verify_environment(&cfg, paths, hw),
             }))
+        }
+        "trim_vram_fit" => {
+            let base = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let trimmed = core::apply_vram_trim(&base, hw, paths);
+            core::save_and_sync_all(&trimmed, paths, hw)?;
+            Ok(json!({
+                "config": trimmed,
+                "active_engine": active_engine_json(&trimmed, hw),
+                "vram_fit": core::evaluate_vram_fit(&trimmed, hw, paths),
+                "health": core::verify_environment(&trimmed, paths, hw),
+                "command_preview": core::format_command_preview(&trimmed, paths, hw),
+            }))
+        }
+        "get_pc_setup" => Ok(json!({
+            "pc_setup": hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir),
+        })),
+        "apply_pc_setup_fix" => {
+            let fix_id = payload
+                .get("fix_id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing fix_id.".to_string())?;
+            let message = hardware::apply_pc_setup_fix(fix_id, hw)?;
+            Ok(json!({
+                "message": message,
+                "pc_setup": hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir),
+            }))
+        }
+        "dismiss_crash" => {
+            let crash_id = payload
+                .get("crash_id")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if !crash_id.is_empty() {
+                let _ = core::dismiss_crash(paths, crash_id);
+            }
+            Ok(json!({ "ok": true }))
         }
         "launch_game" => {
             let cfg = payload

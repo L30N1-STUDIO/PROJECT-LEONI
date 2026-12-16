@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.1.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.2.0 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.1.0 emblem"
+          alt="PROJECT LEONI v3.2.0 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.1.0</span>
+                <span id="engine-badge-text">LEONI Unified v3.2.0</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -176,6 +176,18 @@
             <p id="hero-hw-line" class="hero-hw-line" aria-live="polite">
               Detecting GPU, CPU, RAM, and display...
             </p>
+
+            <div id="crash-advisory" class="crash-banner" role="alert" hidden>
+              <div class="crash-banner-head">
+                <div>
+                  <strong id="crash-advisory-title">Last session ended with a GPU reset</strong>
+                  <span id="crash-advisory-code" class="crash-code-tag"></span>
+                </div>
+                <button type="button" id="btn-dismiss-crash" class="crash-dismiss-btn" aria-label="Dismiss crash notice">&times;</button>
+              </div>
+              <p id="crash-advisory-body" class="crash-banner-body"></p>
+              <div id="crash-advisory-actions" class="crash-banner-actions"></div>
+            </div>
 
             <div id="readiness-alert" class="hero-alert" role="alert" hidden>
               <div>
@@ -216,6 +228,23 @@
         </div>
 
         <div class="profiles-band">
+          <div id="vram-fit-card" class="vram-fit-card" data-verdict="fits" hidden>
+            <div class="vram-fit-top">
+              <div class="vram-fit-title-row">
+                <strong>Approx. VRAM Fit</strong>
+                <span id="vram-fit-verdict" class="vram-verdict-pill">Fits</span>
+              </div>
+              <div class="vram-fit-meta">
+                <span id="vram-fit-usage" class="mono-num">0.00 / 0.00 GB usable</span>
+                <button type="button" id="btn-trim-vram" class="btn-subtle btn-compact" hidden>Trim to Fit</button>
+                <button type="button" id="btn-undo-vram" class="btn-subtle btn-compact" hidden>Undo Trim</button>
+              </div>
+            </div>
+            <div id="vram-fit-track" class="vram-fit-track" aria-hidden="true"></div>
+            <div id="vram-fit-legend" class="vram-fit-legend"></div>
+            <div id="vram-fit-reasons" class="vram-fit-reasons"></div>
+          </div>
+
           <div class="profiles-header">
             <div>
               <h3 id="presets-heading" class="band-title">Launch Profiles</h3>
@@ -340,6 +369,136 @@
                 </span>
               </label>
 
+              <div id="hdr-subsettings" class="sub-rows">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="select-hdr-peak">HDR peak brightness (nits)</label>
+                    <span class="setting-desc">Set to your HDR display peak brightness (Game Default is 1000 nits).</span>
+                  </div>
+                  <div class="setting-control">
+                    <select id="select-hdr-peak" class="select-input mono-input" data-field="hdr_peak_brightness">
+                      <option value="default">Game Default (1000)</option>
+                      <option value="400">400 nits</option>
+                      <option value="500">500 nits</option>
+                      <option value="600">600 nits</option>
+                      <option value="700">700 nits</option>
+                      <option value="800">800 nits</option>
+                      <option value="900">900 nits</option>
+                      <option value="1000">1000 nits</option>
+                      <option value="1200">1200 nits</option>
+                      <option value="1500">1500 nits</option>
+                      <option value="2000">2000 nits</option>
+                      <option value="3000">3000 nits</option>
+                      <option value="4000">4000 nits</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="select-hdr-black">HDR black level</label>
+                    <span class="setting-desc">Lower values produce deeper shadow blacks in HDR (Game Default is 50).</span>
+                  </div>
+                  <div class="setting-control">
+                    <select id="select-hdr-black" class="select-input mono-input" data-field="hdr_black_level">
+                      <option value="default">Game Default (50)</option>
+                      <option value="0">0</option>
+                      <option value="10">10</option>
+                      <option value="20">20</option>
+                      <option value="30">30</option>
+                      <option value="40">40</option>
+                      <option value="50">50</option>
+                      <option value="60">60</option>
+                      <option value="70">70</option>
+                      <option value="80">80</option>
+                      <option value="90">90</option>
+                      <option value="100">100</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="select-hdr-brightness">HDR overall brightness</label>
+                    <span class="setting-desc">Midtone HDR picture intensity while preserving peak highlight ceiling (Default 50).</span>
+                  </div>
+                  <div class="setting-control">
+                    <select id="select-hdr-brightness" class="select-input mono-input" data-field="hdr_brightness">
+                      <option value="default">Game Default (50)</option>
+                      <option value="0">0</option>
+                      <option value="10">10</option>
+                      <option value="20">20</option>
+                      <option value="30">30</option>
+                      <option value="40">40</option>
+                      <option value="50">50</option>
+                      <option value="60">60</option>
+                      <option value="70">70</option>
+                      <option value="80">80</option>
+                      <option value="90">90</option>
+                      <option value="100">100</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="select-hdr-paper">HDR HUD / UI paper white (nits)</label>
+                    <span class="setting-desc">Brightness of HUD, menus, and F9/F10 overlays in HDR (Default 150, BT.2408 is 203).</span>
+                  </div>
+                  <div class="setting-control">
+                    <select id="select-hdr-paper" class="select-input mono-input" data-field="hdr_paper_white">
+                      <option value="default">Default (150 nits)</option>
+                      <option value="80">80 nits</option>
+                      <option value="100">100 nits</option>
+                      <option value="120">120 nits</option>
+                      <option value="150">150 nits</option>
+                      <option value="180">180 nits</option>
+                      <option value="203">203 nits (BT.2408)</option>
+                      <option value="250">250 nits</option>
+                      <option value="300">300 nits</option>
+                      <option value="400">400 nits</option>
+                      <option value="500">500 nits</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-gamma">Gamma</label>
+                  <span class="setting-desc">Picture gamma curve (Game Default is 15, equal to 2.4 gamma).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-gamma" class="select-input mono-input" data-field="gamma">
+                    <option value="default">Game Default (15)</option>
+                    <option value="0">0 (Brightest)</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="12">12</option>
+                    <option value="15">15 (2.4)</option>
+                    <option value="18">18</option>
+                    <option value="20">20</option>
+                    <option value="25">25</option>
+                    <option value="30">30 (Darkest)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">Temporal anti-aliasing (TAA)</span>
+                  <span class="setting-desc">Controls the title's built-in temporal anti-aliasing pass (1 is title default).</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="taa" role="radiogroup" aria-label="Temporal anti-aliasing">
+                    <button type="button" role="radio" class="seg-btn" data-value="default" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="0" aria-checked="false">Off (0)</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="1" aria-checked="false">1</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="2" aria-checked="false">2</button>
+                  </div>
+                </div>
+              </div>
+
               <label class="setting-row is-toggle" for="toggle-ultrawide">
                 <span class="setting-info">
                   <span class="setting-label">Ultrawide mode (VI-Ultrawide)</span>
@@ -359,16 +518,15 @@
               <div class="setting-row" id="group-upscaler-backend">
                 <div class="setting-info">
                   <span class="setting-label">Upscaler backend</span>
-                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR 4 (4.1.2), FSR 3.1 (3.1.6), Intel XeSS 3.0, or Off for native console TAA2.</span>
+                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR (Auto selects 3.1.6 on RDNA 2 / 4.1.2 on RDNA 4), Intel XeSS 3.0, or Off for native console TAA2.</span>
                   <span id="upscaler-fg-hint" class="setting-note" hidden>Frame Generation active: running Native AA (1.0x) automatically to feed depth and motion vectors.</span>
                 </div>
                 <div class="setting-control">
-                  <div class="seg-group" data-upscaler-picker="true" role="radiogroup" aria-label="Upscaler backend">
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="off" aria-checked="true">Off (Native)</button>
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="dlss" aria-checked="false">DLSS</button>
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="fsr4" aria-checked="false">FSR 4</button>
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="fsr3" aria-checked="false">FSR 3.1</button>
-                    <button type="button" role="radio" class="seg-btn" data-upscaler-choice="xess" aria-checked="false">XeSS 3.0</button>
+                  <div class="seg-group" data-field="upscaler" role="radiogroup" aria-label="Upscaler backend">
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="true">Off (Native)</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="dlss" aria-checked="false">DLSS</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="fsr" aria-checked="false">FSR</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="xess" aria-checked="false">XeSS 3.0</button>
                   </div>
                 </div>
               </div>
@@ -409,20 +567,21 @@
                 <div class="setting-row" id="row-fsr-version">
                   <div class="setting-info">
                     <span class="setting-label">FSR provider version</span>
-                    <span class="setting-desc">Select explicit FidelityFX 4.1.2 ML, 3.1.6, or automatic newest provider (applies to AMD FSR).</span>
+                    <span class="setting-desc">Auto selects native FSR 3.1.6 on RDNA 2 (RX 6000) and newest FSR on RDNA 3/4. Force 4.1.2 only to test experimental ML upscaling.</span>
+                    <span id="fsr4-rdna2-note" class="setting-note" hidden>Warning: FSR 4.1.2 is experimental on RDNA 2 (RX 6000) and can trigger 0x887A0007 GPU resets. Use Auto or FSR 3.1.6 for stability.</span>
                   </div>
                   <div class="setting-control">
                     <div class="seg-group" data-field="fsr_version" role="radiogroup" aria-label="FSR provider version">
-                      <button type="button" role="radio" class="seg-btn" data-value="4" aria-checked="true">FSR 4.1.2</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto (Safe)</button>
                       <button type="button" role="radio" class="seg-btn" data-value="3" aria-checked="false">FSR 3.1.6</button>
-                      <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="false">Auto</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="4" aria-checked="false">FSR 4.1.2</button>
                     </div>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <label class="setting-label" for="select-sharpening">Upscaler sharpening (RCAS)</label>
+                    <label class="setting-label" for="select-sharpening">Upscaler sharpening</label>
                     <span class="setting-desc">Post-upscale contrast-adaptive sharpening strength (0.1 to 1.0).</span>
                   </div>
                   <div class="setting-control">
@@ -440,6 +599,113 @@
                       <option value="1">1.0 (Max)</option>
                     </select>
                   </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <span class="setting-label">DLSS sharpener filter</span>
+                    <span class="setting-desc">RCAS reduces edge halos (default); CAS emphasizes fine micro-contrast.</span>
+                  </div>
+                  <div class="setting-control">
+                    <div class="seg-group" data-field="upscaler_sharpener" role="radiogroup" aria-label="DLSS sharpener filter">
+                      <button type="button" role="radio" class="seg-btn" data-value="rcas" aria-checked="true">RCAS</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="cas" aria-checked="false">CAS</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group" id="group-nvidia-rtx">
+            <h3 class="group-title">NVIDIA RTX Features (DLSS Ray Reconstruction, DLSS 5 &amp; Presets)</h3>
+            <div class="settings-sheet">
+              <div id="nvidia-rtx-notice" class="setting-row is-row-disabled" hidden>
+                <div class="setting-info">
+                  <span class="setting-label">NVIDIA RTX GPU required</span>
+                  <span class="setting-desc">Your detected GPU is not an NVIDIA RTX card. These options stay safely disabled so no missing-DLL warnings appear in-game.</span>
+                </div>
+              </div>
+
+              <label class="setting-row is-toggle" for="toggle-ray-reconstruction" data-nvidia-only="true">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">DLSS Ray Reconstruction</span>
+                    <span class="engine-tag">RTX</span>
+                  </span>
+                  <span class="setting-desc">Uses DLSS AI denoiser for RT reflections and shadows (requires nvngx_dlssd.dll; +0.9 GB VRAM).</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-ray-reconstruction" class="switch-input" data-field="ray_reconstruction">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-neural-rendering" data-nvidia-only="true">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Neural Rendering (DLSS 5, Experimental)</span>
+                    <span class="engine-tag">RTX</span>
+                  </span>
+                  <span class="setting-desc">Applies neural lighting enhancement on finished frames (requires nvngx_dlssnr.dll and active upscaler; +0.8 GB VRAM).</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-neural-rendering" class="switch-input" data-field="neural_rendering">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <div class="setting-row" id="row-nr-scale" data-nvidia-only="true">
+                <div class="setting-info">
+                  <span class="setting-label">Neural Rendering model scale</span>
+                  <span class="setting-desc">Internal model resolution percentage while Neural Rendering is enabled.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="neural_rendering_scale" role="radiogroup" aria-label="Neural Rendering scale">
+                    <button type="button" role="radio" class="seg-btn" data-value="100%" aria-checked="true">100%</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="75%" aria-checked="false">75%</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="50%" aria-checked="false">50%</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="25%" aria-checked="false">25%</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-nvidia-only="true">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-dlss-preset">DLSS model preset (LEONI_DLSS_PRESET)</label>
+                  <span class="setting-desc">Overrides DLSS SR neural model preset. Leave on Default (K) unless testing presets M/L.</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-dlss-preset" class="select-input mono-input" data-field="dlss_preset">
+                    <option value="default">Default (K)</option>
+                    <option value="M">M (Transformer v2)</option>
+                    <option value="L">L (Ultra Perf)</option>
+                    <option value="K">K (Transformer)</option>
+                    <option value="J">J</option>
+                    <option value="E">E (CNN)</option>
+                    <option value="D">D</option>
+                    <option value="C">C</option>
+                    <option value="B">B</option>
+                    <option value="A">A</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row" data-nvidia-only="true">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-dlss-int8">DLSS INT8 acceleration (RTX 20/30)</label>
+                  <span class="setting-desc">Uses INT8 tensor kernels to speed up DLSS on Turing/Ampere GPUs (LEONI_DLSS_INT8).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-dlss-int8" class="select-input" data-field="dlss_int8">
+                    <option value="off">Off (Stock FP16)</option>
+                    <option value="auto-precision">Auto Precision (INT8)</option>
+                    <option value="auto-performance">Auto Performance (INT8 2:4)</option>
+                    <option value="m-int8">Preset M Precision (INT8)</option>
+                    <option value="m-perf">Preset M Performance (INT8 2:4)</option>
+                    <option value="l-int8">Preset L Precision (INT8)</option>
+                    <option value="l-perf">Preset L Performance (INT8 2:4)</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -537,6 +803,20 @@
                 </div>
               </div>
 
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">Performance alerts &amp; bottleneck bar (F11)</span>
+                  <span class="setting-desc">Auto warns when VRAM, RAM, or shader compile hurts FPS; Always shows live CPU/GPU bottleneck bar at top.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="perf_alerts" role="radiogroup" aria-label="Performance alerts">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="always" aria-checked="false">Always</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+              </div>
+
               <label class="setting-row is-toggle" for="toggle-hide-pipeline-banner">
                 <span class="setting-info">
                   <span class="setting-label">Hide shader compilation banner</span>
@@ -599,7 +879,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>World, Camera &amp; Effects</h2>
-            <p>Configure first-person camera, world population multipliers, screen-effect toggles, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.1.0 engine.</p>
+            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.2.0 engine.</p>
           </header>
 
           <div class="settings-group">
@@ -704,6 +984,47 @@
           <div class="settings-group">
             <h3 class="group-title">Screen Effects &amp; Post-Processing</h3>
             <div class="settings-sheet">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">Motion blur</span>
+                  <span class="setting-desc">Controls the title's camera and object motion blur pass.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="motion_blur" role="radiogroup" aria-label="Motion blur">
+                    <button type="button" role="radio" class="seg-btn" data-value="default" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">On</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-mb-limit">Motion blur limit &amp; scale</label>
+                  <span class="setting-desc">Caps maximum blur streak length (default 16) and multiplier (default 1.0).</span>
+                </div>
+                <div class="setting-control dual-select">
+                  <select id="select-mb-limit" class="select-input mono-input" data-field="motion_blur_limit" aria-label="Motion blur limit">
+                    <option value="default">Limit: Default</option>
+                    <option value="4">Limit: 4</option>
+                    <option value="8">Limit: 8</option>
+                    <option value="12">Limit: 12</option>
+                    <option value="16">Limit: 16</option>
+                    <option value="24">Limit: 24</option>
+                    <option value="32">Limit: 32</option>
+                  </select>
+                  <select id="select-mb-scale" class="select-input mono-input" data-field="motion_blur_scale" aria-label="Motion blur scale">
+                    <option value="default">Scale: Default</option>
+                    <option value="0.25">Scale: 0.25x</option>
+                    <option value="0.5">Scale: 0.50x</option>
+                    <option value="0.75">Scale: 0.75x</option>
+                    <option value="1">Scale: 1.0x</option>
+                    <option value="1.5">Scale: 1.5x</option>
+                    <option value="2">Scale: 2.0x</option>
+                  </select>
+                </div>
+              </div>
+
               <label class="setting-row is-toggle" for="toggle-dof">
                 <span class="setting-info">
                   <span class="setting-label">Depth of field</span>
@@ -755,6 +1076,17 @@
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-heat-haze" class="switch-input" data-field="heat_haze">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-rain-fix">
+                <span class="setting-info">
+                  <span class="setting-label">Free-roam Rain Fix (Build 1.0.2.1)</span>
+                  <span class="setting-desc">Sets LEONI_RAIN_FIX=1 to restore missing free-roam rain while keeping mission weather untouched (editable live in F10).</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-rain-fix" class="switch-input" data-field="rain_fix">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -867,6 +1199,20 @@
                   </span>
                 </label>
               </div>
+
+              <label class="setting-row is-toggle" for="toggle-mfg-unlocker" data-nvidia-only="true">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">DLSS Frame Gen unlocker (RTX 20/30/40)</span>
+                    <span class="engine-tag">RTX</span>
+                  </span>
+                  <span class="setting-desc">Enables DLSS Frame Generation on older RTX cards via LEONI_MFG_UNLOCKER when bundled unlocker DLL is installed.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-mfg-unlocker" class="switch-input" data-field="use_mfg_unlocker">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
             </div>
           </div>
 
@@ -877,12 +1223,72 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">AMD Radeon Anti-Lag 2</span>
-                    <span class="engine-tag">UNIFIED</span>
+                    <span class="engine-tag">AMD</span>
                   </span>
-                  <span class="setting-desc">Reduces input-to-display latency on supported AMD Radeon GPUs when Frame Generation is Off.</span>
+                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI v3.2.0 keeps direct graphics-queue presentation active when FG is Off).</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-antilag2" class="switch-input" data-field="antilag2">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <div class="setting-row" data-nvidia-only="true">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">NVIDIA Reflex Low Latency</span>
+                    <span class="engine-tag">RTX</span>
+                  </span>
+                  <span class="setting-desc">Minimizes render queue latency on NVIDIA GPUs (Boost holds peak GPU clocks).</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="reflex_mode" role="radiogroup" aria-label="NVIDIA Reflex mode">
+                    <button type="button" role="radio" class="seg-btn" data-value="default" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">On</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="boost" aria-checked="false">Boost</button>
+                  </div>
+                </div>
+              </div>
+
+              <label class="setting-row is-toggle" for="toggle-frame-warp" data-nvidia-only="true">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">NVIDIA Reflex 2 Frame Warp (Experimental)</span>
+                    <span class="engine-tag">RTX</span>
+                  </span>
+                  <span class="setting-desc">Re-projects the 3D scene just before display without warping HUD (requires RTX GPU, nvngx_latewarp.dll, and active upscaler).</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-frame-warp" class="switch-input" data-field="frame_warp">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <div class="setting-row" id="row-frame-warp-reach" data-nvidia-only="true">
+                <div class="setting-info">
+                  <span class="setting-label">Frame Warp max reach (degrees)</span>
+                  <span class="setting-desc">1.9 deg stays on NGX's single-pass gather kernel. Higher values increase edge disocclusion smear.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="frame_warp_reach" role="radiogroup" aria-label="Frame Warp max reach">
+                    <button type="button" role="radio" class="seg-btn" data-value="1.0" aria-checked="false">1.0°</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="1.5" aria-checked="false">1.5°</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="1.9" aria-checked="true">1.9°</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="2.5" aria-checked="false">2.5°</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="3.0" aria-checked="false">3.0°</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="4.0" aria-checked="false">4.0°</button>
+                  </div>
+                </div>
+              </div>
+
+              <label class="setting-row is-toggle" for="toggle-frame-warp-fg" data-nvidia-only="true">
+                <span class="setting-info">
+                  <span class="setting-label">Allow Frame Warp with DLSS FG</span>
+                  <span class="setting-desc">Turn off (LEONI_FRAME_WARP_WITH_FG=0) to pause Reflex 2 automatically whenever DLSS Frame Gen is active.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-frame-warp-fg" class="switch-input" data-field="frame_warp_with_fg">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -893,7 +1299,7 @@
                     <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
                     <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.1.0.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.2.0.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -916,7 +1322,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.1.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating. LEONI AMD v3.1.0 (Pre-Unified Edition) is bundled as a manual AMD fallback.</p>
+            <p>LEONI Unified v3.2.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating, async COM reaping, and safe queue synchronization. LEONI AMD v3.2.0 is bundled as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -928,13 +1334,13 @@
               <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.1.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.2.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.0</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.2</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-legacy-amd" data-value="amd" aria-checked="false">AMD Edition</button>
                   </div>
                 </div>
@@ -943,14 +1349,31 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Rendering threads (subrender workers)</span>
-                  <span class="setting-desc">CPU threads dedicated to command-list recording (5 for 4-core, 6 for 6-core, 7 for 8-core, 8 for 10+ cores).</span>
+                  <span class="setting-desc">Auto picks 6 threads on 8C/16T (prevents relay/prep starvation), 7 on 10C, and full 8 on 12C/16C+ CPUs.</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="subrender_workers" data-type="int" role="radiogroup" aria-label="Rendering threads">
+                    <button type="button" role="radio" class="seg-btn" data-value="0" aria-checked="true">Auto</button>
                     <button type="button" role="radio" class="seg-btn" data-value="5" aria-checked="false">5</button>
                     <button type="button" role="radio" class="seg-btn" data-value="6" aria-checked="false">6</button>
                     <button type="button" role="radio" class="seg-btn" data-value="7" aria-checked="false">7</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="8" aria-checked="true">8</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="8" aria-checked="false">8</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">CPU core placement (LEONI_CORES)</span>
+                  <span class="setting-desc">Auto uses fast P-core / 3D V-Cache CCD pinning; Free leaves Windows thread scheduling untouched.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="cpu_cores" role="radiogroup" aria-label="CPU core placement">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="ccd" aria-checked="false">CCD</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="primary" aria-checked="false">Primary</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="title" aria-checked="false">Title</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="free" aria-checked="false">Free</button>
                   </div>
                 </div>
               </div>
@@ -1050,6 +1473,100 @@
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-texture-at-cache" class="switch-input" data-field="texture_at_cache">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Dedicated present queue</span>
+                    <span class="engine-tag">UNIFIED</span>
+                  </span>
+                  <span class="setting-desc">Auto uses direct graphics-queue present when FG is Off (best stability &amp; Anti-Lag 2) and dedicated present queue when FG is active.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="dedicated_present_queue" role="radiogroup" aria-label="Dedicated present queue">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto (FG Only)</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">Always On</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+              </div>
+
+              <label class="setting-row is-toggle" for="toggle-release-held" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Async D3D12 resource reaper (LEONI_OPT_RELEASE_HELD)</span>
+                  <span class="setting-desc">Default ON in v3.2.0. Moves tens of millions of D3D12 COM Release() calls off the render relay thread to cut CPU prep spikes.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-release-held" class="switch-input" data-field="release_held">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-view-mirror" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Descriptor view mirror (LEONI_OPT_VIEW_MIRROR)</span>
+                  <span class="setting-desc">Default ON in v3.2.0. Skips redundant write-combined PCIe descriptor writes and reduces buffer-set lock contention.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-view-mirror" class="switch-input" data-field="view_mirror">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-scoped-barriers" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Scoped resource barriers (LEONI_SCOPED_BARRIERS)</span>
+                  <span class="setting-desc">Default ON. Emits targeted texture subresource barriers instead of full-pipeline stalls.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-scoped-barriers" class="switch-input" data-field="scoped_barriers">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-batch-detile" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Batched GPU texture detile (LEONI_BATCH_DETILE)</span>
+                  <span class="setting-desc">Default ON. Batches GPU texture detiling dispatches per frame to cut CPU command-list overhead.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-batch-detile" class="switch-input" data-field="batch_detile">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-residency-priority" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Safe WDDM residency hints (LEONI_RESIDENCY_PRIORITY)</span>
+                  <span class="setting-desc">Default ON. Marks critical render targets HIGH while keeping active upload buffers at safe NORMAL priority.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-residency-priority" class="switch-input" data-field="residency_priority">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-audio-mmcss" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Audio MMCSS real-time scheduling (LEONI_AUDIO_MMCSS)</span>
+                  <span class="setting-desc">Registers APU/DSP audio threads with Windows Pro Audio MMCSS to reduce audio crackle under high CPU load.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-audio-mmcss" class="switch-input" data-field="audio_mmcss">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-adaptive-mips" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Adaptive texture mip limits (LEONI_ADAPTIVE_MIP_LIMITS)</span>
+                  <span class="setting-desc">Dynamically trims streamed texture mip caps under heavy VRAM pressure to avoid eviction hitches.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-adaptive-mips" class="switch-input" data-field="adaptive_mip_limits">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -1170,6 +1687,25 @@
                 <div class="setting-control slider-control">
                   <input type="range" id="range-dstorage-cache-gb" min="0" max="64" step="1" value="0" aria-label="DirectStorage disk cache cap gigabytes slider">
                   <input type="number" id="input-dstorage-cache-gb" class="num-input" data-field="dstorage_cache_gb" min="0" max="64" step="1" value="0">
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <label class="setting-label" for="input-dstorage-workers">DirectStorage decompression workers</label>
+                  <span class="setting-desc">Override asset decompression worker count (LEONI_DSTORAGE_WORKERS). Set 0 for automatic core scaling.</span>
+                </div>
+                <div class="setting-control">
+                  <input
+                    type="number"
+                    id="input-dstorage-workers"
+                    class="num-input"
+                    data-field="dstorage_workers"
+                    min="0"
+                    max="16"
+                    step="1"
+                    value="0"
+                  >
                 </div>
               </div>
 
@@ -1329,9 +1865,22 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.1.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.2.0</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="group-head-row">
+              <div>
+                <h3 class="group-title">Windows PC Setup &amp; Stability</h3>
+                <p class="group-sub">Diagnoses OS and driver settings that cause 1s stalls or 0x887A0007 GPU resets (TDR timeout, Windows MPO, AMD ULPS, Pagefile, and free cache space).</p>
+              </div>
+              <button type="button" id="btn-recheck-pcsetup" class="btn-subtle">Re-Check PC Setup</button>
+            </div>
+            <div id="pc-setup-table" class="health-list" aria-live="polite">
+              <div class="state-placeholder">Inspecting Windows GPU &amp; memory settings...</div>
             </div>
           </div>
 

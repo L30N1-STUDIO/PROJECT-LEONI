@@ -1,8 +1,8 @@
 [package]
 name = "leoni-launcher"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2024"
-description = "PROJECT LEONI v3.1.0 - Unified Xbox Series PC Runtime Launcher"
+description = "PROJECT LEONI v3.2.0 - Unified Xbox Series PC Runtime Launcher"
 build = "build.rs"
 
 [[bin]]
@@ -23,6 +23,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_JobObjects",
     "Win32_System_Registry",

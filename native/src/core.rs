@@ -8,7 +8,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 5;
+pub const CONFIG_SCHEMA_VERSION: u32 = 6;
 
 pub const ENGINE_MODES: &[&str] = &["auto", "unified", "amd"];
 pub const CONSOLES: &[&str] = &["series-x", "series-s"];
@@ -67,6 +67,38 @@ pub const DS_TRIGGER_STRENGTHS: &[&str] = &["strong", "medium", "weak", "off"];
 pub const DS_LIGHTBAR_MODES: &[&str] = &[
     "dynamic", "off", "blue", "red", "amber", "magenta", "white",
 ];
+pub const HDR_PEAK_VALUES: &[&str] = &[
+    "default", "400", "500", "600", "700", "800", "900", "1000", "1100", "1200", "1300", "1400",
+    "1500", "1600", "1700", "1800", "1900", "2000", "2500", "3000", "4000",
+];
+pub const HDR_LEVEL_VALUES: &[&str] = &[
+    "default", "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65",
+    "70", "75", "80", "85", "90", "95", "100",
+];
+pub const HDR_PAPER_WHITE_VALUES: &[&str] = &[
+    "default", "80", "100", "120", "150", "180", "203", "250", "300", "400", "500",
+];
+pub const UPSCALER_SHARPENERS: &[&str] = &["rcas", "cas"];
+pub const TAA_MODES: &[&str] = &["default", "0", "1", "2"];
+pub const MOTION_BLUR_MODES: &[&str] = &["default", "on", "off"];
+pub const MOTION_BLUR_LIMITS: &[&str] = &["default", "4", "8", "12", "16", "24", "32"];
+pub const MOTION_BLUR_SCALES: &[&str] = &["default", "0.25", "0.5", "0.75", "1", "1.5", "2"];
+pub const PERF_ALERT_MODES: &[&str] = &["auto", "always", "off"];
+pub const NEURAL_RENDERING_SCALES: &[&str] = &["100%", "75%", "50%", "25%"];
+pub const DLSS_PRESETS: &[&str] = &["default", "M", "L", "K", "J", "E", "D", "C", "B", "A"];
+pub const DLSS_INT8_MODES: &[&str] = &[
+    "off",
+    "auto-precision",
+    "auto-performance",
+    "m-int8",
+    "m-perf",
+    "l-int8",
+    "l-perf",
+];
+pub const REFLEX_MODES: &[&str] = &["default", "off", "on", "boost"];
+pub const FRAME_WARP_REACHES: &[&str] = &["1.0", "1.5", "1.9", "2.5", "3.0", "4.0"];
+pub const DEDICATED_PRESENT_QUEUE_MODES: &[&str] = &["auto", "on", "off"];
+pub const CPU_CORE_MODES: &[&str] = &["auto", "fast", "ccd", "primary", "title", "free"];
 
 fn default_schema_version() -> u32 {
     CONFIG_SCHEMA_VERSION
@@ -109,7 +141,19 @@ fn default_dynamic() -> String {
 }
 
 fn default_subrender_workers() -> u32 {
-    8
+    0
+}
+
+fn default_rcas() -> String {
+    "rcas".to_string()
+}
+
+fn default_off() -> String {
+    "off".to_string()
+}
+
+fn default_frame_warp_reach() -> String {
+    "1.9".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -148,6 +192,70 @@ pub struct LeoniConfig {
     pub vsync: bool,
     #[serde(default)]
     pub hdr: bool,
+    #[serde(default = "default_str_default")]
+    pub hdr_peak_brightness: String,
+    #[serde(default = "default_str_default")]
+    pub hdr_black_level: String,
+    #[serde(default = "default_str_default")]
+    pub hdr_brightness: String,
+    #[serde(default = "default_str_default")]
+    pub hdr_paper_white: String,
+    #[serde(default = "default_str_default")]
+    pub gamma: String,
+    #[serde(default = "default_auto")]
+    pub perf_alerts: String,
+    #[serde(default = "default_str_default")]
+    pub taa: String,
+    #[serde(default = "default_rcas")]
+    pub upscaler_sharpener: String,
+    #[serde(default = "default_str_default")]
+    pub motion_blur: String,
+    #[serde(default = "default_str_default")]
+    pub motion_blur_limit: String,
+    #[serde(default = "default_str_default")]
+    pub motion_blur_scale: String,
+    #[serde(default)]
+    pub rain_fix: bool,
+    #[serde(default)]
+    pub ray_reconstruction: bool,
+    #[serde(default)]
+    pub neural_rendering: bool,
+    #[serde(default = "default_100_pct")]
+    pub neural_rendering_scale: String,
+    #[serde(default = "default_str_default")]
+    pub dlss_preset: String,
+    #[serde(default = "default_off")]
+    pub dlss_int8: String,
+    #[serde(default)]
+    pub use_mfg_unlocker: bool,
+    #[serde(default = "default_str_default")]
+    pub reflex_mode: String,
+    #[serde(default)]
+    pub frame_warp: bool,
+    #[serde(default = "default_frame_warp_reach")]
+    pub frame_warp_reach: String,
+    #[serde(default = "default_true")]
+    pub frame_warp_with_fg: bool,
+    #[serde(default = "default_true")]
+    pub release_held: bool,
+    #[serde(default = "default_true")]
+    pub view_mirror: bool,
+    #[serde(default = "default_true")]
+    pub scoped_barriers: bool,
+    #[serde(default = "default_true")]
+    pub batch_detile: bool,
+    #[serde(default = "default_true")]
+    pub residency_priority: bool,
+    #[serde(default = "default_auto")]
+    pub dedicated_present_queue: String,
+    #[serde(default = "default_auto")]
+    pub cpu_cores: String,
+    #[serde(default)]
+    pub audio_mmcss: bool,
+    #[serde(default)]
+    pub adaptive_mip_limits: bool,
+    #[serde(default)]
+    pub dstorage_workers: u32,
     #[serde(default)]
     pub ultrawide: bool,
     pub perf_overlay: bool,
@@ -460,6 +568,8 @@ pub fn evaluate_presets_for_hardware(hw: &HardwareProfile) -> Vec<EvaluatedPrese
 
     let up_name = if hw.supports_dlss_sr() {
         "DLSS"
+    } else if hw.gpu_vendor == GpuVendor::Intel {
+        "XeSS"
     } else if hw.supports_fsr4() {
         "FSR 4"
     } else {
@@ -948,7 +1058,7 @@ impl LeoniConfig {
             upscaler: "off".to_string(),
             upscaler_mode: "native".to_string(),
             scaling_mode: "1/1".to_string(),
-            fsr_version: "4".to_string(),
+            fsr_version: "auto".to_string(),
             rt_mode: "on".to_string(),
             graphics_preset: "default".to_string(),
             sharpening: "off".to_string(),
@@ -961,6 +1071,38 @@ impl LeoniConfig {
             tearing: true,
             vsync: false,
             hdr: false,
+            hdr_peak_brightness: "default".to_string(),
+            hdr_black_level: "default".to_string(),
+            hdr_brightness: "default".to_string(),
+            hdr_paper_white: "default".to_string(),
+            gamma: "default".to_string(),
+            perf_alerts: "auto".to_string(),
+            taa: "default".to_string(),
+            upscaler_sharpener: "rcas".to_string(),
+            motion_blur: "default".to_string(),
+            motion_blur_limit: "default".to_string(),
+            motion_blur_scale: "default".to_string(),
+            rain_fix: false,
+            ray_reconstruction: false,
+            neural_rendering: false,
+            neural_rendering_scale: "100%".to_string(),
+            dlss_preset: "default".to_string(),
+            dlss_int8: "off".to_string(),
+            use_mfg_unlocker: false,
+            reflex_mode: "default".to_string(),
+            frame_warp: false,
+            frame_warp_reach: "1.9".to_string(),
+            frame_warp_with_fg: true,
+            release_held: true,
+            view_mirror: true,
+            scoped_barriers: true,
+            batch_detile: true,
+            residency_priority: true,
+            dedicated_present_queue: "auto".to_string(),
+            cpu_cores: "auto".to_string(),
+            audio_mmcss: false,
+            adaptive_mip_limits: false,
+            dstorage_workers: 0,
             ultrawide: false,
             perf_overlay: true,
             panel_scale: "100%".to_string(),
@@ -978,7 +1120,7 @@ impl LeoniConfig {
             heat_haze: true,
             async_compute: true,
             weather_fix: false,
-            subrender_workers: 8,
+            subrender_workers: 0,
             defer_lists: "auto".to_string(),
             lazy_pipelines: false,
             prepare_mode: "full".to_string(),
@@ -1092,7 +1234,62 @@ impl LeoniConfig {
         if !DENSITY_SCALES.contains(&self.traffic_density.as_str()) {
             self.traffic_density = def.traffic_density;
         }
-        self.subrender_workers = self.subrender_workers.clamp(5, 8);
+        if self.subrender_workers != 0 {
+            self.subrender_workers = self.subrender_workers.clamp(5, 8);
+        }
+        if !HDR_PEAK_VALUES.contains(&self.hdr_peak_brightness.as_str()) {
+            self.hdr_peak_brightness = def.hdr_peak_brightness;
+        }
+        if !HDR_LEVEL_VALUES.contains(&self.hdr_black_level.as_str()) {
+            self.hdr_black_level = def.hdr_black_level;
+        }
+        if !HDR_LEVEL_VALUES.contains(&self.hdr_brightness.as_str()) {
+            self.hdr_brightness = def.hdr_brightness;
+        }
+        if !HDR_PAPER_WHITE_VALUES.contains(&self.hdr_paper_white.as_str()) {
+            self.hdr_paper_white = def.hdr_paper_white;
+        }
+        self.gamma = normalize_gamma(&self.gamma);
+        if !PERF_ALERT_MODES.contains(&self.perf_alerts.as_str()) {
+            self.perf_alerts = def.perf_alerts;
+        }
+        if !TAA_MODES.contains(&self.taa.as_str()) {
+            self.taa = def.taa;
+        }
+        if !UPSCALER_SHARPENERS.contains(&self.upscaler_sharpener.as_str()) {
+            self.upscaler_sharpener = def.upscaler_sharpener;
+        }
+        if !MOTION_BLUR_MODES.contains(&self.motion_blur.as_str()) {
+            self.motion_blur = def.motion_blur;
+        }
+        if !MOTION_BLUR_LIMITS.contains(&self.motion_blur_limit.as_str()) {
+            self.motion_blur_limit = def.motion_blur_limit;
+        }
+        if !MOTION_BLUR_SCALES.contains(&self.motion_blur_scale.as_str()) {
+            self.motion_blur_scale = def.motion_blur_scale;
+        }
+        if !NEURAL_RENDERING_SCALES.contains(&self.neural_rendering_scale.as_str()) {
+            self.neural_rendering_scale = def.neural_rendering_scale;
+        }
+        if !DLSS_PRESETS.contains(&self.dlss_preset.as_str()) {
+            self.dlss_preset = def.dlss_preset;
+        }
+        if !DLSS_INT8_MODES.contains(&self.dlss_int8.as_str()) {
+            self.dlss_int8 = def.dlss_int8;
+        }
+        if !REFLEX_MODES.contains(&self.reflex_mode.as_str()) {
+            self.reflex_mode = def.reflex_mode;
+        }
+        if !FRAME_WARP_REACHES.contains(&self.frame_warp_reach.as_str()) {
+            self.frame_warp_reach = def.frame_warp_reach;
+        }
+        if !DEDICATED_PRESENT_QUEUE_MODES.contains(&self.dedicated_present_queue.as_str()) {
+            self.dedicated_present_queue = def.dedicated_present_queue;
+        }
+        if !CPU_CORE_MODES.contains(&self.cpu_cores.as_str()) {
+            self.cpu_cores = def.cpu_cores;
+        }
+        self.dstorage_workers = self.dstorage_workers.min(16);
         if !DEFER_LIST_MODES.contains(&self.defer_lists.as_str()) {
             self.defer_lists = def.defer_lists;
         }
@@ -1219,6 +1416,38 @@ impl LeoniConfig {
         get_bool("tearing", &mut cfg.tearing);
         get_bool("vsync", &mut cfg.vsync);
         get_bool("hdr", &mut cfg.hdr);
+        get_str("hdr_peak_brightness", &mut cfg.hdr_peak_brightness);
+        get_str("hdr_black_level", &mut cfg.hdr_black_level);
+        get_str("hdr_brightness", &mut cfg.hdr_brightness);
+        get_str("hdr_paper_white", &mut cfg.hdr_paper_white);
+        get_str("gamma", &mut cfg.gamma);
+        get_str("perf_alerts", &mut cfg.perf_alerts);
+        get_str("taa", &mut cfg.taa);
+        get_str("upscaler_sharpener", &mut cfg.upscaler_sharpener);
+        get_str("motion_blur", &mut cfg.motion_blur);
+        get_str("motion_blur_limit", &mut cfg.motion_blur_limit);
+        get_str("motion_blur_scale", &mut cfg.motion_blur_scale);
+        get_bool("rain_fix", &mut cfg.rain_fix);
+        get_bool("ray_reconstruction", &mut cfg.ray_reconstruction);
+        get_bool("neural_rendering", &mut cfg.neural_rendering);
+        get_str("neural_rendering_scale", &mut cfg.neural_rendering_scale);
+        get_str("dlss_preset", &mut cfg.dlss_preset);
+        get_str("dlss_int8", &mut cfg.dlss_int8);
+        get_bool("use_mfg_unlocker", &mut cfg.use_mfg_unlocker);
+        get_str("reflex_mode", &mut cfg.reflex_mode);
+        get_bool("frame_warp", &mut cfg.frame_warp);
+        get_str("frame_warp_reach", &mut cfg.frame_warp_reach);
+        get_bool("frame_warp_with_fg", &mut cfg.frame_warp_with_fg);
+        get_bool("release_held", &mut cfg.release_held);
+        get_bool("view_mirror", &mut cfg.view_mirror);
+        get_bool("scoped_barriers", &mut cfg.scoped_barriers);
+        get_bool("batch_detile", &mut cfg.batch_detile);
+        get_bool("residency_priority", &mut cfg.residency_priority);
+        get_str("dedicated_present_queue", &mut cfg.dedicated_present_queue);
+        get_str("cpu_cores", &mut cfg.cpu_cores);
+        get_bool("audio_mmcss", &mut cfg.audio_mmcss);
+        get_bool("adaptive_mip_limits", &mut cfg.adaptive_mip_limits);
+        get_u32("dstorage_workers", &mut cfg.dstorage_workers);
         get_bool("ultrawide", &mut cfg.ultrawide);
         get_bool("perf_overlay", &mut cfg.perf_overlay);
         get_str("panel_scale", &mut cfg.panel_scale);
@@ -1286,6 +1515,34 @@ impl LeoniConfig {
 
     pub fn load_or_optimize(paths: &LeoniPaths, hw: &HardwareProfile) -> Self {
         if paths.config_path.is_file() {
+            if let Ok(text) = fs::read_to_string(&paths.config_path)
+                && let Ok(raw) = serde_json::from_str::<Value>(&text)
+            {
+                let prior = raw
+                    .get("schema_version")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1) as u32;
+                let mut cfg = Self::from_json_value(&raw, paths);
+                if prior < CONFIG_SCHEMA_VERSION {
+                    // v6 migration: prevent RDNA 2 GPUs from inheriting forced experimental
+                    // FSR 4.1.2 (0x887A0007 hazard), switch legacy hardcoded 8 subrender
+                    // workers to core-aware Auto (0), and clear NVIDIA-only flags on AMD/Intel.
+                    if cfg.fsr_version == "4" && !hw.supports_fsr4_native() {
+                        cfg.fsr_version = "auto".to_string();
+                    }
+                    if cfg.subrender_workers == 8 && hw.cpu_physical_cores <= 8 {
+                        cfg.subrender_workers = 0;
+                    }
+                    if hw.gpu_vendor != GpuVendor::Nvidia {
+                        cfg.frame_warp = false;
+                        cfg.ray_reconstruction = false;
+                        cfg.neural_rendering = false;
+                    }
+                    cfg = cfg.normalize(paths);
+                    let _ = cfg.save(paths);
+                }
+                return cfg;
+            }
             return Self::load(paths);
         }
         Self::defaults(paths).auto_optimize(hw, paths)
@@ -1385,10 +1642,10 @@ impl LeoniConfig {
             }
             GpuVendor::Amd => {
                 c.upscaler = "fsr".to_string();
-                c.fsr_version = if hw.supports_fsr4() {
+                c.fsr_version = if hw.supports_fsr4_native() {
                     "4".to_string()
                 } else {
-                    "3".to_string()
+                    "auto".to_string()
                 };
                 c.upscaler_mode = if high_res || low_vram {
                     "quality".to_string()
@@ -1422,12 +1679,9 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        c.subrender_workers = match hw.cpu_physical_cores {
-            0..=4 => 5,
-            5..=6 => 6,
-            7..=8 => 7,
-            _ => 8,
-        };
+        // Auto (0) scales subrender workers safely in engine v3.2.0:
+        // 6 on <=16T (reserves 2 cores for relay/prep), 7 on 17..19T, 8 on >=20T (10C/12C/16C+).
+        c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
             0..=6 => "0".to_string(),
             7..=10 => "auto".to_string(),
@@ -1442,7 +1696,7 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI-AMD anti-stutter & pacing defaults.
+        // LEONI v3.2.0 stability & anti-stutter defaults.
         c.even_pacing = true;
         c.pipeline_wait_ms = 2;
         c.pipeline_grace_frames = 90;
@@ -1452,6 +1706,18 @@ impl LeoniConfig {
         c.texture_at_cache = true;
         c.copy_memo = true;
         c.wait_spin_us = 25;
+        c.release_held = true;
+        c.view_mirror = true;
+        c.scoped_barriers = true;
+        c.batch_detile = true;
+        c.residency_priority = true;
+        c.dedicated_present_queue = "auto".to_string();
+        c.cpu_cores = "auto".to_string();
+        if hw.gpu_vendor != GpuVendor::Nvidia {
+            c.frame_warp = false;
+            c.ray_reconstruction = false;
+            c.neural_rendering = false;
+        }
 
         c.normalize(paths)
     }
@@ -1467,13 +1733,17 @@ impl LeoniConfig {
         }
         let def = Self::defaults(paths);
         let mut c = self.clone();
-        let best_upscaler = if hw.supports_dlss_sr() { "dlss" } else { "fsr" };
-        let best_fsr_ver = if hw.gpu_vendor == GpuVendor::Amd && !hw.supports_fsr4() {
-            "3"
-        } else if hw.gpu_vendor == GpuVendor::Intel || hw.gpu_vendor == GpuVendor::Other {
-            "3"
+        let best_upscaler = if hw.supports_dlss_sr() {
+            "dlss"
+        } else if hw.gpu_vendor == GpuVendor::Intel {
+            "xess"
         } else {
+            "fsr"
+        };
+        let best_fsr_ver = if hw.supports_fsr4_native() {
             "4"
+        } else {
+            "auto"
         };
         let best_fg = if hw.supports_dlss_fg() { "dlss" } else { "anr" };
         let reset_tuning = |c: &mut LeoniConfig| {
@@ -1490,12 +1760,7 @@ impl LeoniConfig {
             c.copy_memo = def.copy_memo;
             c.wait_spin_us = def.wait_spin_us;
             c.dstorage_staging_mb = if hw.ram_total_mb >= 28_672 { 256 } else { 128 };
-            c.subrender_workers = match hw.cpu_physical_cores {
-                0..=4 => 5,
-                5..=6 => 6,
-                7..=8 => 7,
-                _ => 8,
-            };
+            c.subrender_workers = 0;
             c.defer_lists = match hw.cpu_physical_cores {
                 0..=6 => "0".to_string(),
                 7..=10 => "auto".to_string(),
@@ -1750,6 +2015,19 @@ pub fn normalize_resolution(res: &str) -> Option<&'static str> {
         .find(|cand| cand.eq_ignore_ascii_case(trimmed))
 }
 
+fn normalize_gamma(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+        return "default".to_string();
+    }
+    if let Ok(val) = trimmed.parse::<u32>()
+        && val <= 30
+    {
+        return val.to_string();
+    }
+    "default".to_string()
+}
+
 fn normalize_first_person_fov(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
@@ -1853,6 +2131,11 @@ pub fn build_env_vars(
     // Pass installation paths and launch-only flags via LEONI_* env vars.
     // F10-editable display, scaling, frame-gen, camera, world, and HUD options sync
     // into settings.ini, menu_style.ini, and nr_fg.ini so F10 stays live and editable.
+    let (res_w, res_h) = resolution_dimensions(&c.resolution);
+    set("LEONI_RESOLUTION", format!("{res_w}x{res_h}"));
+    if c.fps_cap > 60 {
+        set("LEONI_FRAME_RATE", c.fps_cap.to_string());
+    }
     set(
         "LEONI_CACHE_DIR",
         paths.shader_cache_dir.to_string_lossy().into_owned(),
@@ -1882,15 +2165,76 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI Unified v3.1.0 and LEONI AMD v3.1.0
+    // Shared flags supported by LEONI Unified v3.2.0 and LEONI AMD v3.2.0
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
     if c.weather_fix {
         set("LEONI_WEATHER_FIX", "1".to_string());
     }
-    if c.subrender_workers != 8 {
+    if c.rain_fix {
+        set("LEONI_RAIN_FIX", "1".to_string());
+    }
+    if c.subrender_workers > 0 {
         set("LEONI_SUBRENDER_WORKERS", c.subrender_workers.to_string());
+    }
+    if c.dstorage_workers > 0 {
+        set("LEONI_DSTORAGE_WORKERS", c.dstorage_workers.to_string());
+    }
+    if !c.release_held {
+        set("LEONI_OPT_RELEASE_HELD", "0".to_string());
+    }
+    if !c.view_mirror {
+        set("LEONI_OPT_VIEW_MIRROR", "0".to_string());
+    }
+    if !c.scoped_barriers {
+        set("LEONI_SCOPED_BARRIERS", "0".to_string());
+    }
+    if !c.batch_detile {
+        set("LEONI_BATCH_DETILE", "0".to_string());
+    }
+    if !c.residency_priority {
+        set("LEONI_RESIDENCY_PRIORITY", "0".to_string());
+    }
+    match c.dedicated_present_queue.as_str() {
+        "on" => set("LEONI_DEDICATED_PRESENT_QUEUE", "1".to_string()),
+        "off" => set("LEONI_DEDICATED_PRESENT_QUEUE", "0".to_string()),
+        _ => {}
+    }
+    if c.cpu_cores != "auto" {
+        set("LEONI_CORES", c.cpu_cores.clone());
+    }
+    if c.audio_mmcss {
+        set("LEONI_AUDIO_MMCSS", "1".to_string());
+    }
+    if c.adaptive_mip_limits {
+        set("LEONI_ADAPTIVE_MIP_LIMITS", "1".to_string());
+    }
+    if hw.gpu_vendor == GpuVendor::Nvidia {
+        if c.dlss_preset != "default" {
+            set("LEONI_DLSS_PRESET", c.dlss_preset.clone());
+        }
+        if c.dlss_int8 != "off" {
+            set("LEONI_DLSS_INT8", c.dlss_int8.clone());
+            let int8_dir = paths.bin_dir.join("dlss-int8");
+            if int8_dir.is_dir() {
+                set("LEONI_DLSS_INT8_DIR", int8_dir.to_string_lossy().into_owned());
+            }
+        }
+        if !c.frame_warp_with_fg {
+            set("LEONI_FRAME_WARP_WITH_FG", "0".to_string());
+        }
+        if c.use_mfg_unlocker {
+            let mfg_dll = paths.bin_dir.join("mfg").join("dlssg_to_fsr3_amd_is_better.dll");
+            let alt_mfg = paths.bin_dir.join("dlss-mfg").join("nvngx_dlssg.dll");
+            if mfg_dll.is_file() {
+                set("LEONI_MFG_UNLOCKER", mfg_dll.to_string_lossy().into_owned());
+            } else if alt_mfg.is_file() {
+                set("LEONI_MFG_UNLOCKER", alt_mfg.to_string_lossy().into_owned());
+            } else {
+                set("LEONI_MFG_UNLOCKER", "1".to_string());
+            }
+        }
     }
     if c.kept_mips_mb > 0 {
         set("LEONI_KEPT_MIPS_MB", c.kept_mips_mb.to_string());
@@ -2655,7 +2999,6 @@ pub fn sync_settings_ini(
             .collect()
     };
 
-    let (w, h) = resolution_dimensions(&c.resolution);
     let eff_upscaler = c.effective_upscaler_for(engine);
     let upscaler_mode = if c.upscaler == "off" {
         "native"
@@ -2684,13 +3027,45 @@ pub fn sync_settings_ini(
         c.frame_gen_mode.as_str()
     };
     let switch_str = |b: bool| if b { "on" } else { "off" };
+    // `resolution` is launch-only (`LEONI_RESOLUTION`); remove any legacy key from settings.ini
+    // so the engine never logs a spurious startup warning.
+    remove_ini_keys(&mut lines, "picture", &["resolution", "sync_interval"]);
+    // `settings.ini` `frame_rate` only accepts `default | 20 | 30 | 40 | 60`.
+    // Caps > 60 (90/120/144/240) pass cleanly via `LEONI_FRAME_RATE` instead.
+    let ini_frame_rate = match c.fps_cap {
+        20 => "20",
+        30 => "30",
+        40 => "40",
+        60 => "60",
+        _ => "default",
+    };
 
-    upsert_ini_key(&mut lines, "picture", "resolution", &format!("{w}x{h}"));
     upsert_ini_key(&mut lines, "picture", "hdr", switch_str(c.hdr));
-    upsert_ini_key(&mut lines, "picture", "frame_rate", &c.fps_cap.to_string());
+    if c.hdr_peak_brightness == "default" {
+        remove_ini_keys(&mut lines, "picture", &["hdr_peak_brightness"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "hdr_peak_brightness", &c.hdr_peak_brightness);
+    }
+    if c.hdr_black_level == "default" {
+        remove_ini_keys(&mut lines, "picture", &["hdr_black_level"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "hdr_black_level", &c.hdr_black_level);
+    }
+    if c.hdr_brightness == "default" {
+        remove_ini_keys(&mut lines, "picture", &["hdr_brightness"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "hdr_brightness", &c.hdr_brightness);
+    }
+    if c.hdr_paper_white == "default" {
+        remove_ini_keys(&mut lines, "picture", &["hdr_paper_white"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "hdr_paper_white", &c.hdr_paper_white);
+    }
+    upsert_ini_key(&mut lines, "picture", "frame_rate", ini_frame_rate);
     upsert_ini_key(&mut lines, "picture", "upscaler", eff_upscaler);
     upsert_ini_key(&mut lines, "picture", "upscaler_mode", upscaler_mode);
     upsert_ini_key(&mut lines, "picture", "upscaler_sharpening", &c.sharpening);
+    upsert_ini_key(&mut lines, "picture", "upscaler_sharpener", &c.upscaler_sharpener);
     upsert_ini_key(&mut lines, "picture", "scaling_mode", scaling_mode);
     upsert_ini_key(&mut lines, "picture", "frame_generation", &fg_val);
     upsert_ini_key(&mut lines, "picture", "frame_generator", fg_generator);
@@ -2705,17 +3080,69 @@ pub fn sync_settings_ini(
                 "off"
             },
         );
+        if hw.gpu_vendor == GpuVendor::Nvidia {
+            upsert_ini_key(&mut lines, "picture", "reflex", &c.reflex_mode);
+            upsert_ini_key(&mut lines, "picture", "ray_reconstruction", switch_str(c.ray_reconstruction));
+            upsert_ini_key(&mut lines, "picture", "neural_rendering", switch_str(c.neural_rendering));
+            upsert_ini_key(&mut lines, "picture", "neural_rendering_scale", &c.neural_rendering_scale);
+            upsert_ini_key(&mut lines, "picture", "frame_warp", switch_str(c.frame_warp));
+            upsert_ini_key(&mut lines, "picture", "frame_warp_reach", &c.frame_warp_reach);
+        } else {
+            // Keep NVIDIA-only features explicitly off on AMD/Intel GPUs so stale settings
+            // never surface `FRAME WARP: MISSING DLL` in F9/F10 overlays.
+            upsert_ini_key(&mut lines, "picture", "ray_reconstruction", "off");
+            upsert_ini_key(&mut lines, "picture", "neural_rendering", "off");
+            upsert_ini_key(&mut lines, "picture", "frame_warp", "off");
+            remove_ini_keys(&mut lines, "picture", &["reflex", "frame_warp_reach", "neural_rendering_scale"]);
+        }
+        upsert_ini_key(&mut lines, "picture", "perf_alerts", &c.perf_alerts);
+        upsert_ini_key(&mut lines, "picture", "rain_fix", "default");
     } else {
-        // Pre-unified LEONI AMD (a07d40a) does not define the `antilag2` settings key.
-        remove_ini_keys(&mut lines, "picture", &["antilag2"]);
+        // Pre-unified LEONI AMD does not define Unified-only keys.
+        remove_ini_keys(
+            &mut lines,
+            "picture",
+            &[
+                "antilag2",
+                "perf_alerts",
+                "rain_fix",
+                "neural_rendering",
+                "neural_rendering_scale",
+                "frame_warp",
+                "frame_warp_reach",
+            ],
+        );
     }
     upsert_ini_key(&mut lines, "picture", "texture_detail", &c.texture_detail);
     upsert_ini_key(&mut lines, "picture", "first_person", switch_str(c.first_person));
     upsert_ini_key(&mut lines, "picture", "vignette", switch_str(c.vignette));
-
-    remove_ini_keys(&mut lines, "picture", &["sync_interval"]);
     upsert_ini_key(&mut lines, "picture", "display_mode", &c.display_mode);
     upsert_ini_key(&mut lines, "picture", "panel_scale", &c.panel_scale);
+    if c.gamma == "default" {
+        remove_ini_keys(&mut lines, "picture", &["gamma"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "gamma", &c.gamma);
+    }
+    if c.taa == "default" {
+        remove_ini_keys(&mut lines, "picture", &["taa"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "taa", &c.taa);
+    }
+    if c.motion_blur == "default" {
+        remove_ini_keys(&mut lines, "picture", &["motion_blur"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "motion_blur", &c.motion_blur);
+    }
+    if c.motion_blur_limit == "default" {
+        remove_ini_keys(&mut lines, "picture", &["motion_blur_limit"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "motion_blur_limit", &c.motion_blur_limit);
+    }
+    if c.motion_blur_scale == "default" {
+        remove_ini_keys(&mut lines, "picture", &["motion_blur_scale"]);
+    } else {
+        upsert_ini_key(&mut lines, "picture", "motion_blur_scale", &c.motion_blur_scale);
+    }
     if c.first_person_fov == "default" {
         remove_ini_keys(&mut lines, "picture", &["first_person_fov"]);
     } else {
@@ -2957,7 +3384,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.1.0)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.2.0)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -3060,8 +3487,10 @@ pub fn describe_active_mode(
     let up_tag = match eff {
         "dlss" => "DLSS",
         "xess" => "XeSS",
+        _ if c.fsr_version == "4" => "FSR 4",
         _ if c.fsr_version == "3" => "FSR 3.1",
-        _ => "FSR 4",
+        _ if hw.supports_fsr4_native() => "FSR 4",
+        _ => "FSR 3.1",
     };
     let rt_tag = match c.rt_mode.as_str() {
         "off" => "RT Off",
@@ -3117,6 +3546,439 @@ pub fn describe_active_mode(
     )
 }
 
+// ============================================================================
+// Live VRAM Fit Estimator (ported from upstream budget model for LEONI v3.2.0)
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize)]
+pub struct VramSegment {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub gb: f64,
+    pub kind: &'static str, // "base" | "feature" | "experimental"
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct VramFitReport {
+    pub verdict: &'static str, // "fits" | "tight" | "over"
+    pub estimated_gb: f64,
+    pub budget_gb: f64,
+    pub total_vram_gb: f64,
+    pub arch: String,
+    pub segments: Vec<VramSegment>,
+    pub reasons: Vec<String>,
+    pub can_trim: bool,
+    pub trim_summary: String,
+}
+
+fn output_vram_cost_hundredths(w: u32, h: u32) -> i64 {
+    let pixels = i64::from(w) * i64::from(h);
+    if pixels <= 3_686_400 {
+        ((pixels - 2_073_600).max(0) * 50 + 806_400) / 1_612_800
+    } else {
+        50 + ((pixels - 3_686_400) * 60 + 2_304_000) / 4_608_000
+    }
+}
+
+pub fn evaluate_vram_fit(
+    cfg: &LeoniConfig,
+    hw: &HardwareProfile,
+    paths: &LeoniPaths,
+) -> VramFitReport {
+    let c = cfg.clone().normalize(paths);
+    let arch = hw.arch_str().to_string();
+    let is_x = c.console == "series-x";
+    let (w, h) = resolution_dimensions(&c.resolution);
+    let nvidia = hw.gpu_vendor == GpuVendor::Nvidia;
+    let engine = resolve_engine(&c.engine_mode, hw);
+    let eff_up = c.effective_upscaler_for(engine);
+    let dlss = nvidia && eff_up == "dlss";
+    let rr = dlss && c.ray_reconstruction;
+    let nr = nvidia && eff_up != "off" && c.neural_rendering;
+    let fw = nvidia
+        && eff_up != "off"
+        && c.frame_warp
+        && (c.frame_gen_mode == "off" || c.frame_gen_mode == "dlss");
+    let fg_cost: i64 = if c.frame_gen_mode == "off" {
+        0
+    } else {
+        match c.fg_multiplier {
+            2 => 45,
+            3 => 60,
+            _ => 75,
+        }
+    };
+
+    let mut segments: Vec<VramSegment> = Vec::new();
+    let mut est: i64 = 0;
+    let mut add = |id: &'static str, label: &'static str, cost: i64, kind: &'static str| {
+        if cost <= 0 {
+            return;
+        }
+        est += cost;
+        segments.push(VramSegment {
+            id,
+            label,
+            gb: cost as f64 / 100.0,
+            kind,
+        });
+    };
+
+    let base_cost = match (is_x, c.texture_detail.as_str()) {
+        (true, "2 levels down") => 450,
+        (true, "1 level down") => 510,
+        (true, _) => 570,
+        (false, "2 levels down") => 420,
+        (false, "1 level down") => 480,
+        (false, _) => 540,
+    };
+    add("console", if is_x { "Series X" } else { "Series S" }, base_cost, "base");
+    add("resolution", "Resolution", output_vram_cost_hundredths(w, h), "base");
+    if rr {
+        add("ray_reconstruction", "Ray Reconstruction", 90, "experimental");
+    }
+    if nr {
+        add("neural_rendering", "Neural Rendering (DLSS 5)", 80, "experimental");
+    }
+    if fg_cost > 0 {
+        add("frame_generation", "Frame Generation", fg_cost, "feature");
+    }
+    if fw {
+        add("frame_warp", "Reflex 2 Frame Warp", 25, "experimental");
+    }
+    if dlss {
+        let mode_cost = match c.upscaler_mode.as_str() {
+            "quality" => 15,
+            "ultra quality" => 30,
+            "native" => 45,
+            _ => 0,
+        };
+        add("upscaler_mode", "Upscaler Quality", mode_cost, "feature");
+    }
+
+    let total_hundredths = ((hw.gpu_vram_mb as f64 / 1024.0) * 100.0).round() as i64;
+    let budget_hundredths = (total_hundredths * 88) / 100;
+    let tight_margin: i64 = 55;
+    let over = budget_hundredths > 0 && est >= budget_hundredths;
+    let tight = budget_hundredths > 0 && est + tight_margin >= budget_hundredths;
+
+    let mut reasons: Vec<String> = Vec::new();
+    if over {
+        reasons.push(format!(
+            "Estimated VRAM use ({:.2} GB) meets or exceeds your usable budget ({:.2} GB).",
+            est as f64 / 100.0,
+            budget_hundredths as f64 / 100.0
+        ));
+    } else if tight {
+        reasons.push(format!(
+            "Tight VRAM headroom (within {:.2} GB of {:.2} GB usable budget).",
+            tight_margin as f64 / 100.0,
+            budget_hundredths as f64 / 100.0
+        ));
+    }
+
+    let int8_preset = match c.dlss_int8.as_str() {
+        "m-int8" | "m-perf" => Some("M"),
+        "l-int8" | "l-perf" => Some("L"),
+        _ => None,
+    };
+    let eff_preset = int8_preset.unwrap_or(c.dlss_preset.as_str());
+    let compute_warn = dlss
+        && !rr
+        && matches!(arch.as_str(), "turing" | "ampere")
+        && matches!(eff_preset, "M" | "L");
+    if compute_warn {
+        reasons.push(format!(
+            "DLSS preset {eff_preset} is heavy on {} GPUs. Try preset K for steadier FPS.",
+            arch.to_uppercase()
+        ));
+    }
+    if hw.gpu_vendor == GpuVendor::Amd && arch == "rdna2" && c.upscaler == "fsr" && c.fsr_version == "4" {
+        reasons.push(
+            "FSR 4 is experimental on RDNA 2 (RX 6000) and can trigger 0x887A0007 GPU resets. Use Auto / FSR 3.1.6 for stability.".to_string()
+        );
+    }
+
+    let mut trim_steps: Vec<&'static str> = Vec::new();
+    if over || compute_warn {
+        if nr {
+            trim_steps.push("Neural Rendering Off");
+        }
+        if rr {
+            trim_steps.push("Ray Reconstruction Off");
+        }
+        if fw {
+            trim_steps.push("Frame Warp Off");
+        }
+        if compute_warn {
+            trim_steps.push("DLSS Preset Default");
+        }
+        if over && fg_cost > 0 {
+            trim_steps.push("Frame Gen Off");
+        }
+        if over && c.texture_detail == "full" {
+            trim_steps.push("Texture Detail -1");
+        }
+        if over && is_x {
+            trim_steps.push("Console Series S");
+        }
+    }
+
+    let verdict = if over {
+        "over"
+    } else if tight || compute_warn {
+        "tight"
+    } else {
+        "fits"
+    };
+
+    VramFitReport {
+        verdict,
+        estimated_gb: est as f64 / 100.0,
+        budget_gb: budget_hundredths as f64 / 100.0,
+        total_vram_gb: total_hundredths as f64 / 100.0,
+        arch,
+        segments,
+        reasons,
+        can_trim: !trim_steps.is_empty(),
+        trim_summary: trim_steps.join(" · "),
+    }
+}
+
+pub fn apply_vram_trim(
+    cfg: &LeoniConfig,
+    hw: &HardwareProfile,
+    paths: &LeoniPaths,
+) -> LeoniConfig {
+    let mut c = cfg.clone().normalize(paths);
+    let mut fit = evaluate_vram_fit(&c, hw, paths);
+    if fit.verdict == "fits" {
+        return c;
+    }
+
+    if c.neural_rendering {
+        c.neural_rendering = false;
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if c.ray_reconstruction {
+        c.ray_reconstruction = false;
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if c.frame_warp {
+        c.frame_warp = false;
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if matches!(c.dlss_preset.as_str(), "M" | "L") || c.dlss_int8 != "off" {
+        c.dlss_preset = "default".to_string();
+        c.dlss_int8 = "off".to_string();
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if fit.verdict == "over" && c.frame_gen_mode != "off" {
+        c.frame_gen_mode = "off".to_string();
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if fit.verdict == "over" && c.texture_detail == "full" {
+        c.texture_detail = "1 level down".to_string();
+        fit = evaluate_vram_fit(&c, hw, paths);
+        if fit.verdict == "fits" {
+            return c.normalize(paths);
+        }
+    }
+    if fit.verdict == "over" && c.console == "series-x" {
+        c.console = "series-s".to_string();
+    }
+    c.preset = "custom".to_string();
+    c.normalize(paths)
+}
+
+// ============================================================================
+// Context-Aware Crash & GPU-Reset Analyzer
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CrashFixAction {
+    pub id: &'static str,
+    pub label: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CrashAdvisory {
+    pub id: String,
+    pub code: String,
+    pub title: String,
+    pub summary: String,
+    pub actions: Vec<CrashFixAction>,
+}
+
+fn dismissed_crash_file(paths: &LeoniPaths) -> PathBuf {
+    paths.leoni_home.join("dismissed-crash.txt")
+}
+
+pub fn dismiss_crash(paths: &LeoniPaths, crash_id: &str) -> std::io::Result<()> {
+    if let Some(parent) = dismissed_crash_file(paths).parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(dismissed_crash_file(paths), crash_id.trim())
+}
+
+pub fn analyze_last_crash(paths: &LeoniPaths, hw: &HardwareProfile) -> Option<CrashAdvisory> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    let logs_crash = paths.logs_dir().join("crashes.log");
+    if logs_crash.is_file() {
+        candidates.push(logs_crash);
+    }
+    if let Ok(rd) = fs::read_dir(&paths.data_dir) {
+        for entry in rd.flatten() {
+            let p = entry.path().join("crashes.log");
+            if p.is_file() {
+                candidates.push(p);
+            }
+        }
+    }
+    let crash_log = candidates
+        .into_iter()
+        .max_by_key(|p| {
+            fs::metadata(p)
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+        })?;
+    let text = fs::read_to_string(&crash_log).ok()?;
+    // Each crash record in `crashes.log` is a multi-line block separated by blank lines
+    // (starting with `unix time <secs>, process <pid>`). Grab the last non-empty block.
+    let mut block_lines: Vec<&str> = Vec::new();
+    for raw in text.lines().rev() {
+        let t = raw.trim();
+        if t.is_empty() {
+            if !block_lines.is_empty() {
+                break;
+            }
+            continue;
+        }
+        block_lines.push(t);
+        if block_lines.len() >= 12 {
+            break;
+        }
+    }
+    block_lines.reverse();
+    if block_lines.is_empty() {
+        return None;
+    }
+    let last_block = block_lines.join(" ");
+    let crash_id = block_lines
+        .first()
+        .copied()
+        .unwrap_or(&last_block)
+        .chars()
+        .take(120)
+        .collect::<String>();
+    if let Ok(dismissed) = fs::read_to_string(dismissed_crash_file(paths))
+        && dismissed.trim() == crash_id.trim()
+    {
+        return None;
+    }
+
+    let upper = last_block.to_ascii_uppercase();
+    let (code, title, summary, mut actions) = if upper.contains("887A0007")
+        || upper.contains("DEVICE_RESET")
+        || upper.contains("887A0005")
+        || upper.contains("887A0006")
+        || upper.contains("DEVICE_REMOVED")
+        || upper.contains("DEVICE_HUNG")
+    {
+        let code = if upper.contains("887A0007") {
+            "0x887A0007 (DXGI_ERROR_DEVICE_RESET)"
+        } else if upper.contains("887A0006") {
+            "0x887A0006 (DXGI_ERROR_DEVICE_HUNG)"
+        } else {
+            "0x887A0005 (DXGI_ERROR_DEVICE_REMOVED)"
+        };
+        let mut acts = vec![CrashFixAction {
+            id: "open_system",
+            label: "Check PC Setup (TDR / MPO / ULPS)",
+        }];
+        if hw.gpu_vendor == GpuVendor::Amd && hw.arch_str() == "rdna2" {
+            acts.insert(
+                0,
+                CrashFixAction {
+                    id: "safe_rdna2",
+                    label: "Apply Safe RDNA 2 Profile (FSR 3.1.6)",
+                },
+            );
+        }
+        acts.push(CrashFixAction {
+            id: "enable_dred",
+            label: "Enable DRED Crash Diagnostics",
+        });
+        (
+            code.to_string(),
+            "Last session ended with a GPU driver reset".to_string(),
+            "LEONI v3.2.0 fixes dedicated-present queue deadlocks and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup, and keep RDNA 2 GPUs on FSR Auto / 3.1.6.".to_string(),
+            acts,
+        )
+    } else if upper.contains("C0000409") || upper.contains("80000003") {
+        (
+            if upper.contains("C0000409") {
+                "0xC0000409 (FAST_FAIL / Watchdog)"
+            } else {
+                "0x80000003 (Runtime Abort)"
+            }
+            .to_string(),
+            "Last session exited abnormally".to_string(),
+            "A watchdog stall or memory commit limit interrupted the runtime. Check Virtual Memory (Pagefile) in System -> Windows PC Setup and trim VRAM/texture budget if needed.".to_string(),
+            vec![
+                CrashFixAction {
+                    id: "open_system",
+                    label: "Review System Setup",
+                },
+                CrashFixAction {
+                    id: "open_logs",
+                    label: "Open Logs Folder",
+                },
+            ],
+        )
+    } else {
+        return None;
+    };
+
+    actions.push(CrashFixAction {
+        id: "open_logs",
+        label: "Open Logs",
+    });
+    // Avoid duplicate open_logs button
+    let mut seen = Vec::new();
+    actions.retain(|a| {
+        if seen.contains(&a.id) {
+            false
+        } else {
+            seen.push(a.id);
+            true
+        }
+    });
+
+    Some(CrashAdvisory {
+        id: crash_id,
+        code,
+        title,
+        summary,
+        actions,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3138,6 +4000,7 @@ mod tests {
             gpu_name: "AMD Radeon RX 6800".to_string(),
             gpu_vendor: GpuVendor::Amd,
             gpu_vendor_id: 0x1002,
+            gpu_arch: "rdna2".to_string(),
             gpu_vram_mb: 16_384,
             gpu_tier: "high".to_string(),
             device_tier_label: "High-End (16 GB)".to_string(),
@@ -3159,6 +4022,7 @@ mod tests {
             gpu_name: name.to_string(),
             gpu_vendor: GpuVendor::Nvidia,
             gpu_vendor_id: 0x10DE,
+            gpu_arch: crate::hardware::detect_gpu_arch(GpuVendor::Nvidia, name).to_string(),
             gpu_vram_mb: vram_mb,
             gpu_tier: crate::hardware::classify_device_tier(name, vram_mb).as_str().to_string(),
             device_tier_label: crate::hardware::classify_device_tier(name, vram_mb).label().to_string(),
@@ -3197,9 +4061,11 @@ mod tests {
         );
         assert!(env.contains_key("LEONI_FSR_PATH"));
         assert!(env.contains_key("LEONI_ANR_PATH"));
+        assert_eq!(env.get("LEONI_RESOLUTION").map(String::as_str), Some("1920x1080"));
         assert!(!env.contains_key("LEONI_UPSCALER"));
         assert!(!env.contains_key("LEONI_FRAME_GENERATION"));
         assert!(!env.contains_key("LEONI_FRAME_RATE"));
+        assert!(!env.contains_key("LEONI_SUBRENDER_WORKERS"));
         assert_eq!(env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
         assert!(env.get("LEONI_MNK_BINDINGS").is_some_and(|v| v.ends_with("bindings.ini")));
 
@@ -3209,16 +4075,18 @@ mod tests {
         sync_menu_style_ini(&cfg, &paths, Some(&menu_path)).unwrap();
         let settings_txt = fs::read_to_string(&settings_path).unwrap();
         let menu_txt = fs::read_to_string(&menu_path).unwrap();
-        assert!(settings_txt.contains("resolution = 1920x1080"));
+        assert!(!settings_txt.contains("resolution ="));
+        assert!(settings_txt.contains("frame_rate = 60"));
         assert!(settings_txt.contains("upscaler = off"));
         assert!(settings_txt.contains("scaling_mode = 1/1"));
         assert!(settings_txt.contains("frame_generation = off"));
         assert!(settings_txt.contains("antilag2 = off"));
+        assert!(settings_txt.contains("frame_warp = off"));
         assert!(settings_txt.contains("texture_detail = full"));
         assert!(menu_txt.contains("even_pacing = 1"));
         assert!(menu_txt.contains("style = new"));
         assert!(menu_txt.contains("console = series-x"));
-        assert!(menu_txt.contains("fsr_version = 4"));
+        assert!(!menu_txt.contains("fsr_version = 4"));
         let _ = fs::remove_dir_all(&td);
     }
 
@@ -3227,7 +4095,8 @@ mod tests {
         let td = temp_dir("auto_opt");
         let paths = LeoniPaths::from_root(td.clone());
 
-        // 1. AMD RX 6800 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.0.2
+        // 1. AMD RX 6800 (RDNA 2) 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.2.0
+        // and uses Auto FSR (native FSR 3.1.6 on RDNA 2) + Auto subrender workers (0).
         let amd_hw = mock_amd_hw();
         let amd_cfg = LeoniConfig::defaults(&paths).auto_optimize(&amd_hw, &paths);
         assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Unified);
@@ -3235,17 +4104,21 @@ mod tests {
         assert_eq!(amd_cfg.resolution, "1920x1080");
         assert_eq!(amd_cfg.fps_cap, 144);
         assert_eq!(amd_cfg.upscaler, "fsr");
-        assert_eq!(amd_cfg.fsr_version, "4");
+        assert_eq!(amd_cfg.fsr_version, "auto");
         assert_eq!(amd_cfg.upscaler_mode, "ultra quality");
-        assert_eq!(amd_cfg.subrender_workers, 7);
+        assert_eq!(amd_cfg.subrender_workers, 0);
         assert_eq!(amd_cfg.dstorage_staging_mb, 256);
         assert_eq!(amd_cfg.rt_mode, "on");
+        let amd_env = env_map(&amd_cfg, &paths, &amd_hw);
+        assert_eq!(amd_env.get("LEONI_FRAME_RATE").map(String::as_str), Some("144"));
+        assert_eq!(amd_env.get("LEONI_RESOLUTION").map(String::as_str), Some("1920x1080"));
+        assert!(!amd_env.contains_key("LEONI_SUBRENDER_WORKERS"));
         let amd_cmd = build_command(&amd_cfg, &paths, &amd_hw);
         assert!(amd_cmd[0].ends_with("leoni-unified.exe"));
         let amd_prewarm = build_prewarm_command(&amd_cfg, &paths, &amd_hw);
         assert_eq!(amd_prewarm[1], "prepare-shaders");
 
-        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz routes to Unified Engine v3.0.2
+        // 2. NVIDIA RTX 4070 Ti 12GB + 12C/24T + 32GB + 1440p 165Hz routes to Unified Engine v3.2.0
         let nv_high = mock_nvidia_hw("NVIDIA GeForce RTX 4070 Ti", 12_288, 12, 32_768, 2560, 1440, 165);
         let nv_cfg = LeoniConfig::defaults(&paths).auto_optimize(&nv_high, &paths);
         assert_eq!(resolve_engine(&nv_cfg.engine_mode, &nv_high), ActiveEngine::Unified);
@@ -3254,7 +4127,7 @@ mod tests {
         assert_eq!(nv_cfg.fps_cap, 144);
         assert_eq!(nv_cfg.upscaler, "dlss");
         assert_eq!(nv_cfg.upscaler_mode, "quality");
-        assert_eq!(nv_cfg.subrender_workers, 8);
+        assert_eq!(nv_cfg.subrender_workers, 0);
         assert_eq!(nv_cfg.defer_lists, "1");
         let nv_cmd = build_command(&nv_cfg, &paths, &nv_high);
         assert!(nv_cmd[0].ends_with("leoni-unified.exe"));
@@ -3275,7 +4148,7 @@ mod tests {
         assert_eq!(entry_cfg.console, "series-s");
         assert_eq!(entry_cfg.texture_detail, "1 level down");
         assert_eq!(entry_cfg.stream_budget_mb, 5632);
-        assert_eq!(entry_cfg.subrender_workers, 6);
+        assert_eq!(entry_cfg.subrender_workers, 0);
         assert_eq!(entry_cfg.defer_lists, "0");
         assert_eq!(entry_cfg.dstorage_staging_mb, 128);
         assert_eq!(entry_cfg.upscaler, "dlss");
@@ -3302,7 +4175,7 @@ mod tests {
 
         let amd_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &amd_hw, &paths);
         assert_eq!(amd_fluid.upscaler, "fsr");
-        assert_eq!(amd_fluid.fsr_version, "4");
+        assert_eq!(amd_fluid.fsr_version, "auto");
         assert_eq!(amd_fluid.frame_gen_mode, "anr");
 
         let nv_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &nv40_hw, &paths);
@@ -3397,7 +4270,7 @@ mod tests {
         assert_eq!(cfg.wait_spin_us, 25);
         assert_eq!(cfg.prepare_mode, "full");
         assert!(cfg.async_compute);
-        assert_eq!(cfg.subrender_workers, 8);
+        assert_eq!(cfg.subrender_workers, 0);
     }
 
     #[test]
@@ -3457,7 +4330,8 @@ mod tests {
         let env = env_map(&cfg, &paths, &hw);
         let cmd = build_command(&cfg, &paths, &hw);
 
-        assert!(st.contains("resolution = 3440x1440"));
+        assert!(!st.contains("resolution ="));
+        assert_eq!(env.get("LEONI_RESOLUTION").map(String::as_str), Some("3440x1440"));
         assert!(st.contains("hdr = on"));
         assert!(st.contains("upscaler = xess"));
         assert!(st.contains("frame_generator = xess"));
@@ -3482,6 +4356,7 @@ mod tests {
             gpu_name: "AMD Radeon 780M Graphics".to_string(),
             gpu_vendor: GpuVendor::Amd,
             gpu_vendor_id: 0x1002,
+            gpu_arch: "rdna3".to_string(),
             gpu_vram_mb: 4_096,
             gpu_tier: "handheld".to_string(),
             device_tier_label: "Handheld / iGPU (<=6 GB)".to_string(),
@@ -3503,11 +4378,11 @@ mod tests {
         let hh_4k = hh_presets.iter().find(|p| p.key == "series-x-4k-upscaled").unwrap();
         assert_eq!(hh_4k.fit, "heavy");
 
-        // High-end 16 GB AMD @ 1080p 165Hz -> recommends 1080p FSR 4 presets, marks 1440p/4K heavy (oversized).
+        // High-end 16 GB AMD RDNA 2 @ 1080p 144Hz -> recommends 1080p FSR 3.1 presets, marks 1440p/4K heavy (oversized).
         let amd_1080 = mock_amd_hw();
         let amd_presets = evaluate_presets_for_hardware(&amd_1080);
         assert_eq!(amd_presets[0].key, "auto-recommended");
-        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-balanced" && p.fit == "recommended" && p.scale_tag.contains("FSR 4")));
+        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-balanced" && p.fit == "recommended" && p.scale_tag.contains("FSR 3.1")));
         assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-fluid-fg" && p.fit == "recommended" && p.fg_tag == "ANR 2X"));
         assert!(amd_presets.iter().any(|p| p.key == "series-x-1440-sharp" && p.fit == "heavy"));
 
@@ -3580,6 +4455,7 @@ mod tests {
             gpu_name: "Intel(R) Arc(TM) B580 Graphics".to_string(),
             gpu_vendor: GpuVendor::Intel,
             gpu_vendor_id: 0x8086,
+            gpu_arch: "arc".to_string(),
             gpu_vram_mb: 12_288,
             gpu_tier: "mid".to_string(),
             device_tier_label: "Mid-Range (10-12 GB)".to_string(),
@@ -3654,6 +4530,96 @@ mod tests {
         let cleaned = fs::read_to_string(&settings_path).unwrap();
         assert!(!cleaned.contains("directional_shadow_quality ="), "{cleaned}");
         assert!(!cleaned.contains("bvh_quality ="), "{cleaned}");
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v32_hdr_postfx_vram_fit_and_crash_triage_work_cleanly() {
+        let td = temp_dir("v32_features");
+        let paths = LeoniPaths::from_root(td.clone());
+        let amd_hw = mock_amd_hw();
+        let nv_8g = mock_nvidia_hw("NVIDIA GeForce RTX 3070", 8_192, 8, 32_768, 2560, 1440, 144);
+
+        // 1. Clean settings.ini removes stale resolution, handles fps_cap > 60 via env,
+        // and clears NVIDIA-only frame_warp on AMD GPUs.
+        let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.fps_cap = 144;
+        cfg.hdr = true;
+        cfg.hdr_peak_brightness = "1000".to_string();
+        cfg.hdr_paper_white = "203".to_string();
+        cfg.gamma = "15".to_string();
+        cfg.taa = "1".to_string();
+        cfg.motion_blur = "off".to_string();
+        cfg.perf_alerts = "always".to_string();
+        cfg.rain_fix = true;
+        cfg.frame_warp = true; // Should be forced off in AMD settings.ini!
+        cfg.release_held = false;
+        cfg.dedicated_present_queue = "off".to_string();
+        cfg.cpu_cores = "ccd".to_string();
+        cfg.audio_mmcss = true;
+        cfg.adaptive_mip_limits = true;
+        cfg.dstorage_workers = 4;
+
+        let settings_path = td.join("settings.ini");
+        fs::write(&settings_path, "[picture]\nresolution = 1920x1080\nframe_warp = on\n").unwrap();
+        sync_settings_ini(&cfg, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(!txt.contains("resolution ="), "{txt}");
+        assert!(txt.contains("frame_rate = default"), "{txt}");
+        assert!(txt.contains("frame_warp = off"), "{txt}");
+        assert!(txt.contains("hdr_peak_brightness = 1000"), "{txt}");
+        assert!(txt.contains("hdr_paper_white = 203"), "{txt}");
+        assert!(txt.contains("gamma = 15"), "{txt}");
+        assert!(txt.contains("motion_blur = off"), "{txt}");
+        assert!(txt.contains("perf_alerts = always"), "{txt}");
+
+        let env = env_map(&cfg, &paths, &amd_hw);
+        assert_eq!(env.get("LEONI_RESOLUTION").map(String::as_str), Some("1920x1080"));
+        assert_eq!(env.get("LEONI_FRAME_RATE").map(String::as_str), Some("144"));
+        assert_eq!(env.get("LEONI_RAIN_FIX").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_OPT_RELEASE_HELD").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_DEDICATED_PRESENT_QUEUE").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_CORES").map(String::as_str), Some("ccd"));
+        assert_eq!(env.get("LEONI_AUDIO_MMCSS").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_ADAPTIVE_MIP_LIMITS").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_DSTORAGE_WORKERS").map(String::as_str), Some("4"));
+
+        // 2. Live VRAM Fit detects over-budget 8 GB RTX 3070 at 1440p + RR + DLSS 5 + FG and trims it cleanly.
+        let mut heavy = LeoniConfig::defaults(&paths);
+        heavy.console = "series-x".to_string();
+        heavy.resolution = "2560x1440".to_string();
+        heavy.upscaler = "dlss".to_string();
+        heavy.ray_reconstruction = true;
+        heavy.neural_rendering = true;
+        heavy.frame_gen_mode = "dlss".to_string();
+        heavy.fg_multiplier = 2;
+        let fit = evaluate_vram_fit(&heavy, &nv_8g, &paths);
+        assert_eq!(fit.verdict, "over");
+        assert!(fit.can_trim);
+        let trimmed = apply_vram_trim(&heavy, &nv_8g, &paths);
+        assert!(!trimmed.neural_rendering);
+        assert!(!trimmed.ray_reconstruction);
+        let after = evaluate_vram_fit(&trimmed, &nv_8g, &paths);
+        assert_ne!(after.verdict, "over");
+
+        // 3. Crash analyzer parses multi-line `data/<title_id>/crashes.log` blocks and honors dismiss
+        // without touching the user's real %LOCALAPPDATA%\leoni directory.
+        let mut isolated = paths.clone();
+        isolated.leoni_home = td.join("leoni_home");
+        isolated.data_dir = isolated.leoni_home.join("data");
+        let title_dir = isolated.data_dir.join("7952987A");
+        fs::create_dir_all(&title_dir).unwrap();
+        fs::write(
+            title_dir.join("crashes.log"),
+            "unix time 1797414920, process 1612\nleoni: host GPU failure\nThe calling application should re-create the device. (0x887A0007)\n\n",
+        )
+        .unwrap();
+        let adv = analyze_last_crash(&isolated, &amd_hw).expect("crash advisory");
+        assert!(adv.code.contains("887A0007"));
+        assert!(adv.actions.iter().any(|a| a.id == "safe_rdna2"));
+        dismiss_crash(&isolated, &adv.id).unwrap();
+        assert!(analyze_last_crash(&isolated, &amd_hw).is_none());
 
         let _ = fs::remove_dir_all(&td);
     }

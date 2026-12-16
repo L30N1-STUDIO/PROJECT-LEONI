@@ -9,6 +9,10 @@
     savedSnapshot: "",
     presets: [],
     health: [],
+    vramFit: null,
+    lastTrimUndo: null,
+    pcSetup: [],
+    lastCrash: null,
     commandPreview: "",
     activeTab: "play",
     presetFilter: "all",
@@ -35,14 +39,14 @@
       return {
         id: "amd",
         name: "LEONI AMD",
-        version: "LEONI AMD v3.1.0",
+        version: "LEONI AMD v3.2.0",
         binary: "leoni-amd.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.1.0",
+      version: "LEONI Unified v3.2.0",
       binary: "leoni-unified.exe",
     };
   }
@@ -171,14 +175,15 @@
     } else if (cfg.frame_gen_mode !== "off") {
       effUpscaler = "fsr";
     }
+    const isRdna4 = state.hardware && state.hardware.gpu_arch === "rdna4";
     const upTag =
       effUpscaler === "dlss"
         ? "DLSS"
         : effUpscaler === "xess"
           ? "XeSS"
-          : cfg.fsr_version === "3"
-            ? "FSR 3.1"
-            : "FSR 4";
+          : cfg.fsr_version === "4" || (cfg.fsr_version === "auto" && isRdna4)
+            ? "FSR 4"
+            : "FSR 3.1";
     let scaleLabel;
     if (effUpscaler === "off") {
       scaleLabel = `${cfg.scaling_mode} Native`;
@@ -473,6 +478,256 @@
     el.textContent = state.commandPreview || "Command preview unavailable.";
   }
 
+  function renderVramFit() {
+    const card = $("#vram-fit-card");
+    const fit = state.vramFit;
+    if (!card) return;
+    if (!fit || !fit.budget_gb) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    card.dataset.verdict = fit.verdict || "fits";
+
+    const pill = $("#vram-fit-verdict");
+    if (pill) {
+      pill.textContent = fit.verdict === "over" ? "Over Budget" : fit.verdict === "tight" ? "Tight" : "Fits";
+    }
+    const usage = $("#vram-fit-usage");
+    if (usage) {
+      usage.textContent = `${fit.estimated_gb.toFixed(2)} / ${fit.budget_gb.toFixed(2)} GB usable (${fit.total_vram_gb.toFixed(0)} GB total)`;
+    }
+
+    const trimBtn = $("#btn-trim-vram");
+    const undoBtn = $("#btn-undo-vram");
+    if (trimBtn) {
+      trimBtn.hidden = !fit.can_trim || Boolean(state.lastTrimUndo);
+      trimBtn.title = fit.trim_summary || "";
+    }
+    if (undoBtn) {
+      undoBtn.hidden = !state.lastTrimUndo;
+    }
+
+    const scale = Math.max(fit.estimated_gb || 1, fit.total_vram_gb || 1);
+    const pct = (gb) => Math.max(0, Math.min(100, (100 * gb) / scale));
+    const track = $("#vram-fit-track");
+    if (track) {
+      track.style.setProperty("--limit", `${pct(fit.budget_gb).toFixed(1)}%`);
+      track.innerHTML = "";
+      (fit.segments || []).forEach((seg) => {
+        const el = document.createElement("span");
+        el.className = `vram-seg kind-${seg.kind || "base"}`;
+        el.style.width = `${pct(seg.gb).toFixed(2)}%`;
+        el.title = `${seg.label}: ${seg.gb.toFixed(2)} GB`;
+        track.appendChild(el);
+      });
+    }
+
+    const legend = $("#vram-fit-legend");
+    if (legend) {
+      legend.innerHTML = "";
+      (fit.segments || []).forEach((seg) => {
+        const item = document.createElement("span");
+        item.className = "vram-legend-item";
+        const dot = document.createElement("span");
+        dot.className = `vram-dot kind-${seg.kind || "base"}`;
+        const txt = document.createElement("span");
+        txt.textContent = `${seg.label} ${seg.gb.toFixed(2)} GB`;
+        item.append(dot, txt);
+        legend.appendChild(item);
+      });
+    }
+
+    const reasons = $("#vram-fit-reasons");
+    if (reasons) {
+      reasons.innerHTML = "";
+      (fit.reasons || []).forEach((msg) => {
+        const div = document.createElement("div");
+        div.className = "vram-fit-reason";
+        div.textContent = msg;
+        reasons.appendChild(div);
+      });
+    }
+  }
+
+  function renderCrashAdvisory() {
+    const banner = $("#crash-advisory");
+    if (!banner) return;
+    const adv = state.lastCrash;
+    if (!adv) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    $("#crash-advisory-title").textContent = adv.title || "Previous session crashed";
+    $("#crash-advisory-code").textContent = adv.code || "";
+    $("#crash-advisory-body").textContent = adv.summary || "";
+    const actionsEl = $("#crash-advisory-actions");
+    actionsEl.innerHTML = "";
+    (adv.actions || []).forEach((act) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-subtle btn-compact";
+      btn.textContent = act.label;
+      btn.addEventListener("click", () => handleCrashAction(act.id));
+      actionsEl.appendChild(btn);
+    });
+  }
+
+  async function dismissCrash() {
+    const adv = state.lastCrash;
+    state.lastCrash = null;
+    renderCrashAdvisory();
+    if (adv && adv.id) {
+      try {
+        await rpc("dismiss_crash", { crash_id: adv.id });
+      } catch (_err) {
+        // Ignore dismiss persistence error
+      }
+    }
+  }
+
+  async function handleCrashAction(actionId) {
+    if (actionId === "open_system") {
+      selectTab("paths", true);
+    } else if (actionId === "open_logs") {
+      rpc("open_logs").catch((e) => showToast(e.message, "err"));
+    } else if (actionId === "safe_rdna2" && state.config) {
+      state.config.fsr_version = "auto";
+      state.config.dedicated_present_queue = "auto";
+      state.config.residency_priority = true;
+      state.config.release_held = true;
+      state.config.view_mirror = true;
+      state.config.subrender_workers = 0;
+      syncFormFromConfig();
+      await saveConfig();
+      await dismissCrash();
+      showToast("Applied Safe RDNA 2 stability settings (Auto FSR 3.1.6).", "ok");
+    } else if (actionId === "enable_dred" && state.config) {
+      state.config.gpu_crash_diagnostics = true;
+      syncFormFromConfig();
+      await saveConfig();
+      showToast("Enabled GPU Crash Diagnostics (LEONI_D3D12_DRED=1).", "ok");
+    }
+  }
+
+  function renderPcSetup() {
+    const list = $("#pc-setup-table");
+    if (!list) return;
+    if (!Array.isArray(state.pcSetup) || state.pcSetup.length === 0) {
+      list.innerHTML = '<div class="state-placeholder">No Windows PC Setup diagnostics available.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    state.pcSetup.forEach((chk) => {
+      const row = document.createElement("div");
+      row.className = "pc-setup-row";
+
+      const badge = document.createElement("span");
+      const status = chk.status || "info";
+      badge.className = `health-badge ${status === "ok" ? "is-ok" : status === "warn" ? "is-warn" : "is-info"}`;
+      badge.textContent = status === "ok" ? "OK" : status === "warn" ? "ACTION" : "INFO";
+
+      const name = document.createElement("span");
+      name.className = "health-name";
+      name.textContent = chk.title;
+
+      const detail = document.createElement("span");
+      detail.className = "health-detail";
+      detail.textContent = chk.detail;
+
+      row.append(badge, name, detail);
+
+      if (chk.fix_label) {
+        const wrap = document.createElement("div");
+        wrap.className = "pc-fix-wrap";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-subtle btn-compact";
+        btn.textContent = chk.fix_label;
+        btn.addEventListener("click", () => applyPcSetupFix(chk.id, btn));
+        wrap.appendChild(btn);
+        row.appendChild(wrap);
+      }
+
+      list.appendChild(row);
+    });
+  }
+
+  async function recheckPcSetup() {
+    const btn = $("#btn-recheck-pcsetup");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+    }
+    try {
+      const res = await rpc("get_pc_setup");
+      state.pcSetup = (res && res.pc_setup) || [];
+      renderPcSetup();
+      showToast("Windows PC Setup checks updated.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Re-Check PC Setup";
+      }
+    }
+  }
+
+  async function applyPcSetupFix(fixId, btn) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Applying...";
+    }
+    try {
+      const res = await rpc("apply_pc_setup_fix", { fix_id: fixId });
+      if (res && Array.isArray(res.pc_setup)) {
+        state.pcSetup = res.pc_setup;
+        renderPcSetup();
+      }
+      if (res && res.message) {
+        appendLog(`PC Setup: ${res.message}`);
+        showToast(res.message, "ok");
+      }
+    } catch (err) {
+      showToast(err.message, "err");
+      renderPcSetup();
+    }
+  }
+
+  async function trimVramFit() {
+    if (!state.config) return;
+    try {
+      commitPendingInputs();
+      const snapshot = JSON.parse(JSON.stringify(state.config));
+      const res = await rpc("trim_vram_fit", { config: state.config });
+      state.lastTrimUndo = snapshot;
+      state.config = res.config;
+      state.savedSnapshot = JSON.stringify(res.config);
+      state.vramFit = res.vram_fit || state.vramFit;
+      state.health = res.health || state.health;
+      state.commandPreview = res.command_preview || state.commandPreview;
+      syncFormFromConfig();
+      renderVramFit();
+      renderHealth();
+      renderCommandPreview();
+      showToast("Trimmed settings to fit VRAM budget.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function undoVramTrim() {
+    if (!state.lastTrimUndo) return;
+    const prev = state.lastTrimUndo;
+    state.lastTrimUndo = null;
+    state.config = prev;
+    syncFormFromConfig();
+    await saveConfig();
+    showToast("Restored settings from before VRAM trim.", "info");
+  }
+
   function syncFormFromConfig() {
     const cfg = state.config;
     if (!cfg) return;
@@ -483,23 +738,6 @@
       $$(".seg-btn", group).forEach((btn) => {
         btn.setAttribute("aria-checked", btn.dataset.value === val ? "true" : "false");
       });
-    });
-
-    const upscalerChoice =
-      cfg.upscaler === "dlss"
-        ? "dlss"
-        : cfg.upscaler === "xess"
-          ? "xess"
-          : cfg.upscaler !== "fsr"
-            ? "off"
-            : cfg.fsr_version === "3"
-              ? "fsr3"
-              : "fsr4";
-    $$('[data-upscaler-picker="true"] .seg-btn').forEach((btn) => {
-      btn.setAttribute(
-        "aria-checked",
-        btn.dataset.upscalerChoice === upscalerChoice ? "true" : "false"
-      );
     });
 
     $$(".switch-input[data-field]").forEach((input) => {
@@ -593,6 +831,35 @@
         btn.disabled = !fsrVerEnabled;
       });
     }
+    const fsr4Rdna2Note = $("#fsr4-rdna2-note");
+    if (fsr4Rdna2Note) {
+      const isRdna2 = state.hardware && state.hardware.gpu_vendor === "amd" && state.hardware.gpu_arch === "rdna2";
+      fsr4Rdna2Note.hidden = !(isRdna2 && cfg.upscaler === "fsr" && cfg.fsr_version === "4");
+    }
+
+    const hdrSub = $("#hdr-subsettings");
+    if (hdrSub) {
+      hdrSub.classList.toggle("is-sub-disabled", !cfg.hdr);
+      $$("select, input, button", hdrSub).forEach((el) => {
+        el.disabled = !cfg.hdr;
+      });
+    }
+
+    // Gate NVIDIA RTX-only controls cleanly on AMD/Intel GPUs.
+    const isNvidia = Boolean(state.hardware && state.hardware.gpu_vendor === "nvidia");
+    const nvNotice = $("#nvidia-rtx-notice");
+    if (nvNotice) nvNotice.hidden = isNvidia;
+    $$('[data-nvidia-only="true"]').forEach((row) => {
+      const nrSubLock = row.id === "row-nr-scale" && !cfg.neural_rendering;
+      const fwSubLock =
+        (row.id === "row-frame-warp-reach" || row.querySelector("#toggle-frame-warp-fg")) &&
+        !cfg.frame_warp;
+      const locked = !isNvidia || nrSubLock || fwSubLock;
+      row.classList.toggle("is-row-disabled", locked);
+      $$("input, select, button", row).forEach((el) => {
+        el.disabled = locked;
+      });
+    });
 
     const titleScaleDisabled = cfg.upscaler !== "off" || fgActive;
     $$("#group-scaling-mode .seg-btn").forEach((btn) => {
@@ -745,6 +1012,10 @@
           }
           renderHardware();
         }
+        if (res && res.vram_fit) {
+          state.vramFit = res.vram_fit;
+          renderVramFit();
+        }
         if (res && Array.isArray(res.health)) {
           state.health = res.health;
           renderHealth();
@@ -766,6 +1037,31 @@
     "tearing",
     "vsync",
     "hdr",
+    "hdr_peak_brightness",
+    "hdr_black_level",
+    "hdr_brightness",
+    "hdr_paper_white",
+    "gamma",
+    "perf_alerts",
+    "taa",
+    "upscaler_sharpener",
+    "motion_blur",
+    "motion_blur_limit",
+    "motion_blur_scale",
+    "rain_fix",
+    "release_held",
+    "view_mirror",
+    "scoped_barriers",
+    "batch_detile",
+    "residency_priority",
+    "dedicated_present_queue",
+    "cpu_cores",
+    "audio_mmcss",
+    "adaptive_mip_limits",
+    "dstorage_workers",
+    "reflex_mode",
+    "frame_warp_reach",
+    "frame_warp_with_fg",
     "ultrawide",
     "perf_overlay",
     "panel_scale",
@@ -799,6 +1095,7 @@
     if (state.config[field] !== value && !PRESET_NEUTRAL_FIELDS.has(field)) {
       state.config.preset = "custom";
     }
+    state.lastTrimUndo = null;
     state.config[field] = value;
     if (field === "frame_gen_mode" && value === "fsr") {
       state.config.fg_multiplier = 2;
@@ -832,13 +1129,16 @@
       commitPendingInputs();
       const res = await rpc("auto_optimize", { config: state.config });
       state.config = res.config;
+      state.lastTrimUndo = null;
       state.hardware = res.hardware || state.hardware;
       state.activeEngine = res.active_engine || state.activeEngine;
       state.presets = res.presets || state.presets;
       state.savedSnapshot = JSON.stringify(res.config);
       state.commandPreview = res.command_preview || state.commandPreview;
       state.health = res.health || state.health;
+      state.vramFit = res.vram_fit || state.vramFit;
       syncFormFromConfig();
+      renderVramFit();
       renderHealth();
       renderCommandPreview();
       appendLog(`Auto-optimized for this PC: ${res.summary || "done"}`);
@@ -853,12 +1153,15 @@
     try {
       const res = await rpc("apply_preset", { config: state.config, preset: presetKey });
       state.config = res.config;
+      state.lastTrimUndo = null;
       state.activeEngine = res.active_engine || state.activeEngine;
       state.presets = res.presets || state.presets;
       state.savedSnapshot = JSON.stringify(res.config);
       state.commandPreview = res.command_preview || state.commandPreview;
       state.health = res.health || state.health;
+      state.vramFit = res.vram_fit || state.vramFit;
       syncFormFromConfig();
+      renderVramFit();
       renderHealth();
       renderCommandPreview();
       appendLog(`Preset applied: ${res.preset_label || presetKey}`);
@@ -878,8 +1181,10 @@
       state.config = res.config;
       state.savedSnapshot = JSON.stringify(res.config);
       state.health = res.health || state.health;
+      state.vramFit = res.vram_fit || state.vramFit;
       state.commandPreview = res.command_preview || state.commandPreview;
       syncFormFromConfig();
+      renderVramFit();
       renderHealth();
       renderCommandPreview();
       appendLog("Configuration, nr_fg.ini, settings.ini, and menu_style.ini saved.");
@@ -898,6 +1203,10 @@
     try {
       const res = await rpc("check_health", { config: state.config });
       state.health = res.health || [];
+      if (Array.isArray(res.pc_setup)) {
+        state.pcSetup = res.pc_setup;
+        renderPcSetup();
+      }
       if (typeof res.legacy_amd_available === "boolean") {
         state.legacyAmdAvailable = res.legacy_amd_available;
         syncFormFromConfig();
@@ -1169,9 +1478,19 @@
 
     bindNumber("#input-dstorage-mb", "#range-dstorage-mb", "dstorage_staging_mb", 32, 1024);
     bindNumber("#input-dstorage-cache-gb", "#range-dstorage-cache-gb", "dstorage_cache_gb", 0, 64);
+    bindNumber("#input-dstorage-workers", null, "dstorage_workers", 0, 16);
     bindNumber("#input-kept-mips", null, "kept_mips_mb", 0, 8192);
     bindNumber("#input-stream-budget", null, "stream_budget_mb", 0, 14336);
     bindNumber("#input-card-budget", null, "card_budget_mb", 0, 24576);
+
+    const trimBtn = $("#btn-trim-vram");
+    if (trimBtn) trimBtn.addEventListener("click", trimVramFit);
+    const undoBtn = $("#btn-undo-vram");
+    if (undoBtn) undoBtn.addEventListener("click", undoVramTrim);
+    const dismissCrashBtn = $("#btn-dismiss-crash");
+    if (dismissCrashBtn) dismissCrashBtn.addEventListener("click", dismissCrash);
+    const recheckPcBtn = $("#btn-recheck-pcsetup");
+    if (recheckPcBtn) recheckPcBtn.addEventListener("click", recheckPcSetup);
 
     const fpFovRange = $("#range-fp-fov");
     const fpFovDefaultBtn = $("#btn-fp-fov-default");
@@ -1264,8 +1583,14 @@
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
       state.health = data.health || [];
+      state.vramFit = data.vram_fit || null;
+      state.pcSetup = data.pc_setup || [];
+      state.lastCrash = data.last_crash || null;
       state.commandPreview = data.command_preview || "";
       syncFormFromConfig();
+      renderVramFit();
+      renderCrashAdvisory();
+      renderPcSetup();
       renderHealth();
       renderCommandPreview();
       setRunnerState(data.runner_state || "idle");

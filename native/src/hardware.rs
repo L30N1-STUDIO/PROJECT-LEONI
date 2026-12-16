@@ -47,8 +47,8 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.1.0",
-            Self::Amd => "LEONI AMD v3.1.0",
+            Self::Unified => "LEONI Unified v3.2.0",
+            Self::Amd => "LEONI AMD v3.2.0",
         }
     }
 
@@ -104,6 +104,8 @@ pub struct HardwareProfile {
     pub gpu_name: String,
     pub gpu_vendor: GpuVendor,
     pub gpu_vendor_id: u32,
+    #[serde(default)]
+    pub gpu_arch: String,
     pub gpu_vram_mb: u64,
     pub gpu_tier: String,
     pub device_tier_label: String,
@@ -123,6 +125,7 @@ impl HardwareProfile {
     pub fn detect() -> Self {
         let (gpu_name, gpu_vendor_id, gpu_vram_mb, all_gpus) = detect_primary_gpu();
         let gpu_vendor = GpuVendor::from_vendor_id(gpu_vendor_id);
+        let gpu_arch = detect_gpu_arch(gpu_vendor, &gpu_name).to_string();
         let tier = classify_device_tier(&gpu_name, gpu_vram_mb);
         let gpu_tier = tier.as_str().to_string();
         let device_tier_label = tier.label().to_string();
@@ -140,6 +143,7 @@ impl HardwareProfile {
             gpu_name,
             gpu_vendor,
             gpu_vendor_id,
+            gpu_arch,
             gpu_vram_mb,
             gpu_tier,
             device_tier_label,
@@ -160,6 +164,14 @@ impl HardwareProfile {
         classify_device_tier(&self.gpu_name, self.gpu_vram_mb)
     }
 
+    pub fn arch_str(&self) -> &str {
+        if !self.gpu_arch.is_empty() {
+            &self.gpu_arch
+        } else {
+            detect_gpu_arch(self.gpu_vendor, &self.gpu_name)
+        }
+    }
+
     pub fn is_ultrawide_monitor(&self) -> bool {
         let aspect = self.monitor_width as f64 / self.monitor_height.max(1) as f64;
         aspect >= 2.1
@@ -174,42 +186,79 @@ impl HardwareProfile {
         if !self.supports_dlss_sr() {
             return false;
         }
-        let u = self.gpu_name.to_ascii_uppercase();
-        u.contains("RTX 40")
-            || u.contains("RTX 50")
-            || u.contains("RTX PRO")
-            || u.contains("ADA")
-            || u.contains("BLACKWELL")
+        matches!(self.arch_str(), "ada" | "blackwell")
     }
 
     #[allow(dead_code)]
     pub fn supports_dlss_mfg(&self) -> bool {
-        if !self.supports_dlss_sr() {
-            return false;
-        }
-        let u = self.gpu_name.to_ascii_uppercase();
-        u.contains("RTX 50") || u.contains("BLACKWELL")
+        self.supports_dlss_sr() && self.arch_str() == "blackwell"
     }
 
+    /// Native FP8/WMMA FSR 4 hardware support (AMD RDNA 4 / RX 9000 series).
+    pub fn supports_fsr4_native(&self) -> bool {
+        self.gpu_vendor == GpuVendor::Amd && self.arch_str() == "rdna4"
+    }
+
+    /// Experimental INT8/emulated FSR 4 support on RDNA 2/3 (RX 6000 / 7000).
+    #[allow(dead_code)]
+    pub fn supports_fsr4_experimental(&self) -> bool {
+        self.gpu_vendor == GpuVendor::Amd && matches!(self.arch_str(), "rdna2" | "rdna3")
+    }
+
+    /// Only returns true for native FSR 4 GPUs (RDNA 4) so Auto-Optimize and presets
+    /// keep RDNA 2/3 on stable native FSR 3.1.6 unless the user explicitly opts in.
     pub fn supports_fsr4(&self) -> bool {
-        if self.gpu_vendor != GpuVendor::Amd {
-            return false;
+        self.supports_fsr4_native()
+    }
+}
+
+pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
+    let u = gpu_name.to_ascii_uppercase();
+    match vendor {
+        GpuVendor::Nvidia => {
+            if u.contains("RTX 50") || u.contains("BLACKWELL") {
+                "blackwell"
+            } else if u.contains("RTX 40") || u.contains("RTX PRO") || u.contains("ADA") {
+                "ada"
+            } else if u.contains("RTX 30") || u.contains("AMPERE") {
+                "ampere"
+            } else if u.contains("RTX 20") || u.contains("GTX 16") || u.contains("TURING") {
+                "turing"
+            } else {
+                "other"
+            }
         }
-        let u = self.gpu_name.to_ascii_uppercase();
-        // RDNA 2/3/4 (RX 6000 / 7000 / 9000 & Radeon 680M/780M/890M) support FSR 4 (INT8/FP8)
-        u.contains("RX 9")
-            || u.contains("RX 7")
-            || u.contains("RX 6")
-            || u.contains("780M")
-            || u.contains("880M")
-            || u.contains("890M")
-            || u.contains("RADEON PRO W6")
-            || u.contains("RADEON PRO W7")
+        GpuVendor::Amd => {
+            if u.contains("RX 90") || u.contains("RX 9") || u.contains("RADEON AI PRO R9") {
+                "rdna4"
+            } else if u.contains("RX 7")
+                || u.contains("780M")
+                || u.contains("880M")
+                || u.contains("890M")
+                || u.contains("RADEON PRO W7")
+            {
+                "rdna3"
+            } else if u.contains("RX 6") || u.contains("680M") || u.contains("RADEON PRO W6") {
+                "rdna2"
+            } else if u.contains("RX 5") {
+                "rdna1"
+            } else {
+                "other"
+            }
+        }
+        GpuVendor::Intel => {
+            if u.contains("ARC") {
+                "arc"
+            } else {
+                "other"
+            }
+        }
+        GpuVendor::Other => "other",
     }
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.1.0 combines the high-throughput v3 core with full
+    // LEONI Unified v3.2.0 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }
@@ -686,6 +735,360 @@ fn detect_primary_monitor() -> (u32, u32, u32) {
     (1920, 1080, 60)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PcSetupCheck {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub status: &'static str, // "ok" | "warn" | "info"
+    pub detail: String,
+    pub fix_label: Option<&'static str>,
+    pub needs_reboot: bool,
+}
+
+#[cfg(windows)]
+fn read_hklm_dword(subkey: &str, value_name: &str) -> Option<u32> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, RegCloseKey, RegOpenKeyExW,
+        RegQueryValueExW,
+    };
+
+    let sub: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let val: Vec<u16> = value_name.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut hkey: HKEY = std::ptr::null_mut();
+    let open = unsafe {
+        RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            sub.as_ptr(),
+            0,
+            KEY_READ,
+            &mut hkey,
+        )
+    };
+    if open != ERROR_SUCCESS || hkey.is_null() {
+        return None;
+    }
+    let mut data: u32 = 0;
+    let mut byte_len = std::mem::size_of::<u32>() as u32;
+    let mut kind = 0u32;
+    let q = unsafe {
+        RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null(),
+            &mut kind,
+            &mut data as *mut u32 as *mut u8,
+            &mut byte_len,
+        )
+    };
+    unsafe {
+        RegCloseKey(hkey);
+    }
+    (q == ERROR_SUCCESS && kind == REG_DWORD).then_some(data)
+}
+
+#[cfg(windows)]
+fn read_hklm_string(subkey: &str, value_name: &str) -> Option<String> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ, RegCloseKey, RegOpenKeyExW, RegQueryValueExW,
+    };
+
+    let sub: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let val: Vec<u16> = value_name.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut hkey: HKEY = std::ptr::null_mut();
+    let open = unsafe {
+        RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            sub.as_ptr(),
+            0,
+            KEY_READ,
+            &mut hkey,
+        )
+    };
+    if open != ERROR_SUCCESS || hkey.is_null() {
+        return None;
+    }
+    let mut buf = [0u16; 256];
+    let mut byte_len = (buf.len() * 2) as u32;
+    let mut kind = 0u32;
+    let q = unsafe {
+        RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null(),
+            &mut kind,
+            buf.as_mut_ptr() as *mut u8,
+            &mut byte_len,
+        )
+    };
+    unsafe {
+        RegCloseKey(hkey);
+    }
+    if q == ERROR_SUCCESS && kind == REG_SZ {
+        let units = (byte_len as usize / 2).min(buf.len());
+        let nul = buf[..units].iter().position(|&c| c == 0).unwrap_or(units);
+        return Some(String::from_utf16_lossy(&buf[..nul]).trim().to_string());
+    }
+    None
+}
+
+#[cfg(windows)]
+fn detect_amd_ulps_enabled() -> Option<bool> {
+    let base = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    let mut found_amd = false;
+    let mut any_enabled = false;
+    for idx in 0..16 {
+        let sub = format!("{base}\\{idx:04}");
+        let Some(provider) = read_hklm_string(&sub, "ProviderName") else {
+            continue;
+        };
+        let u = provider.to_ascii_uppercase();
+        if u.contains("AMD") || u.contains("ADVANCED MICRO DEVICES") {
+            found_amd = true;
+            if read_hklm_dword(&sub, "EnableUlps") == Some(1) {
+                any_enabled = true;
+            }
+        }
+    }
+    found_amd.then_some(any_enabled)
+}
+
+#[cfg(windows)]
+fn detect_pagefile_gb() -> Option<f64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    let mut st: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    st.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut st) } != 0 {
+        let page_bytes = st.ullTotalPageFile.saturating_sub(st.ullTotalPhys);
+        Some(page_bytes as f64 / (1024.0 * 1024.0 * 1024.0))
+    } else {
+        None
+    }
+}
+
+#[cfg(windows)]
+fn detect_free_disk_gb(path: &Path) -> Option<f64> {
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+    let probe = if path.exists() {
+        path
+    } else {
+        path.parent().filter(|p| p.exists()).unwrap_or_else(|| Path::new("C:\\"))
+    };
+    let wide: Vec<u16> = probe
+        .to_string_lossy()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut free_avail: u64 = 0;
+    let mut total: u64 = 0;
+    let mut total_free: u64 = 0;
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_avail,
+            &mut total,
+            &mut total_free,
+        )
+    };
+    (ok != 0).then_some(free_avail as f64 / (1024.0 * 1024.0 * 1024.0))
+}
+
+#[cfg(windows)]
+pub fn run_pc_setup_checks(hw: &HardwareProfile, cache_dir: &Path) -> Vec<PcSetupCheck> {
+    let mut checks = Vec::new();
+
+    // 1. GPU TDR Timeout (60s prevents false 0x887A0005/0007 resets during heavy PSO/streaming bursts)
+    let tdr_delay = read_hklm_dword(
+        r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
+        "TdrDelay",
+    )
+    .unwrap_or(2);
+    let tdr_ddi = read_hklm_dword(
+        r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
+        "TdrDdiDelay",
+    )
+    .unwrap_or(5);
+    if tdr_delay >= 60 && tdr_ddi >= 60 {
+        checks.push(PcSetupCheck {
+            id: "tdr",
+            title: "GPU Driver Timeout (TDR)",
+            status: "ok",
+            detail: format!("TdrDelay={tdr_delay}s, TdrDdiDelay={tdr_ddi}s (protected against long shader/streaming stalls)."),
+            fix_label: None,
+            needs_reboot: false,
+        });
+    } else {
+        checks.push(PcSetupCheck {
+            id: "tdr",
+            title: "GPU Driver Timeout (TDR)",
+            status: "warn",
+            detail: format!("Windows default TDR ({tdr_delay}s / {tdr_ddi}s) can trigger 0x887A0005/0007 GPU resets on heavy frames. Raise both to 60s."),
+            fix_label: Some("Apply TDR 60s"),
+            needs_reboot: true,
+        });
+    }
+
+    // 2. Windows Multi-Plane Overlay (MPO)
+    let mpo = read_hklm_dword(r"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode");
+    if mpo == Some(5) {
+        checks.push(PcSetupCheck {
+            id: "mpo",
+            title: "Windows Multi-Plane Overlay (MPO)",
+            status: "ok",
+            detail: "MPO is disabled (OverlayTestMode=5). Borderless flip and VRR presentation stay clear of DWM plane stalls.".to_string(),
+            fix_label: None,
+            needs_reboot: false,
+        });
+    } else {
+        checks.push(PcSetupCheck {
+            id: "mpo",
+            title: "Windows Multi-Plane Overlay (MPO)",
+            status: if hw.gpu_vendor == GpuVendor::Amd { "warn" } else { "info" },
+            detail: "MPO is currently active. Disabling MPO (OverlayTestMode=5) eliminates 1s borderless stalls and 0x887A0007 driver resets on AMD RDNA 2/3 and multi-display setups.".to_string(),
+            fix_label: Some("Disable MPO"),
+            needs_reboot: true,
+        });
+    }
+
+    // 3. AMD Radeon ULPS (Ultra Low Power State)
+    if hw.gpu_vendor == GpuVendor::Amd {
+        match detect_amd_ulps_enabled() {
+            Some(true) => checks.push(PcSetupCheck {
+                id: "ulps",
+                title: "AMD Radeon ULPS Power Saving",
+                status: "warn",
+                detail: "EnableUlps=1 is active on your AMD display adapter. Disabling ULPS prevents clock-gating freezes and 0x887A0007 GPU resets during long gameplay sessions.".to_string(),
+                fix_label: Some("Disable ULPS"),
+                needs_reboot: true,
+            }),
+            Some(false) => checks.push(PcSetupCheck {
+                id: "ulps",
+                title: "AMD Radeon ULPS Power Saving",
+                status: "ok",
+                detail: "EnableUlps=0 on AMD display adapter (clock-gating sleep disabled for stable pacing).".to_string(),
+                fix_label: None,
+                needs_reboot: false,
+            }),
+            None => {}
+        }
+    }
+
+    // 4. Windows Pagefile / Virtual Memory
+    if let Some(page_gb) = detect_pagefile_gb() {
+        let ram_gb = hw.ram_total_mb as f64 / 1024.0;
+        let low_commit = page_gb < 12.0 && ram_gb <= 34.0;
+        checks.push(PcSetupCheck {
+            id: "pagefile",
+            title: "Windows Virtual Memory (Pagefile)",
+            status: if low_commit { "warn" } else { "ok" },
+            detail: if low_commit {
+                format!("{page_gb:.1} GB pagefile with {ram_gb:.0} GB RAM. Increase Windows system-managed pagefile to at least 16 GB to prevent commit-limit crashes.")
+            } else {
+                format!("{page_gb:.1} GB pagefile available alongside {ram_gb:.0} GB physical RAM.")
+            },
+            fix_label: None,
+            needs_reboot: false,
+        });
+    }
+
+    // 5. High Performance GPU Preference
+    checks.push(PcSetupCheck {
+        id: "gpu_pref",
+        title: "Windows High-Performance GPU",
+        status: if hw.high_perf_gpu_registered { "ok" } else { "warn" },
+        detail: if hw.high_perf_gpu_registered {
+            format!("Registered GpuPreference=2 for LEONI executables ({}).", hw.gpu_name)
+        } else {
+            "Could not register Windows High-Performance GPU preference automatically.".to_string()
+        },
+        fix_label: None,
+        needs_reboot: false,
+    });
+
+    // 6. Shader Cache Drive Free Space
+    if let Some(free_gb) = detect_free_disk_gb(cache_dir) {
+        let ok = free_gb >= 10.0;
+        checks.push(PcSetupCheck {
+            id: "disk_space",
+            title: "Shader Cache Drive Free Space",
+            status: if ok { "ok" } else { "warn" },
+            detail: format!(
+                "{free_gb:.1} GB free on cache volume ({}).{}",
+                cache_dir.display(),
+                if ok { "" } else { " Keep at least 10 GB free for shader/PSO caches." }
+            ),
+            fix_label: None,
+            needs_reboot: false,
+        });
+    }
+
+    checks
+}
+
+#[cfg(not(windows))]
+pub fn run_pc_setup_checks(_hw: &HardwareProfile, _cache_dir: &Path) -> Vec<PcSetupCheck> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+pub fn apply_pc_setup_fix(fix_id: &str, hw: &HardwareProfile) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let (script, msg) = match fix_id {
+        "tdr" => (
+            r"$k='HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'; if(!(Test-Path $k)){New-Item -Path $k -Force | Out-Null}; Set-ItemProperty -Path $k -Name TdrDelay -Type DWord -Value 60; Set-ItemProperty -Path $k -Name TdrDdiDelay -Type DWord -Value 60",
+            "Set TdrDelay=60 and TdrDdiDelay=60. Restart Windows for the new GPU timeout to take effect.",
+        ),
+        "mpo" => (
+            r"$k='HKLM:\SOFTWARE\Microsoft\Windows\Dwm'; if(!(Test-Path $k)){New-Item -Path $k -Force | Out-Null}; Set-ItemProperty -Path $k -Name OverlayTestMode -Type DWord -Value 5",
+            "Disabled Windows MPO (OverlayTestMode=5). Restart Windows for the display compositor change to take effect.",
+        ),
+        "ulps" => {
+            if hw.gpu_vendor != GpuVendor::Amd {
+                return Err("AMD ULPS fix only applies to AMD Radeon GPUs.".to_string());
+            }
+            (
+                r"$b='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Get-ChildItem $b -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object { $p=(Get-ItemProperty $_.PSPath -Name ProviderName -ErrorAction SilentlyContinue).ProviderName; if($p -match 'AMD|Advanced Micro Devices'){ Set-ItemProperty -Path $_.PSPath -Name EnableUlps -Type DWord -Value 0 -ErrorAction SilentlyContinue } }",
+                "Disabled AMD ULPS (EnableUlps=0). Restart Windows to apply the driver setting.",
+            )
+        }
+        other => return Err(format!("Unknown PC setup fix: {other}")),
+    };
+
+    let escaped = script.replace('\'', "''");
+    let outer = format!(
+        "try {{ $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop -ArgumentList '-NoProfile','-NonInteractive','-Command','{escaped}' }} catch {{ exit 1223 }}; if (-not $p) {{ exit 1223 }}; exit $p.ExitCode"
+    );
+    let status = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &outer,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map_err(|e| format!("Failed to start PowerShell: {e}"))?;
+
+    if !status.success() {
+        return Err("Administrator approval was canceled or the registry update failed.".to_string());
+    }
+    Ok(msg.to_string())
+}
+
+#[cfg(not(windows))]
+pub fn apply_pc_setup_fix(_fix_id: &str, _hw: &HardwareProfile) -> Result<String, String> {
+    Err("Windows PC Setup fixes are only supported on Windows.".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -705,6 +1108,18 @@ mod tests {
         assert_eq!(fit_resolution_to_monitor(3440, 1440), "3440x1440");
         assert_eq!(fit_resolution_to_monitor(3840, 2160), "3840x2160");
         assert_eq!(fit_resolution_to_monitor(1366, 768), "1280x720");
+    }
+
+    #[test]
+    fn gpu_architecture_and_fsr4_native_detection_distinguish_rdna2_from_rdna4() {
+        assert_eq!(detect_gpu_arch(GpuVendor::Amd, "AMD Radeon RX 6800"), "rdna2");
+        assert_eq!(detect_gpu_arch(GpuVendor::Amd, "AMD Radeon RX 7900 XTX"), "rdna3");
+        assert_eq!(detect_gpu_arch(GpuVendor::Amd, "AMD Radeon RX 9070 XT"), "rdna4");
+        assert_eq!(detect_gpu_arch(GpuVendor::Nvidia, "NVIDIA GeForce RTX 5090"), "blackwell");
+        assert_eq!(detect_gpu_arch(GpuVendor::Nvidia, "NVIDIA GeForce RTX 4080"), "ada");
+        assert_eq!(detect_gpu_arch(GpuVendor::Nvidia, "NVIDIA GeForce RTX 3080"), "ampere");
+        assert_eq!(detect_gpu_arch(GpuVendor::Nvidia, "NVIDIA GeForce RTX 2080 Ti"), "turing");
+        assert_eq!(detect_gpu_arch(GpuVendor::Intel, "Intel(R) Arc(TM) B580 Graphics"), "arc");
     }
 
     #[test]
