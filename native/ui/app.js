@@ -39,14 +39,14 @@
       return {
         id: "amd",
         name: "LEONI AMD",
-        version: "LEONI AMD v3.2.0",
+        version: "LEONI AMD v3.3.0",
         binary: "leoni-amd.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.2.0",
+      version: "LEONI Unified v3.3.0",
       binary: "leoni-unified.exe",
     };
   }
@@ -601,13 +601,15 @@
       state.config.fsr_version = "auto";
       state.config.dedicated_present_queue = "auto";
       state.config.residency_priority = true;
+      state.config.submit_ahead = true;
+      state.config.defer_close = false;
       state.config.release_held = true;
       state.config.view_mirror = true;
       state.config.subrender_workers = 0;
       syncFormFromConfig();
       await saveConfig();
       await dismissCrash();
-      showToast("Applied Safe RDNA 2 stability settings (Auto FSR 3.1.6).", "ok");
+      showToast("Applied Safe RDNA 2 stability settings.", "ok");
     } else if (actionId === "enable_dred" && state.config) {
       state.config.gpu_crash_diagnostics = true;
       syncFormFromConfig();
@@ -1049,6 +1051,8 @@
     "motion_blur_limit",
     "motion_blur_scale",
     "rain_fix",
+    "submit_ahead",
+    "defer_close",
     "release_held",
     "view_mirror",
     "scoped_barriers",

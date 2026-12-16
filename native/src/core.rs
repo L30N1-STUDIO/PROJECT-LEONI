@@ -237,6 +237,10 @@ pub struct LeoniConfig {
     #[serde(default = "default_true")]
     pub frame_warp_with_fg: bool,
     #[serde(default = "default_true")]
+    pub submit_ahead: bool,
+    #[serde(default)]
+    pub defer_close: bool,
+    #[serde(default = "default_true")]
     pub release_held: bool,
     #[serde(default = "default_true")]
     pub view_mirror: bool,
@@ -1093,6 +1097,8 @@ impl LeoniConfig {
             frame_warp: false,
             frame_warp_reach: "1.9".to_string(),
             frame_warp_with_fg: true,
+            submit_ahead: true,
+            defer_close: false,
             release_held: true,
             view_mirror: true,
             scoped_barriers: true,
@@ -1438,6 +1444,8 @@ impl LeoniConfig {
         get_bool("frame_warp", &mut cfg.frame_warp);
         get_str("frame_warp_reach", &mut cfg.frame_warp_reach);
         get_bool("frame_warp_with_fg", &mut cfg.frame_warp_with_fg);
+        get_bool("submit_ahead", &mut cfg.submit_ahead);
+        get_bool("defer_close", &mut cfg.defer_close);
         get_bool("release_held", &mut cfg.release_held);
         get_bool("view_mirror", &mut cfg.view_mirror);
         get_bool("scoped_barriers", &mut cfg.scoped_barriers);
@@ -1675,8 +1683,8 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.2.0:
-        // 6 on <=16T (reserves 2 cores for relay/prep), 7 on 17..19T, 8 on >=20T (10C/12C/16C+).
+        // Auto (0) scales subrender workers safely in engine v3.3.0:
+        // 6 on <=12T (6C/12T), 7 on 13..16T (8C/16T + 1 submit-ahead = 8 cores), 8 on >=17T (10C/12C/16C+).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
             0..=6 => "0".to_string(),
@@ -1692,7 +1700,9 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.2.0 stability & anti-stutter defaults.
+        // LEONI v3.3.0 stability & dense-city CPU defaults.
+        c.submit_ahead = true;
+        c.defer_close = false;
         c.even_pacing = true;
         c.pipeline_wait_ms = 2;
         c.pipeline_grace_frames = 90;
@@ -1748,6 +1758,8 @@ impl LeoniConfig {
             c.anr_path = def.anr_path.clone();
             c.anr_scene_cut = def.anr_scene_cut;
             c.antilag2 = def.antilag2;
+            c.submit_ahead = def.submit_ahead;
+            c.defer_close = def.defer_close;
             c.even_pacing = def.even_pacing;
             c.pipeline_wait_ms = def.pipeline_wait_ms;
             c.pipeline_grace_frames = def.pipeline_grace_frames;
@@ -2163,7 +2175,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.2.0 and LEONI AMD v3.2.0
+    // Shared flags supported by LEONI Unified v3.3.0 and LEONI AMD v3.3.0
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2178,6 +2190,14 @@ pub fn build_env_vars(
     }
     if c.dstorage_workers > 0 {
         set("LEONI_DSTORAGE_WORKERS", c.dstorage_workers.to_string());
+    }
+    if engine == ActiveEngine::Unified {
+        if !c.submit_ahead {
+            set("LEONI_SUBMIT_AHEAD", "0".to_string());
+        }
+        if c.defer_close {
+            set("LEONI_DEFER_CLOSE", "1".to_string());
+        }
     }
     if !c.release_held {
         set("LEONI_OPT_RELEASE_HELD", "0".to_string());
@@ -3382,7 +3402,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.2.0)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.3.0)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -3912,7 +3932,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.2.0 fixes dedicated-present queue deadlocks and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for rock-solid driver stability.".to_string(),
+            "LEONI v3.3.0 fixes RDNA 2 shadow/GI hazards, dedicated-present queue deadlocks, and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for rock-solid driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4605,6 +4625,39 @@ mod tests {
         assert!(adv.actions.iter().any(|a| a.id == "open_system"));
         dismiss_crash(&isolated, &adv.id).unwrap();
         assert!(analyze_last_crash(&isolated, &amd_hw).is_none());
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v33_submit_ahead_and_defer_close_env_defaults_and_overrides() {
+        let td = temp_dir("v33_pipeline");
+        let paths = LeoniPaths::from_root(td.clone());
+        let amd_hw = mock_amd_hw();
+
+        // Defaults: submit_ahead=true (engine default ON -> no env needed),
+        // defer_close=false (engine default OFF -> no env needed).
+        let def_cfg = LeoniConfig::defaults(&paths);
+        assert!(def_cfg.submit_ahead);
+        assert!(!def_cfg.defer_close);
+        let def_env = env_map(&def_cfg, &paths, &amd_hw);
+        assert!(!def_env.contains_key("LEONI_SUBMIT_AHEAD"));
+        assert!(!def_env.contains_key("LEONI_DEFER_CLOSE"));
+
+        // Explicit overrides: submit_ahead=false emits LEONI_SUBMIT_AHEAD=0;
+        // defer_close=true emits LEONI_DEFER_CLOSE=1.
+        let mut custom = def_cfg.clone();
+        custom.submit_ahead = false;
+        custom.defer_close = true;
+        let custom_env = env_map(&custom, &paths, &amd_hw);
+        assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("0"));
+        assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("1"));
+
+        // Pre-unified AMD Edition does not emit Unified v3.3.0 pipeline toggles.
+        custom.engine_mode = "amd".to_string();
+        let amd_ed_env = env_map(&custom, &paths, &amd_hw);
+        assert!(!amd_ed_env.contains_key("LEONI_SUBMIT_AHEAD"));
+        assert!(!amd_ed_env.contains_key("LEONI_DEFER_CLOSE"));
 
         let _ = fs::remove_dir_all(&td);
     }

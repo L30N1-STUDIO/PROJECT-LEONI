@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.2.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.3.0 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.2.0 emblem"
+          alt="PROJECT LEONI v3.3.0 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.2.0</span>
+                <span id="engine-badge-text">LEONI Unified v3.3.0</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -878,7 +878,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>World, Camera &amp; Effects</h2>
-            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.2.0 engine.</p>
+            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.3.0 engine.</p>
           </header>
 
           <div class="settings-group">
@@ -1224,7 +1224,7 @@
                     <span class="setting-label">AMD Radeon Anti-Lag 2</span>
                     <span class="engine-tag">AMD</span>
                   </span>
-                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI v3.2.0 keeps direct graphics-queue presentation active when FG is Off).</span>
+                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI v3.3.0 keeps direct graphics-queue presentation active when FG is Off).</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-antilag2" class="switch-input" data-field="antilag2">
@@ -1298,7 +1298,7 @@
                     <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
                     <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.2.0.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.3.0.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -1321,7 +1321,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.2.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating, async COM reaping, and safe queue synchronization. LEONI AMD v3.2.0 is bundled as a manual fallback.</p>
+            <p>LEONI Unified v3.3.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating, async submit-ahead, parallel command-list close, and safe queue synchronization. LEONI AMD is bundled as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -1333,7 +1333,7 @@
               <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.2.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.3.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
@@ -1493,10 +1493,32 @@
                 </div>
               </div>
 
+              <label class="setting-row is-toggle" for="toggle-submit-ahead" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Async submit-ahead thread (LEONI_SUBMIT_AHEAD)</span>
+                  <span class="setting-desc">Default ON in v3.3.0. Offloads D3D12 submission preparation onto a dedicated high-priority thread so city draw recording overlaps GPU prep.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-submit-ahead" class="switch-input" data-field="submit_ahead">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-defer-close" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label">Deferred command-list close (LEONI_DEFER_CLOSE)</span>
+                  <span class="setting-desc">Default OFF in v3.3.0 so command lists close in parallel across recording workers instead of serially inside submit prep.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-defer-close" class="switch-input" data-field="defer_close">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
               <label class="setting-row is-toggle" for="toggle-release-held" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label">Async D3D12 resource reaper (LEONI_OPT_RELEASE_HELD)</span>
-                  <span class="setting-desc">Default ON in v3.2.0. Moves tens of millions of D3D12 COM Release() calls off the render relay thread to cut CPU prep spikes.</span>
+                  <span class="setting-desc">Default ON. Moves tens of millions of D3D12 COM Release() calls off the render relay thread to cut CPU prep spikes.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-release-held" class="switch-input" data-field="release_held">
@@ -1507,7 +1529,7 @@
               <label class="setting-row is-toggle" for="toggle-view-mirror" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label">Descriptor view mirror (LEONI_OPT_VIEW_MIRROR)</span>
-                  <span class="setting-desc">Default ON in v3.2.0. Skips redundant write-combined PCIe descriptor writes and reduces buffer-set lock contention.</span>
+                  <span class="setting-desc">Default ON. Skips redundant write-combined PCIe descriptor writes and reduces buffer-set lock contention.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-view-mirror" class="switch-input" data-field="view_mirror">
@@ -1864,7 +1886,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.2.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.3.0</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>
