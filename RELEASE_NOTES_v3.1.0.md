@@ -17,8 +17,9 @@ Major stability, GPU pipeline, and frame-pacing engine upgrade for **PROJECT LEO
 - **All PROJECT LEONI Core Optimizations Preserved**:
   - Strict Windows PSO blob scoping per adapter, driver version, and PIX state.
   - 4-tier WDDM residency priority alongside asynchronous texture paging.
-  - AMD 13-SGPR root constants hoisting, Wave64 compute retry, and 256 KiB copy-heap packing on `< 10 GB` VRAM cards.
-  - Even Frame Pacing (`LEONI_EVEN_PACING=1`), AMD Radeon Anti-Lag 2, 1024-pt R2C/C2R FFT audio reverb, and lock-free `ObjectsFast` buffer lookups.
+  - AMD 13-SGPR root constants hoisting, AMD VGPR/CFG passes (`LEONI_LOOP_EXIT`, `LEONI_JOIN_EDGES`), `v_perm_b32` / `v_movrels_b32` lowering optimization (`perm.rs`), native Wave64 compute retry, and 256 KiB copy-heap packing on `< 10 GB` VRAM cards.
+  - 8C/16T DirectStorage streaming worker balance (4 primary + 2 overflow burst workers on 8C/16T non-hybrid CPUs, keeping >8-core CPUs and hybrid E-core systems at full native capacity).
+  - Even Frame Pacing (`LEONI_EVEN_PACING=1`), AMD Radeon Anti-Lag 2, `LEONI_CORES=ccd` thread placement alias, 1024-pt R2C/C2R FFT audio reverb, and lock-free `ObjectsFast` buffer lookups.
   - FSR 4.1.2 / 3.1.6 version pinning and placed-alias barrier ordering.
   - PROJECT LEONI painted F9 HUD (`V3.1.0`), obsidian emerald-cyan shader-compilation banner, and 5-tab right-docked F10 Quick Settings drawer.
 
@@ -36,5 +37,5 @@ Because v3.1.0 upgrades the Unified Engine to promoted shader bindings, shaders 
 | File | SHA-256 |
 | :--- | :--- |
 | `LEONI.exe` | `FF0BB6B434ADC0A68B337A1D7F7A2C238AB447FBACA1CCDF136B3702A065C119` |
-| `bin/leoni-unified.exe` | `484E3FD667D0526EB8EECFC46B1AC20D5CF3D551EF4C5376BE5FC9585FA6DEF8` |
+| `bin/leoni-unified.exe` | `B4DA288C16C4E45A8A60F2A81574FBCFB1A6E8D1C20A2D23E320CA202A97F2F0` |
 | `bin/leoni-amd.exe` | `07362FCE55182E8F2A13F8539A10CB5E189F6E1F39BE32BA460A9728C0E27A04` |
