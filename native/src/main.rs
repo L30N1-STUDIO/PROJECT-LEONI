@@ -129,7 +129,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let proxy = event_loop.create_proxy();
 
     let mut wb = WindowBuilder::new()
-        .with_title("PROJECT LEONI v3.4.1 | Unified PC Runtime")
+        .with_title("PROJECT LEONI v3.4.2 | Unified PC Runtime")
         .with_inner_size(LogicalSize::new(1260.0, 800.0))
         .with_min_inner_size(LogicalSize::new(420.0, 560.0));
 
@@ -331,7 +331,7 @@ fn main() -> ExitCode {
             "--help" | "-h" => {
                 #[cfg(windows)]
                 attach_parent_console_if_present();
-                println!("PROJECT LEONI v3.4.1 - Unified Xbox Series PC Runtime Launcher");
+                println!("PROJECT LEONI v3.4.2 - Unified Xbox Series PC Runtime Launcher");
                 println!("  LEONI.exe                       Open native launcher window");
                 println!("  LEONI.exe --launch <preset>     Launch directly using a preset");
                 println!("  LEONI.exe --preview-server <p>  Serve UI locally on 127.0.0.1:<p>");
