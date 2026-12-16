@@ -47,8 +47,8 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.0.2",
-            Self::Amd => "LEONI AMD v3.0.2",
+            Self::Unified => "LEONI Unified v3.1.0",
+            Self::Amd => "LEONI AMD v3.1.0",
         }
     }
 
@@ -61,7 +61,8 @@ impl ActiveEngine {
 
     pub fn shader_replace_dirname(self) -> &'static str {
         match self {
-            Self::Unified | Self::Amd => "shader-replace-unified",
+            Self::Unified => "shader-replace-unified",
+            Self::Amd => "shader-replace-amd",
         }
     }
 }
@@ -208,7 +209,7 @@ impl HardwareProfile {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.0.2 combines the high-throughput v3 core with full
+    // LEONI Unified v3.1.0 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }

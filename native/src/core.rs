@@ -411,15 +411,26 @@ impl LeoniPaths {
         }
     }
 
-    pub fn shader_replace_dir_for(&self, _engine: ActiveEngine) -> &Path {
-        if self.unified_shader_replace_dir.is_dir() {
-            &self.unified_shader_replace_dir
-        } else if self.amd_shader_replace_dir.is_dir() {
-            &self.amd_shader_replace_dir
-        } else if self.nvidia_shader_replace_dir.is_dir() {
-            &self.nvidia_shader_replace_dir
-        } else {
-            &self.unified_shader_replace_dir
+    pub fn shader_replace_dir_for(&self, engine: ActiveEngine) -> &Path {
+        match engine {
+            ActiveEngine::Amd => {
+                if self.amd_shader_replace_dir.is_dir() {
+                    &self.amd_shader_replace_dir
+                } else {
+                    &self.unified_shader_replace_dir
+                }
+            }
+            ActiveEngine::Unified => {
+                if self.unified_shader_replace_dir.is_dir() {
+                    &self.unified_shader_replace_dir
+                } else if self.amd_shader_replace_dir.is_dir() {
+                    &self.amd_shader_replace_dir
+                } else if self.nvidia_shader_replace_dir.is_dir() {
+                    &self.nvidia_shader_replace_dir
+                } else {
+                    &self.unified_shader_replace_dir
+                }
+            }
         }
     }
 
@@ -1871,7 +1882,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI Unified v3.0.2 and LEONI AMD v3.0.2
+    // Shared flags supported by both LEONI Unified v3.1.0 and LEONI AMD v3.1.0
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -1924,7 +1935,7 @@ pub fn build_env_vars(
         set("LEONI_OWNED", owned.join(","));
     }
 
-    // Both LEONI Unified v3.0.2 and LEONI AMD v3.0.2 (pre-unified) read PascalCase `bindings.ini`
+    // Both LEONI Unified v3.1.0 and LEONI AMD v3.1.0 (pre-unified) read PascalCase `bindings.ini`
     // via `LEONI_MNK_BINDINGS` and share the full v3 pipeline, XeSS, and DualSense env surface.
     let bin_bindings = paths.bin_dir.join("bindings.ini");
     let bindings_path = if bin_bindings.is_file() {
@@ -2946,7 +2957,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.0.2)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.1.0)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
