@@ -47,8 +47,8 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.3.2",
-            Self::Amd => "LEONI AMD v3.3.2",
+            Self::Unified => "LEONI Unified v3.4.0",
+            Self::Amd => "LEONI AMD v3.4.0",
         }
     }
 
@@ -253,7 +253,7 @@ pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.3.2 combines the high-throughput v3 core with full
+    // LEONI Unified v3.4.0 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }
@@ -891,6 +891,266 @@ fn detect_free_disk_gb(path: &Path) -> Option<f64> {
     (ok != 0).then_some(free_avail as f64 / (1024.0 * 1024.0 * 1024.0))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RamSmbiosInfo {
+    dimm_count: usize,
+    mem_type: &'static str,
+    configured_mts: u32,
+    rated_mts: u32,
+}
+
+fn smbios_mem_type_name(code: u8) -> &'static str {
+    match code {
+        0x18 => "DDR3",
+        0x1A => "DDR4",
+        0x1E => "LPDDR4",
+        0x22 => "DDR5",
+        0x23 => "LPDDR5",
+        _ => "RAM",
+    }
+}
+
+/// Parses a raw SMBIOS `RSMB` firmware blob (`GetSystemFirmwareTable`) and
+/// summarizes populated Type 17 Memory Device entries.
+fn parse_smbios_ram(raw: &[u8]) -> Option<RamSmbiosInfo> {
+    if raw.len() < 8 {
+        return None;
+    }
+    let table_len = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]) as usize;
+    let data = &raw[8..8 + table_len.min(raw.len() - 8)];
+    let mut off = 0usize;
+    let mut dimm_count = 0usize;
+    let mut mem_type = "RAM";
+    let mut configured_mts = 0u32;
+    let mut rated_mts = 0u32;
+
+    while off + 4 <= data.len() {
+        let stype = data[off];
+        let slen = data[off + 1] as usize;
+        if slen < 4 || off + slen > data.len() {
+            break;
+        }
+        if stype == 127 {
+            break;
+        }
+        if stype == 17 && slen >= 0x17 {
+            let size_raw = u16::from_le_bytes([data[off + 0x0C], data[off + 0x0D]]);
+            let populated = size_raw != 0 && size_raw != 0xFFFF;
+            if populated {
+                dimm_count += 1;
+                let t = smbios_mem_type_name(data[off + 0x12]);
+                if t != "RAM" {
+                    mem_type = t;
+                }
+                let mut rated = u32::from(u16::from_le_bytes([data[off + 0x15], data[off + 0x16]]));
+                if rated == 0xFFFF && slen >= 0x58 {
+                    rated = u32::from_le_bytes([
+                        data[off + 0x54],
+                        data[off + 0x55],
+                        data[off + 0x56],
+                        data[off + 0x57],
+                    ]);
+                }
+                let mut cfg = if slen >= 0x22 {
+                    u32::from(u16::from_le_bytes([data[off + 0x20], data[off + 0x21]]))
+                } else {
+                    0
+                };
+                if cfg == 0xFFFF && slen >= 0x5C {
+                    cfg = u32::from_le_bytes([
+                        data[off + 0x58],
+                        data[off + 0x59],
+                        data[off + 0x5A],
+                        data[off + 0x5B],
+                    ]);
+                }
+                if cfg == 0 {
+                    cfg = rated;
+                }
+                if cfg > 0 {
+                    configured_mts = if configured_mts == 0 { cfg } else { configured_mts.min(cfg) };
+                }
+                if rated > rated_mts {
+                    rated_mts = rated;
+                }
+            }
+        }
+        // Advance past formatted structure and null-terminated string set.
+        let mut next = off + slen;
+        while next + 1 < data.len() {
+            if data[next] == 0 && data[next + 1] == 0 {
+                next += 2;
+                break;
+            }
+            next += 1;
+        }
+        if next <= off {
+            break;
+        }
+        off = next;
+    }
+
+    (dimm_count > 0).then_some(RamSmbiosInfo {
+        dimm_count,
+        mem_type,
+        configured_mts,
+        rated_mts,
+    })
+}
+
+fn evaluate_ram_check(info: &RamSmbiosInfo) -> (&'static str, String) {
+    let speed_str = if info.configured_mts > 0 {
+        format!("{} {} MT/s", info.mem_type, info.configured_mts)
+    } else {
+        info.mem_type.to_string()
+    };
+    if info.dimm_count == 1 {
+        return (
+            "warn",
+            format!(
+                "Single-channel RAM detected (1 populated DIMM, {speed_str}). Adding a matching second stick for dual-channel bandwidth reduces dense-city CPU/memory stalls."
+            ),
+        );
+    }
+    if info.configured_mts > 0 && info.rated_mts > info.configured_mts + 200 {
+        return (
+            "warn",
+            format!(
+                "{} DIMMs of {} running at {} MT/s (rated {} MT/s). Enable XMP/DOCP/EXPO in BIOS for full memory bandwidth.",
+                info.dimm_count, info.mem_type, info.configured_mts, info.rated_mts
+            ),
+        );
+    }
+    if info.mem_type == "DDR4" && info.configured_mts > 0 && info.configured_mts <= 2666 {
+        return (
+            "warn",
+            format!(
+                "{} DIMMs of DDR4 running at {} MT/s (stock JEDEC). Enable XMP/DOCP in BIOS if your kit is rated 3200-3600 MT/s.",
+                info.dimm_count, info.configured_mts
+            ),
+        );
+    }
+    if info.mem_type == "DDR5" && info.configured_mts > 0 && info.configured_mts <= 4800 {
+        return (
+            "info",
+            format!(
+                "{} DIMMs of DDR5 running at {} MT/s (JEDEC base). Enable EXPO/XMP in BIOS if your kit supports higher speeds.",
+                info.dimm_count, info.configured_mts
+            ),
+        );
+    }
+    (
+        "ok",
+        format!(
+            "{} populated DIMMs detected ({speed_str}, multi-channel active).",
+            info.dimm_count
+        ),
+    )
+}
+
+#[cfg(windows)]
+fn detect_ram_smbios() -> Option<RamSmbiosInfo> {
+    use windows_sys::Win32::System::SystemInformation::GetSystemFirmwareTable;
+    const RSMB: u32 = u32::from_be_bytes(*b"RSMB");
+    let needed = unsafe { GetSystemFirmwareTable(RSMB, 0, std::ptr::null_mut(), 0) };
+    if needed < 8 || needed > 4 * 1024 * 1024 {
+        return None;
+    }
+    let mut buf = vec![0u8; needed as usize];
+    let got = unsafe { GetSystemFirmwareTable(RSMB, 0, buf.as_mut_ptr().cast(), needed) };
+    if got < 8 {
+        return None;
+    }
+    buf.truncate(got as usize);
+    parse_smbios_ram(&buf)
+}
+
+/// Probes `D3D12_FEATURE_D3D12_OPTIONS16::GPUUploadHeapSupported` via dynamic
+/// `d3d12.dll` lookup (<5 ms, zero extra crate dependencies). Returns `Some(true)`
+/// when ReBAR / Smart Access Memory GPU Upload Heaps are active, `Some(false)`
+/// when unsupported/disabled, or `None` if system `d3d12.dll` does not recognize
+/// `OPTIONS16`.
+#[cfg(windows)]
+fn detect_rebar_gpu_upload_heap() -> Option<bool> {
+    use std::ffi::c_void;
+    use windows_sys::Win32::Foundation::FreeLibrary;
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+    #[repr(C)]
+    struct D3D12Options16 {
+        dynamic_depth_bias_supported: i32,
+        gpu_upload_heap_supported: i32,
+    }
+
+    const IID_ID3D12_DEVICE: Guid = Guid {
+        data1: 0x1898_19f1,
+        data2: 0x1db6,
+        data3: 0x4b57,
+        data4: [0xbe, 0x54, 0x18, 0x21, 0x33, 0x9b, 0x85, 0xf7],
+    };
+    const D3D_FEATURE_LEVEL_11_0: u32 = 0xB000;
+    const D3D12_FEATURE_D3D12_OPTIONS16: i32 = 45;
+
+    let dll: Vec<u16> = "d3d12.dll\0".encode_utf16().collect();
+    let module = unsafe { LoadLibraryW(dll.as_ptr()) };
+    if module.is_null() {
+        return None;
+    }
+    let result = (|| -> Option<bool> {
+        let proc = unsafe { GetProcAddress(module, b"D3D12CreateDevice\0".as_ptr()) }?;
+        type CreateDeviceFn = unsafe extern "system" fn(
+            *mut c_void,
+            u32,
+            *const Guid,
+            *mut *mut c_void,
+        ) -> i32;
+        let create_device: CreateDeviceFn = unsafe { std::mem::transmute(proc) };
+        let mut device: *mut c_void = std::ptr::null_mut();
+        let hr = unsafe {
+            create_device(
+                std::ptr::null_mut(),
+                D3D_FEATURE_LEVEL_11_0,
+                &IID_ID3D12_DEVICE,
+                &mut device,
+            )
+        };
+        if hr < 0 || device.is_null() {
+            return None;
+        }
+        // ID3D12Device vtable: 0..2 IUnknown, 3..6 ID3D12Object, 7..12 device methods,
+        // 13 CheckFeatureSupport(this, feature, data, data_size) -> HRESULT.
+        let vtbl = unsafe { *(device as *const *const usize) };
+        type ReleaseFn = unsafe extern "system" fn(*mut c_void) -> u32;
+        type CheckFeatureFn = unsafe extern "system" fn(*mut c_void, i32, *mut c_void, u32) -> i32;
+        let release: ReleaseFn = unsafe { std::mem::transmute(*vtbl.add(2)) };
+        let check_feature: CheckFeatureFn = unsafe { std::mem::transmute(*vtbl.add(13)) };
+
+        let mut opts = D3D12Options16 {
+            dynamic_depth_bias_supported: 0,
+            gpu_upload_heap_supported: 0,
+        };
+        let feat_hr = unsafe {
+            check_feature(
+                device,
+                D3D12_FEATURE_D3D12_OPTIONS16,
+                (&raw mut opts).cast(),
+                std::mem::size_of::<D3D12Options16>() as u32,
+            )
+        };
+        unsafe { release(device) };
+        (feat_hr >= 0).then_some(opts.gpu_upload_heap_supported != 0)
+    })();
+    unsafe { FreeLibrary(module) };
+    result
+}
+
 #[cfg(windows)]
 pub fn run_pc_setup_checks(hw: &HardwareProfile, cache_dir: &Path) -> Vec<PcSetupCheck> {
     let mut checks = Vec::new();
@@ -1020,6 +1280,47 @@ pub fn run_pc_setup_checks(hw: &HardwareProfile, cache_dir: &Path) -> Vec<PcSetu
         });
     }
 
+    // 7. Resizable BAR / AMD Smart Access Memory (D3D12 GPU Upload Heap)
+    match detect_rebar_gpu_upload_heap() {
+        Some(true) => checks.push(PcSetupCheck {
+            id: "rebar",
+            title: "Resizable BAR / Smart Access Memory",
+            status: "ok",
+            detail: "GPUUploadHeapSupported=true (ReBAR/SAM active). LEONI v3.4.0 streams coalesced per-frame uploads directly to VRAM.".to_string(),
+            fix_label: None,
+            needs_reboot: false,
+        }),
+        Some(false) => checks.push(PcSetupCheck {
+            id: "rebar",
+            title: "Resizable BAR / Smart Access Memory",
+            status: "warn",
+            detail: "GPUUploadHeapSupported=false. Enable Above 4G Decoding and Resizable BAR / Smart Access Memory in BIOS for faster RAM-to-VRAM streaming.".to_string(),
+            fix_label: None,
+            needs_reboot: false,
+        }),
+        None => checks.push(PcSetupCheck {
+            id: "rebar",
+            title: "Resizable BAR / Smart Access Memory",
+            status: "info",
+            detail: "System D3D12 did not report OPTIONS16 directly (Agility SDK checks GPUUploadHeapSupported on game launch). Ensure Above 4G Decoding and ReBAR/SAM are enabled in BIOS.".to_string(),
+            fix_label: None,
+            needs_reboot: false,
+        }),
+    }
+
+    // 8. System RAM Channels & XMP/DOCP/EXPO Speed (SMBIOS Type 17)
+    if let Some(ram) = detect_ram_smbios() {
+        let (status, detail) = evaluate_ram_check(&ram);
+        checks.push(PcSetupCheck {
+            id: "ram_xmp",
+            title: "System RAM Channels & Speed (XMP/EXPO)",
+            status,
+            detail,
+            fix_label: None,
+            needs_reboot: false,
+        });
+    }
+
     checks
 }
 
@@ -1144,5 +1445,60 @@ mod tests {
         assert!(hw.ram_total_mb >= 1024);
         assert!(hw.monitor_width >= 640);
         assert!(hw.monitor_height >= 480);
+        let checks = run_pc_setup_checks(&hw, std::path::Path::new("."));
+        assert!(checks.iter().any(|c| c.id == "rebar"));
+        for c in &checks {
+            if c.id == "rebar" || c.id == "ram_xmp" {
+                println!("PC Setup [{}] ({}): {}", c.id, c.status, c.detail);
+            }
+        }
+    }
+
+    #[test]
+    fn smbios_type17_parser_detects_dimms_ddr_gen_and_xmp_warnings() {
+        fn make_type17(size_mb: u16, mem_type: u8, rated: u16, configured: u16) -> Vec<u8> {
+            let mut rec = vec![0u8; 0x24];
+            rec[0] = 17;
+            rec[1] = 0x24;
+            rec[0x0C..0x0E].copy_from_slice(&size_mb.to_le_bytes());
+            rec[0x12] = mem_type;
+            rec[0x15..0x17].copy_from_slice(&rated.to_le_bytes());
+            rec[0x20..0x22].copy_from_slice(&configured.to_le_bytes());
+            rec.extend_from_slice(&[0, 0]); // empty string-set terminator
+            rec
+        }
+        fn wrap_rsmb(body: &[u8]) -> Vec<u8> {
+            let mut raw = vec![0u8, 3, 2, 0];
+            raw.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            raw.extend_from_slice(body);
+            raw
+        }
+
+        // Empty slot + 2 populated DDR4-3200 sticks -> ok.
+        let mut body = Vec::new();
+        body.extend_from_slice(&make_type17(0, 0x1A, 0, 0));
+        body.extend_from_slice(&make_type17(16384, 0x1A, 3200, 3200));
+        body.extend_from_slice(&make_type17(16384, 0x1A, 3200, 3200));
+        let info = parse_smbios_ram(&wrap_rsmb(&body)).expect("parsed 2 DIMMs");
+        assert_eq!(info.dimm_count, 2);
+        assert_eq!(info.mem_type, "DDR4");
+        assert_eq!(info.configured_mts, 3200);
+        assert_eq!(evaluate_ram_check(&info).0, "ok");
+
+        // 2 DDR4 sticks stuck at 2133 MT/s JEDEC -> warn XMP.
+        let mut body_jedec = Vec::new();
+        body_jedec.extend_from_slice(&make_type17(16384, 0x1A, 3200, 2133));
+        body_jedec.extend_from_slice(&make_type17(16384, 0x1A, 3200, 2133));
+        let info_jedec = parse_smbios_ram(&wrap_rsmb(&body_jedec)).unwrap();
+        assert_eq!(evaluate_ram_check(&info_jedec).0, "warn");
+
+        // Single DIMM DDR5-6000 -> warn single-channel.
+        let info_single = parse_smbios_ram(&wrap_rsmb(&make_type17(16384, 0x22, 6000, 6000))).unwrap();
+        assert_eq!(info_single.dimm_count, 1);
+        assert_eq!(evaluate_ram_check(&info_single).0, "warn");
+
+        // Truncated / empty VM SMBIOS -> None without panic.
+        assert_eq!(parse_smbios_ram(&[]), None);
+        assert_eq!(parse_smbios_ram(&wrap_rsmb(&make_type17(0, 0x1A, 0, 0))), None);
     }
 }
