@@ -47,8 +47,8 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.4.0",
-            Self::Amd => "LEONI AMD v3.4.0",
+            Self::Unified => "LEONI Unified v3.4.1",
+            Self::Amd => "LEONI AMD v3.4.1",
         }
     }
 
@@ -253,7 +253,7 @@ pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.4.0 combines the high-throughput v3 core with full
+    // LEONI Unified v3.4.1 combines the high-throughput v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }
@@ -1286,7 +1286,7 @@ pub fn run_pc_setup_checks(hw: &HardwareProfile, cache_dir: &Path) -> Vec<PcSetu
             id: "rebar",
             title: "Resizable BAR / Smart Access Memory",
             status: "ok",
-            detail: "GPUUploadHeapSupported=true (ReBAR/SAM active). LEONI v3.4.0 streams coalesced per-frame uploads directly to VRAM.".to_string(),
+            detail: "GPUUploadHeapSupported=true (ReBAR/SAM active). Fast dedicated VRAM copy-queue path is active by default (LARP_HEAP_DIRECT=submit opt-in).".to_string(),
             fix_label: None,
             needs_reboot: false,
         }),
