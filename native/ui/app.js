@@ -39,14 +39,14 @@
       return {
         id: "amd",
         name: "LEONI AMD",
-        version: "LEONI AMD v3.3.0",
+        version: "LEONI AMD v3.3.1",
         binary: "leoni-amd.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.3.0",
+      version: "LEONI Unified v3.3.1",
       binary: "leoni-unified.exe",
     };
   }
@@ -601,8 +601,8 @@
       state.config.fsr_version = "auto";
       state.config.dedicated_present_queue = "auto";
       state.config.residency_priority = true;
-      state.config.submit_ahead = true;
-      state.config.defer_close = false;
+      state.config.submit_ahead = false;
+      state.config.defer_close = true;
       state.config.release_held = true;
       state.config.view_mirror = true;
       state.config.subrender_workers = 0;

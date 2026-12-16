@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.3.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.3.1 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.3.0 emblem"
+          alt="PROJECT LEONI v3.3.1 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.3.0</span>
+                <span id="engine-badge-text">LEONI Unified v3.3.1</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -1321,7 +1321,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.3.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating, async submit-ahead, parallel command-list close, and safe queue synchronization. LEONI AMD is bundled as a manual fallback.</p>
+            <p>LEONI Unified v3.3.1 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with runtime hardware gating, async submit-ahead, parallel command-list close, and safe queue synchronization. LEONI AMD is bundled as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -1333,7 +1333,7 @@
               <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.3.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.3.1 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
@@ -1496,7 +1496,7 @@
               <label class="setting-row is-toggle" for="toggle-submit-ahead" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label">Async submit-ahead thread (LEONI_SUBMIT_AHEAD)</span>
-                  <span class="setting-desc">Default ON in v3.3.0. Offloads D3D12 submission preparation onto a dedicated high-priority thread so city draw recording overlaps GPU prep.</span>
+                  <span class="setting-desc">Default OFF (recommended). Keeps split-and-send GPU overlap active. Turn ON only for high-core (>16T) testing; bypasses send-as-prepared splitting.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-submit-ahead" class="switch-input" data-field="submit_ahead">
@@ -1507,7 +1507,7 @@
               <label class="setting-row is-toggle" for="toggle-defer-close" data-engine-only="unified">
                 <span class="setting-info">
                   <span class="setting-label">Deferred command-list close (LEONI_DEFER_CLOSE)</span>
-                  <span class="setting-desc">Default OFF in v3.3.0 so command lists close in parallel across recording workers instead of serially inside submit prep.</span>
+                  <span class="setting-desc">Default ON (recommended). Folds prelude barriers and copy-backs into open title command lists and keeps Close() off critical render phases.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-defer-close" class="switch-input" data-field="defer_close">
@@ -1886,7 +1886,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.3.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.3.1</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>

@@ -8,7 +8,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 6;
+pub const CONFIG_SCHEMA_VERSION: u32 = 7;
 
 pub const ENGINE_MODES: &[&str] = &["auto", "unified", "amd"];
 pub const CONSOLES: &[&str] = &["series-x", "series-s"];
@@ -236,9 +236,9 @@ pub struct LeoniConfig {
     pub frame_warp_reach: String,
     #[serde(default = "default_true")]
     pub frame_warp_with_fg: bool,
-    #[serde(default = "default_true")]
-    pub submit_ahead: bool,
     #[serde(default)]
+    pub submit_ahead: bool,
+    #[serde(default = "default_true")]
     pub defer_close: bool,
     #[serde(default = "default_true")]
     pub release_held: bool,
@@ -1097,8 +1097,8 @@ impl LeoniConfig {
             frame_warp: false,
             frame_warp_reach: "1.9".to_string(),
             frame_warp_with_fg: true,
-            submit_ahead: true,
-            defer_close: false,
+            submit_ahead: false,
+            defer_close: true,
             release_held: true,
             view_mirror: true,
             scoped_barriers: true,
@@ -1534,13 +1534,22 @@ impl LeoniConfig {
                 if prior < CONFIG_SCHEMA_VERSION {
                     // v6 migration: switch legacy hardcoded 8 subrender workers on <=8C
                     // CPUs to core-aware Auto (0) and clear NVIDIA-only flags on AMD/Intel.
-                    if cfg.subrender_workers == 8 && hw.cpu_physical_cores <= 8 {
-                        cfg.subrender_workers = 0;
+                    if prior < 6 {
+                        if cfg.subrender_workers == 8 && hw.cpu_physical_cores <= 8 {
+                            cfg.subrender_workers = 0;
+                        }
+                        if hw.gpu_vendor != GpuVendor::Nvidia {
+                            cfg.frame_warp = false;
+                            cfg.ray_reconstruction = false;
+                            cfg.neural_rendering = false;
+                        }
                     }
-                    if hw.gpu_vendor != GpuVendor::Nvidia {
-                        cfg.frame_warp = false;
-                        cfg.ray_reconstruction = false;
-                        cfg.neural_rendering = false;
+                    // v7 migration (v3.3.1): restore sendprep + title_tail folding defaults
+                    // so existing v3.3.0 configs automatically recover dense-city FPS and
+                    // drop ANR Vulkan sync stalls without manual editing.
+                    if prior < 7 {
+                        cfg.submit_ahead = false;
+                        cfg.defer_close = true;
                     }
                     cfg = cfg.normalize(paths);
                     let _ = cfg.save(paths);
@@ -1683,8 +1692,8 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.3.0:
-        // 6 on <=12T (6C/12T), 7 on 13..16T (8C/16T + 1 submit-ahead = 8 cores), 8 on >=17T (10C/12C/16C+).
+        // Auto (0) scales subrender workers safely in engine v3.3.1:
+        // 6 on <=12T (6C/12T), 8 on >=13T (8C/16T and 10C/12C/16C+ with deferred thin lists).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
             0..=6 => "0".to_string(),
@@ -1700,9 +1709,9 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.3.0 stability & dense-city CPU defaults.
-        c.submit_ahead = true;
-        c.defer_close = false;
+        // LEONI v3.3.1 stability & dense-city CPU defaults.
+        c.submit_ahead = false;
+        c.defer_close = true;
         c.even_pacing = true;
         c.pipeline_wait_ms = 2;
         c.pipeline_grace_frames = 90;
@@ -2175,7 +2184,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.3.0 and LEONI AMD v3.3.0
+    // Shared flags supported by LEONI Unified v3.3.1 and LEONI AMD v3.3.1
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2192,11 +2201,11 @@ pub fn build_env_vars(
         set("LEONI_DSTORAGE_WORKERS", c.dstorage_workers.to_string());
     }
     if engine == ActiveEngine::Unified {
-        if !c.submit_ahead {
-            set("LEONI_SUBMIT_AHEAD", "0".to_string());
+        if c.submit_ahead {
+            set("LEONI_SUBMIT_AHEAD", "1".to_string());
         }
-        if c.defer_close {
-            set("LEONI_DEFER_CLOSE", "1".to_string());
+        if !c.defer_close {
+            set("LEONI_DEFER_CLOSE", "0".to_string());
         }
     }
     if !c.release_held {
@@ -3402,7 +3411,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.3.0)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.3.1)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -3932,7 +3941,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.3.0 fixes RDNA 2 shadow/GI hazards, dedicated-present queue deadlocks, and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for rock-solid driver stability.".to_string(),
+            "LEONI v3.3.1 fixes RDNA 2 shadow/GI hazards, live ANR mode-switch resets, dedicated-present queue deadlocks, and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for rock-solid driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4635,29 +4644,43 @@ mod tests {
         let paths = LeoniPaths::from_root(td.clone());
         let amd_hw = mock_amd_hw();
 
-        // Defaults: submit_ahead=true (engine default ON -> no env needed),
-        // defer_close=false (engine default OFF -> no env needed).
+        // Defaults: submit_ahead=false (engine default OFF -> sendprep active, no env needed),
+        // defer_close=true (engine default ON -> title_tail folding active, no env needed).
         let def_cfg = LeoniConfig::defaults(&paths);
-        assert!(def_cfg.submit_ahead);
-        assert!(!def_cfg.defer_close);
+        assert!(!def_cfg.submit_ahead);
+        assert!(def_cfg.defer_close);
         let def_env = env_map(&def_cfg, &paths, &amd_hw);
         assert!(!def_env.contains_key("LEONI_SUBMIT_AHEAD"));
         assert!(!def_env.contains_key("LEONI_DEFER_CLOSE"));
 
-        // Explicit overrides: submit_ahead=false emits LEONI_SUBMIT_AHEAD=0;
-        // defer_close=true emits LEONI_DEFER_CLOSE=1.
+        // Explicit overrides: submit_ahead=true emits LEONI_SUBMIT_AHEAD=1;
+        // defer_close=false emits LEONI_DEFER_CLOSE=0.
         let mut custom = def_cfg.clone();
-        custom.submit_ahead = false;
-        custom.defer_close = true;
+        custom.submit_ahead = true;
+        custom.defer_close = false;
         let custom_env = env_map(&custom, &paths, &amd_hw);
-        assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("0"));
-        assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("1"));
+        assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
+        assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // Pre-unified AMD Edition does not emit Unified v3.3.0 pipeline toggles.
+        // Pre-unified AMD Edition does not emit Unified v3.3.1 pipeline toggles.
         custom.engine_mode = "amd".to_string();
         let amd_ed_env = env_map(&custom, &paths, &amd_hw);
         assert!(!amd_ed_env.contains_key("LEONI_SUBMIT_AHEAD"));
         assert!(!amd_ed_env.contains_key("LEONI_DEFER_CLOSE"));
+
+        // Schema v6 -> v7 migration resets v3.3.0 submit_ahead/defer_close while keeping subrender_workers.
+        let v6_json = serde_json::json!({
+            "schema_version": 6,
+            "subrender_workers": 8,
+            "submit_ahead": true,
+            "defer_close": false
+        });
+        fs::write(&paths.config_path, serde_json::to_string_pretty(&v6_json).unwrap()).unwrap();
+        let migrated = LeoniConfig::load_or_optimize(&paths, &amd_hw);
+        assert_eq!(migrated.schema_version, CONFIG_SCHEMA_VERSION);
+        assert_eq!(migrated.subrender_workers, 8);
+        assert!(!migrated.submit_ahead);
+        assert!(migrated.defer_close);
 
         let _ = fs::remove_dir_all(&td);
     }
