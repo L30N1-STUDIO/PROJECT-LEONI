@@ -1524,12 +1524,8 @@ impl LeoniConfig {
                     .unwrap_or(1) as u32;
                 let mut cfg = Self::from_json_value(&raw, paths);
                 if prior < CONFIG_SCHEMA_VERSION {
-                    // v6 migration: prevent RDNA 2 GPUs from inheriting forced experimental
-                    // FSR 4.1.2 (0x887A0007 hazard), switch legacy hardcoded 8 subrender
-                    // workers to core-aware Auto (0), and clear NVIDIA-only flags on AMD/Intel.
-                    if cfg.fsr_version == "4" && !hw.supports_fsr4_native() {
-                        cfg.fsr_version = "auto".to_string();
-                    }
+                    // v6 migration: switch legacy hardcoded 8 subrender workers on <=8C
+                    // CPUs to core-aware Auto (0) and clear NVIDIA-only flags on AMD/Intel.
                     if cfg.subrender_workers == 8 && hw.cpu_physical_cores <= 8 {
                         cfg.subrender_workers = 0;
                     }
@@ -1642,10 +1638,10 @@ impl LeoniConfig {
             }
             GpuVendor::Amd => {
                 c.upscaler = "fsr".to_string();
-                c.fsr_version = if hw.supports_fsr4_native() {
+                c.fsr_version = if hw.supports_fsr4() {
                     "4".to_string()
                 } else {
-                    "auto".to_string()
+                    "3".to_string()
                 };
                 c.upscaler_mode = if high_res || low_vram {
                     "quality".to_string()
@@ -1740,10 +1736,12 @@ impl LeoniConfig {
         } else {
             "fsr"
         };
-        let best_fsr_ver = if hw.supports_fsr4_native() {
+        let best_fsr_ver = if hw.supports_fsr4() {
             "4"
-        } else {
+        } else if hw.gpu_vendor == GpuVendor::Amd {
             "auto"
+        } else {
+            "3"
         };
         let best_fg = if hw.supports_dlss_fg() { "dlss" } else { "anr" };
         let reset_tuning = |c: &mut LeoniConfig| {
@@ -3487,9 +3485,8 @@ pub fn describe_active_mode(
     let up_tag = match eff {
         "dlss" => "DLSS",
         "xess" => "XeSS",
-        _ if c.fsr_version == "4" => "FSR 4",
         _ if c.fsr_version == "3" => "FSR 3.1",
-        _ if hw.supports_fsr4_native() => "FSR 4",
+        _ if c.fsr_version == "4" || hw.supports_fsr4() => "FSR 4",
         _ => "FSR 3.1",
     };
     let rt_tag = match c.rt_mode.as_str() {
@@ -3693,11 +3690,6 @@ pub fn evaluate_vram_fit(
             arch.to_uppercase()
         ));
     }
-    if hw.gpu_vendor == GpuVendor::Amd && arch == "rdna2" && c.upscaler == "fsr" && c.fsr_version == "4" {
-        reasons.push(
-            "FSR 4 is experimental on RDNA 2 (RX 6000) and can trigger 0x887A0007 GPU resets. Use Auto / FSR 3.1.6 for stability.".to_string()
-        );
-    }
 
     let mut trim_steps: Vec<&'static str> = Vec::new();
     if over || compute_warn {
@@ -3836,7 +3828,7 @@ pub fn dismiss_crash(paths: &LeoniPaths, crash_id: &str) -> std::io::Result<()> 
     fs::write(dismissed_crash_file(paths), crash_id.trim())
 }
 
-pub fn analyze_last_crash(paths: &LeoniPaths, hw: &HardwareProfile) -> Option<CrashAdvisory> {
+pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<CrashAdvisory> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     let logs_crash = paths.logs_dir().join("crashes.log");
     if logs_crash.is_file() {
@@ -3907,27 +3899,20 @@ pub fn analyze_last_crash(paths: &LeoniPaths, hw: &HardwareProfile) -> Option<Cr
         } else {
             "0x887A0005 (DXGI_ERROR_DEVICE_REMOVED)"
         };
-        let mut acts = vec![CrashFixAction {
-            id: "open_system",
-            label: "Check PC Setup (TDR / MPO / ULPS)",
-        }];
-        if hw.gpu_vendor == GpuVendor::Amd && hw.arch_str() == "rdna2" {
-            acts.insert(
-                0,
-                CrashFixAction {
-                    id: "safe_rdna2",
-                    label: "Apply Safe RDNA 2 Profile (FSR 3.1.6)",
-                },
-            );
-        }
-        acts.push(CrashFixAction {
-            id: "enable_dred",
-            label: "Enable DRED Crash Diagnostics",
-        });
+        let acts = vec![
+            CrashFixAction {
+                id: "open_system",
+                label: "Check PC Setup (TDR / MPO / ULPS)",
+            },
+            CrashFixAction {
+                id: "enable_dred",
+                label: "Enable DRED Crash Diagnostics",
+            },
+        ];
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.2.0 fixes dedicated-present queue deadlocks and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup, and keep RDNA 2 GPUs on FSR Auto / 3.1.6.".to_string(),
+            "LEONI v3.2.0 fixes dedicated-present queue deadlocks and residency evictions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for rock-solid driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4096,7 +4081,7 @@ mod tests {
         let paths = LeoniPaths::from_root(td.clone());
 
         // 1. AMD RX 6800 (RDNA 2) 16GB + 8C/16T + 32GB + 1080p 144Hz routes to Unified Engine v3.2.0
-        // and uses Auto FSR (native FSR 3.1.6 on RDNA 2) + Auto subrender workers (0).
+        // and uses FSR 4 (FP16/FP8) + Auto subrender workers (0).
         let amd_hw = mock_amd_hw();
         let amd_cfg = LeoniConfig::defaults(&paths).auto_optimize(&amd_hw, &paths);
         assert_eq!(resolve_engine(&amd_cfg.engine_mode, &amd_hw), ActiveEngine::Unified);
@@ -4104,7 +4089,7 @@ mod tests {
         assert_eq!(amd_cfg.resolution, "1920x1080");
         assert_eq!(amd_cfg.fps_cap, 144);
         assert_eq!(amd_cfg.upscaler, "fsr");
-        assert_eq!(amd_cfg.fsr_version, "auto");
+        assert_eq!(amd_cfg.fsr_version, "4");
         assert_eq!(amd_cfg.upscaler_mode, "ultra quality");
         assert_eq!(amd_cfg.subrender_workers, 0);
         assert_eq!(amd_cfg.dstorage_staging_mb, 256);
@@ -4175,7 +4160,7 @@ mod tests {
 
         let amd_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &amd_hw, &paths);
         assert_eq!(amd_fluid.upscaler, "fsr");
-        assert_eq!(amd_fluid.fsr_version, "auto");
+        assert_eq!(amd_fluid.fsr_version, "4");
         assert_eq!(amd_fluid.frame_gen_mode, "anr");
 
         let nv_fluid = LeoniConfig::defaults(&paths).apply_preset_for("series-x-1080-fluid-fg", &nv40_hw, &paths);
@@ -4378,11 +4363,11 @@ mod tests {
         let hh_4k = hh_presets.iter().find(|p| p.key == "series-x-4k-upscaled").unwrap();
         assert_eq!(hh_4k.fit, "heavy");
 
-        // High-end 16 GB AMD RDNA 2 @ 1080p 144Hz -> recommends 1080p FSR 3.1 presets, marks 1440p/4K heavy (oversized).
+        // High-end 16 GB AMD RDNA 2 @ 1080p 144Hz -> recommends 1080p FSR 4 presets, marks 1440p/4K heavy (oversized).
         let amd_1080 = mock_amd_hw();
         let amd_presets = evaluate_presets_for_hardware(&amd_1080);
         assert_eq!(amd_presets[0].key, "auto-recommended");
-        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-balanced" && p.fit == "recommended" && p.scale_tag.contains("FSR 3.1")));
+        assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-balanced" && p.fit == "recommended" && p.scale_tag.contains("FSR 4")));
         assert!(amd_presets.iter().any(|p| p.key == "series-x-1080-fluid-fg" && p.fit == "recommended" && p.fg_tag == "ANR 2X"));
         assert!(amd_presets.iter().any(|p| p.key == "series-x-1440-sharp" && p.fit == "heavy"));
 
@@ -4617,7 +4602,7 @@ mod tests {
         .unwrap();
         let adv = analyze_last_crash(&isolated, &amd_hw).expect("crash advisory");
         assert!(adv.code.contains("887A0007"));
-        assert!(adv.actions.iter().any(|a| a.id == "safe_rdna2"));
+        assert!(adv.actions.iter().any(|a| a.id == "open_system"));
         dismiss_crash(&isolated, &adv.id).unwrap();
         assert!(analyze_last_crash(&isolated, &amd_hw).is_none());
 

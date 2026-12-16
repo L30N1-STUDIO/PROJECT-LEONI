@@ -175,15 +175,20 @@
     } else if (cfg.frame_gen_mode !== "off") {
       effUpscaler = "fsr";
     }
-    const isRdna4 = state.hardware && state.hardware.gpu_arch === "rdna4";
+    const hasFsr4 =
+      state.hardware &&
+      state.hardware.gpu_vendor === "amd" &&
+      ["rdna2", "rdna3", "rdna4"].includes(state.hardware.gpu_arch);
     const upTag =
       effUpscaler === "dlss"
         ? "DLSS"
         : effUpscaler === "xess"
           ? "XeSS"
-          : cfg.fsr_version === "4" || (cfg.fsr_version === "auto" && isRdna4)
-            ? "FSR 4"
-            : "FSR 3.1";
+          : cfg.fsr_version === "3"
+            ? "FSR 3.1"
+            : cfg.fsr_version === "4" || hasFsr4
+              ? "FSR 4"
+              : "FSR 3.1";
     let scaleLabel;
     if (effUpscaler === "off") {
       scaleLabel = `${cfg.scaling_mode} Native`;
@@ -830,11 +835,6 @@
       $$("button", rowFsrVer).forEach((btn) => {
         btn.disabled = !fsrVerEnabled;
       });
-    }
-    const fsr4Rdna2Note = $("#fsr4-rdna2-note");
-    if (fsr4Rdna2Note) {
-      const isRdna2 = state.hardware && state.hardware.gpu_vendor === "amd" && state.hardware.gpu_arch === "rdna2";
-      fsr4Rdna2Note.hidden = !(isRdna2 && cfg.upscaler === "fsr" && cfg.fsr_version === "4");
     }
 
     const hdrSub = $("#hdr-subsettings");

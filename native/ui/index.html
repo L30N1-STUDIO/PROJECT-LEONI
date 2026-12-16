@@ -518,7 +518,7 @@
               <div class="setting-row" id="group-upscaler-backend">
                 <div class="setting-info">
                   <span class="setting-label">Upscaler backend</span>
-                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR (Auto selects 3.1.6 on RDNA 2 / 4.1.2 on RDNA 4), Intel XeSS 3.0, or Off for native console TAA2.</span>
+                  <span class="setting-desc">Pick NVIDIA DLSS (RTX GPUs), AMD FSR (Auto selects newest installed: FSR 4.1.2 FP16/FP8 or FSR 3.1.6), Intel XeSS 3.0, or Off for native console TAA2.</span>
                   <span id="upscaler-fg-hint" class="setting-note" hidden>Frame Generation active: running Native AA (1.0x) automatically to feed depth and motion vectors.</span>
                 </div>
                 <div class="setting-control">
@@ -567,14 +567,13 @@
                 <div class="setting-row" id="row-fsr-version">
                   <div class="setting-info">
                     <span class="setting-label">FSR provider version</span>
-                    <span class="setting-desc">Auto selects native FSR 3.1.6 on RDNA 2 (RX 6000) and newest FSR on RDNA 3/4. Force 4.1.2 only to test experimental ML upscaling.</span>
-                    <span id="fsr4-rdna2-note" class="setting-note" hidden>Warning: FSR 4.1.2 is experimental on RDNA 2 (RX 6000) and can trigger 0x887A0007 GPU resets. Use Auto or FSR 3.1.6 for stability.</span>
+                    <span class="setting-desc">Auto selects the newest installed FidelityFX provider (FSR 4.1.2 FP16/FP8 when present, or FSR 3.1.6). Pin explicitly if needed.</span>
                   </div>
                   <div class="setting-control">
                     <div class="seg-group" data-field="fsr_version" role="radiogroup" aria-label="FSR provider version">
-                      <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto (Safe)</button>
-                      <button type="button" role="radio" class="seg-btn" data-value="3" aria-checked="false">FSR 3.1.6</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto (Newest)</button>
                       <button type="button" role="radio" class="seg-btn" data-value="4" aria-checked="false">FSR 4.1.2</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="3" aria-checked="false">FSR 3.1.6</button>
                     </div>
                   </div>
                 </div>

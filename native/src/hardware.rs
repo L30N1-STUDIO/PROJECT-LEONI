@@ -195,20 +195,15 @@ impl HardwareProfile {
     }
 
     /// Native FP8/WMMA FSR 4 hardware support (AMD RDNA 4 / RX 9000 series).
+    #[allow(dead_code)]
     pub fn supports_fsr4_native(&self) -> bool {
         self.gpu_vendor == GpuVendor::Amd && self.arch_str() == "rdna4"
     }
 
-    /// Experimental INT8/emulated FSR 4 support on RDNA 2/3 (RX 6000 / 7000).
-    #[allow(dead_code)]
-    pub fn supports_fsr4_experimental(&self) -> bool {
-        self.gpu_vendor == GpuVendor::Amd && matches!(self.arch_str(), "rdna2" | "rdna3")
-    }
-
-    /// Only returns true for native FSR 4 GPUs (RDNA 4) so Auto-Optimize and presets
-    /// keep RDNA 2/3 on stable native FSR 3.1.6 unless the user explicitly opts in.
+    /// FSR 4 (FP16 / FP8) support across AMD RDNA 2/3/4 (RX 6000 / 7000 / 9000 & Radeon 680M/780M/890M).
     pub fn supports_fsr4(&self) -> bool {
-        self.supports_fsr4_native()
+        self.gpu_vendor == GpuVendor::Amd
+            && matches!(self.arch_str(), "rdna2" | "rdna3" | "rdna4")
     }
 }
 

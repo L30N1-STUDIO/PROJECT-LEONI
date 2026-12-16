@@ -8,7 +8,7 @@ Major stability, stutter-elimination, and launcher customization release for **P
 - **Serialized Host & Present Queue Synchronization**: Locks `self.submitted` across `Host::run_own` and dedicated `present_queue` cross-queue `Wait`/`Signal` boundaries so title submissions (`queues[GRAPHICS]` and `queues[COMPUTE]`) never race D3D12 command queues or form circular fence deadlocks. Retains presented scene and overlay textures behind `present_fence` until the copy completes.
 - **FG-Only Default Dedicated Present Queue**: Defaults `LEONI_DEDICATED_PRESENT_QUEUE` to `Off` when Frame Generation is disabled at launch (eliminating unnecessary per-frame cross-queue ping-pong and restoring native AMD Radeon Anti-Lag 2 swap-chain queue tracking) and `On` automatically when ANR / FSR Frame Generation is enabled.
 - **Safe WDDM Residency Priority**: Removes undocumented priority masks and stops tagging active upload/readback/shared buffer heaps with `D3D12_RESIDENCY_PRIORITY_LOW`, preventing WDDM VidMm evictions under RAM pressure that triggered 1,000 ms relay stalls and GPU resets.
-- **AMD RDNA 2 Native FSR Auto-Routing**: Automatically selects native FSR `3.1.6` on RDNA 2 GPUs (`RX 6000`) when FSR Version is `Auto`, avoiding experimental FP8/INT8 FSR 4 compute-ring resets (`0x887A0007`) while still allowing explicit opt-in via `LEONI_FSR_VERSION=4`.
+- **FSR 4.1.2 (FP16/FP8) Auto Selection**: Keeps `Auto` FSR provider selection on the newest installed FidelityFX upscaler (`4.1.2` FP16/FP8 on RDNA 2/3/4 when present, or `3.1.6` otherwise) with full manual pinning support.
 - **Clean AMD Frame Warp Gating**: Quietly keeps NVIDIA Reflex 2 Frame Warp inactive on AMD GPUs so stale `frame_warp = on` settings never trigger yellow `MISSING DLL` warnings in the F9 overlay.
 
 ### 2. CPU Hitch Elimination & Smooth 30+ FPS City Driving (Zero Visual Downgrade)
@@ -26,7 +26,7 @@ Major stability, stutter-elimination, and launcher customization release for **P
   - **World**: Motion Blur (`Auto`/`On`/`Off`), Motion Blur Limit & Scale, and Free-roam Rain Fix (Build 1.0.2.1).
   - **Frame Gen & Latency**: NVIDIA Reflex (`Auto`/`Off`/`On`/`Boost`), NVIDIA Reflex 2 Frame Warp + Reach + FG toggle, DLSS FG Unlocker (RTX 20/30/40), and native AMD Anti-Lag 2.
   - **Engine**: Core-aware `Auto` Rendering Threads (`0`), CPU Core Placement (`LEONI_CORES`), Dedicated Present Queue policy, DirectStorage worker override, Async Resource Reaper, View Mirror, Scoped Barriers, Batched GPU Detile, Safe WDDM Residency Hints, Audio MMCSS, and Adaptive Mip Limits.
-- **Config Sync Bug Fixes**: Passes `LEONI_RESOLUTION` via environment (removes stale `resolution` key from `settings.ini`), routes `> 60` FPS caps cleanly via `LEONI_FRAME_RATE` (zero `settings.ini` warnings), automatically migrates RDNA 2 configs from forced FSR 4 to `Auto` (FSR 3.1.6), and enforces 100% PROJECT LEONI branding.
+- **Config Sync Bug Fixes**: Passes `LEONI_RESOLUTION` via environment (removes stale `resolution` key from `settings.ini`), routes `> 60` FPS caps cleanly via `LEONI_FRAME_RATE` (zero `settings.ini` warnings), preserves FSR 4.1.2 FP16/FP8 selection across RDNA 2/3/4, and enforces 100% PROJECT LEONI branding.
 
 ## Upgrade Note
 **0% Shader / PSO Cache Invalidation**: Upgrading from v3.1.0 to v3.2.0 keeps your entire existing warm shader and pipeline cache intact. Existing v3.1.0 configurations migrate automatically to schema v6 on first open.
@@ -35,6 +35,6 @@ Major stability, stutter-elimination, and launcher customization release for **P
 
 | File | SHA-256 |
 | :--- | :--- |
-| `LEONI.exe` | `8FF0620B49F2B07C8A09457A5B566A39DFE75215D5A61A33D5F89C8B27F805EC` |
-| `bin/leoni-unified.exe` | `B8DFD938024FFBB47E700E865F3F36EC1ACB9D2C8AA7CA4E425691588433061E` |
+| `LEONI.exe` | `EFCB401186600238F0BF01B77C16676A142627D9AE6C4A065057A6174F6AC291` |
+| `bin/leoni-unified.exe` | `5B64B77A8357AA39B98AB6FD0DFB88D472AAD681FA30A8F063A020AAC404413D` |
 | `bin/leoni-amd.exe` | `07362FCE55182E8F2A13F8539A10CB5E189F6E1F39BE32BA460A9728C0E27A04` |
