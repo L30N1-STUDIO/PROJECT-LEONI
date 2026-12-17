@@ -1692,7 +1692,7 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.4.3:
+        // Auto (0) scales subrender workers safely in engine v3.4.4:
         // 6 on <=12T (6C/12T), 7 on 13..=16T (8C/16T), and 8 on >=17T (10C/12C/16C+).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
@@ -1709,7 +1709,7 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.4.3 stability & dense-city CPU defaults.
+        // LEONI v3.4.4 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
         c.even_pacing = true;
@@ -2184,7 +2184,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.4.3 and LEONI AMD v3.4.3
+    // Shared flags supported by LEONI Unified v3.4.4 and LEONI AMD v3.4.4
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -3411,7 +3411,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.4.3)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.4.4)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -3941,7 +3941,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.4.3 hardens direct-bypass descriptor table locking, eliminates unsubmitted list resource leaks and GPU detile bounds hazards, adds two-pass non-blocking texture draining with warm cached-RAM detile staging, and reduces dense-city CPU overhead with batched dynamic descriptor releases and per-list view scratch slabs. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.4.4 introduces 8 KiB per-table seqlocks with WaitOnAddress, frame-time-aware adaptive deferred translation with 7-worker scaling and demand priority hysteresis, 16 MiB warm cached-RAM texture staging with non-blocking DrainOnly shard skipping, and coalesced prelude submissions. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4662,7 +4662,7 @@ mod tests {
         assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
         assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // Pre-unified AMD Edition does not emit Unified v3.4.3 pipeline toggles.
+        // Pre-unified AMD Edition does not emit Unified v3.4.4 pipeline toggles.
         custom.engine_mode = "amd".to_string();
         let amd_ed_env = env_map(&custom, &paths, &amd_hw);
         assert!(!amd_ed_env.contains_key("LEONI_SUBMIT_AHEAD"));
