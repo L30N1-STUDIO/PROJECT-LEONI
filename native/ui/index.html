@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.4.6 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.5.0 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.4.6 emblem"
+          alt="PROJECT LEONI v3.5.0 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.4.6</span>
+                <span id="engine-badge-text">LEONI Unified v3.5.0</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -879,7 +879,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>World, Camera &amp; Effects</h2>
-            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.3.0 engine.</p>
+            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.5.0 engine.</p>
           </header>
 
           <div class="settings-group">
@@ -1225,7 +1225,7 @@
                     <span class="setting-label">AMD Radeon Anti-Lag 2</span>
                     <span class="engine-tag">AMD</span>
                   </span>
-                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI v3.3.0 keeps direct graphics-queue presentation active when FG is Off).</span>
+                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI Unified v3.5.0 keeps direct graphics-queue presentation active when FG is Off).</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-antilag2" class="switch-input" data-field="antilag2">
@@ -1299,7 +1299,7 @@
                     <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
                     <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.3.0.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.5.0.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -1322,7 +1322,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.4.6 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with per-table seqlock synchronization, submit-coordinated deferred translation, ring-buffered card readbacks, coalesced fills, and parallel GPU-assisted texture streaming. LEONI AMD is bundled as a manual fallback.</p>
+            <p>LEONI Unified v3.5.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with Wave 1-3 draw/descriptor caches, slot-reusing copy slabs, per-table seqlock synchronization, GPU-assisted texture detiling, and upgraded water shaders. LEONI AMD is bundled as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -1334,13 +1334,13 @@
               <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.4.6 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.5.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.4</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.5</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-legacy-amd" data-value="amd" aria-checked="false">AMD Edition</button>
                   </div>
                 </div>
@@ -1349,7 +1349,7 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Rendering threads (subrender workers)</span>
-                  <span class="setting-desc">Auto picks 6 threads on 6C/12T or smaller, 7 on 8C/16T (leaves headroom for submit &amp; translators), and full 8 on 10C/12C/16C+ CPUs.</span>
+                  <span class="setting-desc">Auto picks 6 threads on 6C/12T or smaller and full 8 threads on 8C/16T+ CPUs.</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="subrender_workers" data-type="int" role="radiogroup" aria-label="Rendering threads">
@@ -1592,6 +1592,76 @@
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
+
+              <label class="setting-row is-toggle" for="toggle-copy-slab-reuse" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Copy-slab slot reuse (LEONI_COPY_SLAB_REUSE)</span>
+                    <span class="engine-tag">UNIFIED</span>
+                  </span>
+                  <span class="setting-desc">Default ON. Reuses freed 4 MiB copy-slab slots with GPU zero-fill and fence retirement to cut VRAM growth during fast driving.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-copy-slab-reuse" class="switch-input" data-field="copy_slab_reuse">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-lighting-split" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Split Lighting phase (LEONI_LIGHTING_SPLIT)</span>
+                    <span class="engine-tag">OPT-IN</span>
+                  </span>
+                  <span class="setting-desc">Default OFF. Splits the Lighting subrender phase across extra workers; test on 8C+ CPUs if CPU-bound in dense lighting scenes.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-lighting-split" class="switch-input" data-field="lighting_split">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-p11-split" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Split Phase 11 recording (LEONI_P11_SPLIT)</span>
+                    <span class="engine-tag">OPT-IN</span>
+                  </span>
+                  <span class="setting-desc">Default OFF. Splits heavy subrender Phase 11 across workers; leave Off unless testing high-core CPU scaling.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-p11-split" class="switch-input" data-field="p11_split">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-instance-list-guard" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Instance-list guard (LEONI_INSTANCE_LIST_GUARD)</span>
+                    <span class="engine-tag">OPT-IN</span>
+                  </span>
+                  <span class="setting-desc">Default OFF. Guards title render-instance lists against rare dense-scene overflow crashes.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-instance-list-guard" class="switch-input" data-field="instance_list_guard">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-async-close" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Async command-list close worker (LEONI_ASYNC_CLOSE)</span>
+                    <span class="engine-tag">EXP</span>
+                  </span>
+                  <span class="setting-desc">Default OFF (recommended). Moves D3D12 Close() to a background thread; can raise p99 frame times on 6C/8C CPUs.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-async-close" class="switch-input" data-field="async_close">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
             </div>
           </div>
 
@@ -1779,6 +1849,82 @@
                 </div>
               </div>
 
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-left-stick-sens">Left stick sensitivity</label>
+                  <span class="setting-desc">Controller movement and steering gain (editable live in F10 -> Controls).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-left-stick-sens" class="select-input mono-input" data-field="left_stick_sensitivity">
+                    <option value="25%">25%</option>
+                    <option value="50%">50%</option>
+                    <option value="60%">60%</option>
+                    <option value="70%">70%</option>
+                    <option value="80%">80%</option>
+                    <option value="90%">90%</option>
+                    <option value="100%">100% (Default)</option>
+                    <option value="110%">110%</option>
+                    <option value="120%">120%</option>
+                    <option value="130%">130%</option>
+                    <option value="140%">140%</option>
+                    <option value="150%">150%</option>
+                    <option value="175%">175%</option>
+                    <option value="200%">200%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label">Left stick response curve</span>
+                  <span class="setting-desc">Quadratic softens small stick movements while keeping full deflection at the rim.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="left_stick_curve" role="radiogroup" aria-label="Left stick response curve">
+                    <button type="button" role="radio" class="seg-btn" data-value="linear" aria-checked="true">Linear</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="quadratic" aria-checked="false">Quadratic</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-right-stick-sens">Right stick sensitivity</label>
+                  <span class="setting-desc">Controller camera turn speed multiplier (editable live in F10 -> Controls).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-right-stick-sens" class="select-input mono-input" data-field="right_stick_sensitivity">
+                    <option value="25%">25%</option>
+                    <option value="50%">50%</option>
+                    <option value="60%">60%</option>
+                    <option value="70%">70%</option>
+                    <option value="80%">80%</option>
+                    <option value="90%">90%</option>
+                    <option value="100%">100% (Default)</option>
+                    <option value="110%">110%</option>
+                    <option value="120%">120%</option>
+                    <option value="130%">130%</option>
+                    <option value="140%">140%</option>
+                    <option value="150%">150%</option>
+                    <option value="175%">175%</option>
+                    <option value="200%">200%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label">Right stick response curve</span>
+                  <span class="setting-desc">Quadratic gives finer micro-aim control near center without lowering max turn speed.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="right_stick_curve" role="radiogroup" aria-label="Right stick response curve">
+                    <button type="button" role="radio" class="seg-btn" data-value="linear" aria-checked="true">Linear</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="quadratic" aria-checked="false">Quadratic</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">PlayStation input backend</span>
@@ -1887,7 +2033,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.4.6</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.5.0</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>

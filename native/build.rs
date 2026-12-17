@@ -11,10 +11,10 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../assets/leoni-logo.ico");
-        res.set("ProductName", "PROJECT LEONI v3.4.6");
-        res.set("FileDescription", "PROJECT LEONI v3.4.6 - Unified Xbox Series PC Runtime Launcher");
-        res.set("FileVersion", "3.4.6.0");
-        res.set("ProductVersion", "3.4.6");
+        res.set("ProductName", "PROJECT LEONI v3.5.0");
+        res.set("FileDescription", "PROJECT LEONI v3.5.0 - Unified Xbox Series PC Runtime Launcher");
+        res.set("FileVersion", "3.5.0.0");
+        res.set("ProductVersion", "3.5.0");
         res.set("OriginalFilename", "LEONI.exe");
         res.set("InternalName", "LEONI");
         if let Err(err) = res.compile() {

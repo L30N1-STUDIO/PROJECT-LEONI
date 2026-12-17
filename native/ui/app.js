@@ -39,14 +39,14 @@
       return {
         id: "amd",
         name: "LEONI AMD",
-        version: "LEONI AMD v3.4.6",
+        version: "LEONI AMD v3.5.0",
         binary: "leoni-amd.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.4.6",
+      version: "LEONI Unified v3.5.0",
       binary: "leoni-unified.exe",
     };
   }
@@ -604,6 +604,10 @@
       state.config.residency_priority = true;
       state.config.submit_ahead = false;
       state.config.defer_close = true;
+      state.config.copy_slab_reuse = true;
+      state.config.lighting_split = false;
+      state.config.p11_split = false;
+      state.config.async_close = false;
       state.config.release_held = true;
       state.config.view_mirror = true;
       state.config.subrender_workers = 0;
@@ -1061,6 +1065,11 @@
     "scoped_barriers",
     "batch_detile",
     "residency_priority",
+    "copy_slab_reuse",
+    "lighting_split",
+    "p11_split",
+    "instance_list_guard",
+    "async_close",
     "dedicated_present_queue",
     "cpu_cores",
     "audio_mmcss",
@@ -1094,6 +1103,10 @@
     "bonus_content_pack",
     "skip_intro",
     "controls_mode",
+    "left_stick_sensitivity",
+    "left_stick_curve",
+    "right_stick_sensitivity",
+    "right_stick_curve",
     "extra_switches",
   ]);
 

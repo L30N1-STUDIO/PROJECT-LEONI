@@ -99,6 +99,11 @@ pub const REFLEX_MODES: &[&str] = &["default", "off", "on", "boost"];
 pub const FRAME_WARP_REACHES: &[&str] = &["1.0", "1.5", "1.9", "2.5", "3.0", "4.0"];
 pub const DEDICATED_PRESENT_QUEUE_MODES: &[&str] = &["auto", "on", "off"];
 pub const CPU_CORE_MODES: &[&str] = &["auto", "fast", "ccd", "primary", "title", "free"];
+pub const STICK_SENSITIVITIES: &[&str] = &[
+    "25%", "50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%",
+    "175%", "200%",
+];
+pub const STICK_CURVES: &[&str] = &["linear", "quadratic"];
 
 fn default_schema_version() -> u32 {
     CONFIG_SCHEMA_VERSION
@@ -154,6 +159,10 @@ fn default_off() -> String {
 
 fn default_frame_warp_reach() -> String {
     "1.9".to_string()
+}
+
+fn default_linear() -> String {
+    "linear".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -250,6 +259,16 @@ pub struct LeoniConfig {
     pub batch_detile: bool,
     #[serde(default = "default_true")]
     pub residency_priority: bool,
+    #[serde(default = "default_true")]
+    pub copy_slab_reuse: bool,
+    #[serde(default)]
+    pub lighting_split: bool,
+    #[serde(default)]
+    pub p11_split: bool,
+    #[serde(default)]
+    pub instance_list_guard: bool,
+    #[serde(default)]
+    pub async_close: bool,
     #[serde(default = "default_auto")]
     pub dedicated_present_queue: String,
     #[serde(default = "default_auto")]
@@ -343,6 +362,14 @@ pub struct LeoniConfig {
     pub texture_detail: String,
     pub stream_budget_mb: u32,
     pub controls_mode: String,
+    #[serde(default = "default_100_pct")]
+    pub left_stick_sensitivity: String,
+    #[serde(default = "default_linear")]
+    pub left_stick_curve: String,
+    #[serde(default = "default_100_pct")]
+    pub right_stick_sensitivity: String,
+    #[serde(default = "default_linear")]
+    pub right_stick_curve: String,
     pub skip_intro: bool,
     pub extra_switches: String,
 }
@@ -1104,6 +1131,11 @@ impl LeoniConfig {
             scoped_barriers: true,
             batch_detile: true,
             residency_priority: true,
+            copy_slab_reuse: true,
+            lighting_split: false,
+            p11_split: false,
+            instance_list_guard: false,
+            async_close: false,
             dedicated_present_queue: "auto".to_string(),
             cpu_cores: "auto".to_string(),
             audio_mmcss: false,
@@ -1158,6 +1190,10 @@ impl LeoniConfig {
             texture_detail: "full".to_string(),
             stream_budget_mb: 0,
             controls_mode: "auto".to_string(),
+            left_stick_sensitivity: "100%".to_string(),
+            left_stick_curve: "linear".to_string(),
+            right_stick_sensitivity: "100%".to_string(),
+            right_stick_curve: "linear".to_string(),
             skip_intro: true,
             extra_switches: String::new(),
         }
@@ -1323,6 +1359,18 @@ impl LeoniConfig {
         if !CONTROLS_MODES.contains(&self.controls_mode.as_str()) {
             self.controls_mode = def.controls_mode;
         }
+        if !STICK_SENSITIVITIES.contains(&self.left_stick_sensitivity.as_str()) {
+            self.left_stick_sensitivity = def.left_stick_sensitivity;
+        }
+        if !STICK_CURVES.contains(&self.left_stick_curve.as_str()) {
+            self.left_stick_curve = def.left_stick_curve;
+        }
+        if !STICK_SENSITIVITIES.contains(&self.right_stick_sensitivity.as_str()) {
+            self.right_stick_sensitivity = def.right_stick_sensitivity;
+        }
+        if !STICK_CURVES.contains(&self.right_stick_curve.as_str()) {
+            self.right_stick_curve = def.right_stick_curve;
+        }
         if !PROCESS_PRIORITIES.contains(&self.process_priority.as_str()) {
             self.process_priority = def.process_priority;
         }
@@ -1451,6 +1499,11 @@ impl LeoniConfig {
         get_bool("scoped_barriers", &mut cfg.scoped_barriers);
         get_bool("batch_detile", &mut cfg.batch_detile);
         get_bool("residency_priority", &mut cfg.residency_priority);
+        get_bool("copy_slab_reuse", &mut cfg.copy_slab_reuse);
+        get_bool("lighting_split", &mut cfg.lighting_split);
+        get_bool("p11_split", &mut cfg.p11_split);
+        get_bool("instance_list_guard", &mut cfg.instance_list_guard);
+        get_bool("async_close", &mut cfg.async_close);
         get_str("dedicated_present_queue", &mut cfg.dedicated_present_queue);
         get_str("cpu_cores", &mut cfg.cpu_cores);
         get_bool("audio_mmcss", &mut cfg.audio_mmcss);
@@ -1505,6 +1558,10 @@ impl LeoniConfig {
         get_str("texture_detail", &mut cfg.texture_detail);
         get_u32("stream_budget_mb", &mut cfg.stream_budget_mb);
         get_str("controls_mode", &mut cfg.controls_mode);
+        get_str("left_stick_sensitivity", &mut cfg.left_stick_sensitivity);
+        get_str("left_stick_curve", &mut cfg.left_stick_curve);
+        get_str("right_stick_sensitivity", &mut cfg.right_stick_sensitivity);
+        get_str("right_stick_curve", &mut cfg.right_stick_curve);
         get_bool("skip_intro", &mut cfg.skip_intro);
         get_str("extra_switches", &mut cfg.extra_switches);
 
@@ -1692,8 +1749,8 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.4.6:
-        // 6 on <=12T (6C/12T), 7 on 13..=16T (8C/16T), and 8 on >=17T (10C/12C/16C+).
+        // Auto (0) scales subrender workers safely in engine v3.5.0:
+        // 6 on <=12T (6C/12T), and full 8 on >=13T (8C/16T and larger).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
             0..=6 => "0".to_string(),
@@ -1709,9 +1766,14 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.4.6 stability & dense-city CPU defaults.
+        // LEONI v3.5.0 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
+        c.copy_slab_reuse = true;
+        c.lighting_split = false;
+        c.p11_split = false;
+        c.instance_list_guard = false;
+        c.async_close = false;
         c.even_pacing = true;
         c.pipeline_wait_ms = 2;
         c.pipeline_grace_frames = 90;
@@ -1769,6 +1831,11 @@ impl LeoniConfig {
             c.antilag2 = def.antilag2;
             c.submit_ahead = def.submit_ahead;
             c.defer_close = def.defer_close;
+            c.copy_slab_reuse = def.copy_slab_reuse;
+            c.lighting_split = def.lighting_split;
+            c.p11_split = def.p11_split;
+            c.instance_list_guard = def.instance_list_guard;
+            c.async_close = def.async_close;
             c.even_pacing = def.even_pacing;
             c.pipeline_wait_ms = def.pipeline_wait_ms;
             c.pipeline_grace_frames = def.pipeline_grace_frames;
@@ -2184,7 +2251,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.4.6 and LEONI AMD v3.4.6
+    // Shared flags supported by LEONI Unified v3.5.0 and LEONI AMD v3.5.0
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2206,6 +2273,21 @@ pub fn build_env_vars(
         }
         if !c.defer_close {
             set("LEONI_DEFER_CLOSE", "0".to_string());
+        }
+        if !c.copy_slab_reuse {
+            set("LEONI_COPY_SLAB_REUSE", "0".to_string());
+        }
+        if c.lighting_split {
+            set("LEONI_LIGHTING_SPLIT", "1".to_string());
+        }
+        if c.p11_split {
+            set("LEONI_P11_SPLIT", "1".to_string());
+        }
+        if c.instance_list_guard {
+            set("LEONI_INSTANCE_LIST_GUARD", "1".to_string());
+        }
+        if c.async_close {
+            set("LEONI_ASYNC_CLOSE", "1".to_string());
         }
     }
     if !c.release_held {
@@ -3136,6 +3218,10 @@ pub fn sync_settings_ini(
         }
         upsert_ini_key(&mut lines, "picture", "perf_alerts", &c.perf_alerts);
         upsert_ini_key(&mut lines, "picture", "rain_fix", "default");
+        upsert_ini_key(&mut lines, "picture", "left_stick_sensitivity", &c.left_stick_sensitivity);
+        upsert_ini_key(&mut lines, "picture", "left_stick_curve", &c.left_stick_curve);
+        upsert_ini_key(&mut lines, "picture", "right_stick_sensitivity", &c.right_stick_sensitivity);
+        upsert_ini_key(&mut lines, "picture", "right_stick_curve", &c.right_stick_curve);
     } else {
         // Pre-unified LEONI AMD does not define Unified-only keys.
         remove_ini_keys(
@@ -3149,6 +3235,10 @@ pub fn sync_settings_ini(
                 "neural_rendering_scale",
                 "frame_warp",
                 "frame_warp_reach",
+                "left_stick_sensitivity",
+                "left_stick_curve",
+                "right_stick_sensitivity",
+                "right_stick_curve",
             ],
         );
     }
@@ -3424,7 +3514,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.4.6)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.5.0)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -3955,7 +4045,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.4.6 coordinates recording-phase translator boost with Host::submit yield, adds dense-city workload-shift re-trials in adaptive deferral, removes full-pipeline fence/card-ring GPU stalls, fixes AMD double view-mirroring, coalesces deferred fills, and expands GPU compute detiling to >=64 KiB mips. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.0 integrates Wave 1-3 draw/descriptor/VRAM/audio/water-shader upgrades with per-table seqlocks, GPU-assisted texture detiling (>=256 KiB), fence-retired copy slabs, and safe RDNA 2/3/4 defaults. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4709,7 +4799,7 @@ mod tests {
         assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
         assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // Pre-unified AMD Edition does not emit Unified v3.4.6 pipeline toggles.
+        // Pre-unified AMD Edition does not emit Unified v3.5.0 pipeline toggles.
         custom.engine_mode = "amd".to_string();
         let amd_ed_env = env_map(&custom, &paths, &amd_hw);
         assert!(!amd_ed_env.contains_key("LEONI_SUBMIT_AHEAD"));
@@ -4728,6 +4818,71 @@ mod tests {
         assert_eq!(migrated.subrender_workers, 8);
         assert!(!migrated.submit_ahead);
         assert!(migrated.defer_close);
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v35_stick_tuning_and_v077_switches_sync_cleanly() {
+        let td = temp_dir("v35_features");
+        let paths = LeoniPaths::from_root(td.clone());
+        let amd_hw = mock_amd_hw();
+        let settings_path = td.join("settings.ini");
+
+        let def_cfg = LeoniConfig::defaults(&paths);
+        assert!(def_cfg.copy_slab_reuse);
+        assert!(!def_cfg.lighting_split);
+        assert!(!def_cfg.p11_split);
+        assert!(!def_cfg.instance_list_guard);
+        assert!(!def_cfg.async_close);
+        assert_eq!(def_cfg.left_stick_sensitivity, "100%");
+        assert_eq!(def_cfg.left_stick_curve, "linear");
+        assert_eq!(def_cfg.right_stick_sensitivity, "100%");
+        assert_eq!(def_cfg.right_stick_curve, "linear");
+        let def_env = env_map(&def_cfg, &paths, &amd_hw);
+        assert!(!def_env.contains_key("LEONI_COPY_SLAB_REUSE"));
+        assert!(!def_env.contains_key("LEONI_LIGHTING_SPLIT"));
+        assert!(!def_env.contains_key("LEONI_P11_SPLIT"));
+        assert!(!def_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
+        assert!(!def_env.contains_key("LEONI_ASYNC_CLOSE"));
+
+        let mut custom = def_cfg.clone();
+        custom.copy_slab_reuse = false;
+        custom.lighting_split = true;
+        custom.p11_split = true;
+        custom.instance_list_guard = true;
+        custom.async_close = true;
+        custom.left_stick_sensitivity = "80%".to_string();
+        custom.left_stick_curve = "quadratic".to_string();
+        custom.right_stick_sensitivity = "120%".to_string();
+        custom.right_stick_curve = "quadratic".to_string();
+
+        let env = env_map(&custom, &paths, &amd_hw);
+        assert_eq!(env.get("LEONI_COPY_SLAB_REUSE").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_P11_SPLIT").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_INSTANCE_LIST_GUARD").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_ASYNC_CLOSE").map(String::as_str), Some("1"));
+
+        sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(txt.contains("left_stick_sensitivity = 80%"), "{txt}");
+        assert!(txt.contains("left_stick_curve = quadratic"), "{txt}");
+        assert!(txt.contains("right_stick_sensitivity = 120%"), "{txt}");
+        assert!(txt.contains("right_stick_curve = quadratic"), "{txt}");
+
+        // AMD Edition omits Unified v3.5.0 switches and stick keys cleanly.
+        custom.engine_mode = "amd".to_string();
+        let amd_env = env_map(&custom, &paths, &amd_hw);
+        assert!(!amd_env.contains_key("LEONI_COPY_SLAB_REUSE"));
+        assert!(!amd_env.contains_key("LEONI_LIGHTING_SPLIT"));
+        assert!(!amd_env.contains_key("LEONI_P11_SPLIT"));
+        assert!(!amd_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
+        assert!(!amd_env.contains_key("LEONI_ASYNC_CLOSE"));
+        sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let amd_txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(!amd_txt.contains("left_stick_sensitivity ="), "{amd_txt}");
+        assert!(!amd_txt.contains("right_stick_curve ="), "{amd_txt}");
 
         let _ = fs::remove_dir_all(&td);
     }
