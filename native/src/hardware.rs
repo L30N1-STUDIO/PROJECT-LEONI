@@ -78,7 +78,7 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.5.4",
+            Self::Unified => "LEONI Unified v3.5.5",
             Self::Fallback => "LEONI Fallback v3.5.3",
             Self::Fallback344 => "LEONI Fallback v3.4.4",
         }
@@ -287,7 +287,7 @@ pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.5.4 combines the v0.7.7-upgraded v3 core with full
+    // LEONI Unified v3.5.5 combines the v0.7.7-upgraded v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }
@@ -1446,7 +1446,7 @@ mod tests {
         assert_eq!(resolve_engine("auto", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("unified", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("nvidia", &hw), ActiveEngine::Unified);
-        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.4");
+        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.5");
         assert_eq!(ActiveEngine::Unified.binary_name(), "leoni-unified.exe");
         assert_eq!(ActiveEngine::Unified.shader_replace_dirname(), "shader-replace-unified");
 

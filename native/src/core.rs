@@ -8,7 +8,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const CONFIG_SCHEMA_VERSION: u32 = 7;
+pub const CONFIG_SCHEMA_VERSION: u32 = 8;
 
 pub const ENGINE_MODES: &[&str] = &["auto", "unified", "fallback", "fallback_344"];
 pub const CONSOLES: &[&str] = &["series-x", "series-s"];
@@ -1628,6 +1628,15 @@ impl LeoniConfig {
                         cfg.submit_ahead = false;
                         cfg.defer_close = true;
                     }
+                    // v8 migration (v3.5.5): reset legacy subrender_workers = 8 on <=16T
+                    // CPUs to Auto (0) so v3.5.5 selects 6 subrender + 6 thin workers on
+                    // 8C/16T instead of oversubscribing with 8.
+                    if prior < 8
+                        && cfg.subrender_workers == 8
+                        && hw.cpu_logical_threads <= 16
+                    {
+                        cfg.subrender_workers = 0;
+                    }
                     cfg = cfg.normalize(paths);
                     let _ = cfg.save(paths);
                 }
@@ -1769,8 +1778,8 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.5.4:
-        // 6 on <=12T (6C/12T), and full 8 on >=13T (8C/16T and larger).
+        // Auto (0) scales subrender workers safely in engine v3.5.5:
+        // 6 on <=16T (up to 8C/16T), and full 8 on >16T CPUs.
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
             0..=6 => "0".to_string(),
@@ -1787,7 +1796,7 @@ impl LeoniConfig {
         c.dstorage_store_zlib = true;
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.5.4 stability & dense-city CPU defaults.
+        // LEONI v3.5.5 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
         c.copy_slab_reuse = true;
@@ -2276,7 +2285,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.5.4, Fallback v3.5.3, and Fallback v3.4.4
+    // Shared flags supported by LEONI Unified v3.5.5, Fallback v3.5.3, and Fallback v3.4.4
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2304,7 +2313,7 @@ pub fn build_env_vars(
     if !c.p11_split {
         set("LEONI_P11_SPLIT", "0".to_string());
     }
-    // v3.5+-only runtime switches (supported by Unified v3.5.4 and Fallback v3.5.3; omitted on Fallback v3.4.4)
+    // v3.5+-only runtime switches (supported by Unified v3.5.5 and Fallback v3.5.3; omitted on Fallback v3.4.4)
     if matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback) {
         if !c.copy_slab_reuse {
             set("LEONI_COPY_SLAB_REUSE", "0".to_string());
@@ -2417,7 +2426,7 @@ pub fn build_env_vars(
         set("LEONI_OWNED", owned.join(","));
     }
 
-    // LEONI Unified v3.5.4, Fallback v3.5.3, and Fallback v3.4.4 all read PascalCase `bindings.ini`
+    // LEONI Unified v3.5.5, Fallback v3.5.3, and Fallback v3.4.4 all read PascalCase `bindings.ini`
     // via `LEONI_MNK_BINDINGS` and share the full v3 pipeline, XeSS, and DualSense env surface.
     let bin_bindings = paths.bin_dir.join("bindings.ini");
     let bindings_path = if bin_bindings.is_file() {
@@ -3536,10 +3545,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.5.4 + Fallbacks v3.5.3 / v3.4.4)".to_string(),
+            name: "Runtime binaries (Unified v3.5.5 + Fallbacks v3.5.3 / v3.4.4)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.5.4: {} ({}), Fallback v3.5.3: {}, Fallback v3.4.4: {}",
+                "Unified v3.5.5: {} ({}), Fallback v3.5.3: {}, Fallback v3.4.4: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -4068,7 +4077,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.5.4 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.5 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4904,7 +4913,8 @@ mod tests {
         assert_eq!(fallback_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
         assert_eq!(fallback_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // Schema v6 -> v7 migration resets v3.3.0 submit_ahead/defer_close while keeping subrender_workers.
+        // Schema v6 -> v8 migration resets v3.3.0 submit_ahead/defer_close (v7) and
+        // resets legacy subrender_workers = 8 to Auto (0) on <=16T CPUs (v8).
         let v6_json = serde_json::json!({
             "schema_version": 6,
             "subrender_workers": 8,
@@ -4914,9 +4924,65 @@ mod tests {
         fs::write(&paths.config_path, serde_json::to_string_pretty(&v6_json).unwrap()).unwrap();
         let migrated = LeoniConfig::load_or_optimize(&paths, &amd_hw);
         assert_eq!(migrated.schema_version, CONFIG_SCHEMA_VERSION);
-        assert_eq!(migrated.subrender_workers, 8);
+        assert_eq!(migrated.subrender_workers, 0);
         assert!(!migrated.submit_ahead);
         assert!(migrated.defer_close);
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v8_schema_migration_handles_subrender_workers_by_thread_count() {
+        let td = temp_dir("v8_migration");
+        let paths = LeoniPaths::from_root(td.clone());
+        let hw_16t = mock_amd_hw();
+        assert_eq!(hw_16t.cpu_logical_threads, 16);
+        let hw_24t = mock_nvidia_hw("NVIDIA GeForce RTX 4080", 16_384, 12, 32_768, 2560, 1440, 165);
+        assert_eq!(hw_24t.cpu_logical_threads, 24);
+
+        // 1. schema_version == 7 with subrender_workers = 8 on <=16T migrates to 0 (Auto) and v8.
+        let v7_eight = serde_json::json!({
+            "schema_version": 7,
+            "subrender_workers": 8
+        });
+        fs::write(&paths.config_path, serde_json::to_string_pretty(&v7_eight).unwrap()).unwrap();
+        let migrated_16t = LeoniConfig::load_or_optimize(&paths, &hw_16t);
+        assert_eq!(migrated_16t.schema_version, CONFIG_SCHEMA_VERSION);
+        assert_eq!(migrated_16t.schema_version, 8);
+        assert_eq!(migrated_16t.subrender_workers, 0);
+        let saved_raw: Value =
+            serde_json::from_str(&fs::read_to_string(&paths.config_path).unwrap()).unwrap();
+        assert_eq!(saved_raw.get("schema_version").and_then(Value::as_u64), Some(8));
+        assert_eq!(saved_raw.get("subrender_workers").and_then(Value::as_u64), Some(0));
+
+        // 2. schema_version == 7 with subrender_workers = 8 on >16T (24T) preserves 8.
+        fs::write(&paths.config_path, serde_json::to_string_pretty(&v7_eight).unwrap()).unwrap();
+        let migrated_24t = LeoniConfig::load_or_optimize(&paths, &hw_24t);
+        assert_eq!(migrated_24t.schema_version, 8);
+        assert_eq!(migrated_24t.subrender_workers, 8);
+
+        // 3. schema_version == 7 with explicit non-8 values (5, 6, 7) on <=16T preserves them.
+        for workers in [5u32, 6, 7] {
+            let v7_explicit = serde_json::json!({
+                "schema_version": 7,
+                "subrender_workers": workers
+            });
+            fs::write(&paths.config_path, serde_json::to_string_pretty(&v7_explicit).unwrap())
+                .unwrap();
+            let migrated_explicit = LeoniConfig::load_or_optimize(&paths, &hw_16t);
+            assert_eq!(migrated_explicit.schema_version, 8);
+            assert_eq!(migrated_explicit.subrender_workers, workers);
+        }
+
+        // 4. schema_version == 8 with explicit subrender_workers = 8 on 16T preserves 8.
+        let v8_eight = serde_json::json!({
+            "schema_version": 8,
+            "subrender_workers": 8
+        });
+        fs::write(&paths.config_path, serde_json::to_string_pretty(&v8_eight).unwrap()).unwrap();
+        let kept_v8 = LeoniConfig::load_or_optimize(&paths, &hw_16t);
+        assert_eq!(kept_v8.schema_version, 8);
+        assert_eq!(kept_v8.subrender_workers, 8);
 
         let _ = fs::remove_dir_all(&td);
     }
