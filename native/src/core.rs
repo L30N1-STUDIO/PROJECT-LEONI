@@ -261,9 +261,9 @@ pub struct LeoniConfig {
     pub residency_priority: bool,
     #[serde(default = "default_true")]
     pub copy_slab_reuse: bool,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub lighting_split: bool,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub p11_split: bool,
     #[serde(default)]
     pub instance_list_guard: bool,
@@ -1132,8 +1132,8 @@ impl LeoniConfig {
             batch_detile: true,
             residency_priority: true,
             copy_slab_reuse: true,
-            lighting_split: false,
-            p11_split: false,
+            lighting_split: true,
+            p11_split: true,
             instance_list_guard: false,
             async_close: false,
             dedicated_present_queue: "auto".to_string(),
@@ -1749,7 +1749,7 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.5.0:
+        // Auto (0) scales subrender workers safely in engine v3.5.1:
         // 6 on <=12T (6C/12T), and full 8 on >=13T (8C/16T and larger).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
@@ -1766,12 +1766,12 @@ impl LeoniConfig {
         };
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.5.0 stability & dense-city CPU defaults.
+        // LEONI v3.5.1 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
         c.copy_slab_reuse = true;
-        c.lighting_split = false;
-        c.p11_split = false;
+        c.lighting_split = true;
+        c.p11_split = true;
         c.instance_list_guard = false;
         c.async_close = false;
         c.even_pacing = true;
@@ -2251,7 +2251,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.5.0 and LEONI AMD v3.5.0
+    // Shared flags supported by LEONI Unified v3.5.1 and LEONI AMD v3.5.1
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2277,11 +2277,11 @@ pub fn build_env_vars(
         if !c.copy_slab_reuse {
             set("LEONI_COPY_SLAB_REUSE", "0".to_string());
         }
-        if c.lighting_split {
-            set("LEONI_LIGHTING_SPLIT", "1".to_string());
+        if !c.lighting_split {
+            set("LEONI_LIGHTING_SPLIT", "0".to_string());
         }
-        if c.p11_split {
-            set("LEONI_P11_SPLIT", "1".to_string());
+        if !c.p11_split {
+            set("LEONI_P11_SPLIT", "0".to_string());
         }
         if c.instance_list_guard {
             set("LEONI_INSTANCE_LIST_GUARD", "1".to_string());
@@ -3514,7 +3514,7 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified + AMD v3.5.0)".to_string(),
+            name: "Runtime binaries (Unified + AMD v3.5.1)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
                 "Unified: {} ({}), AMD Edition: {}",
@@ -4045,7 +4045,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.5.0 integrates Wave 1-3 draw/descriptor/VRAM/audio/water-shader upgrades with per-table seqlocks, GPU-assisted texture detiling (>=256 KiB), fence-retired copy slabs, and safe RDNA 2/3/4 defaults. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.1 combines Wave 1-3 draw/descriptor/VRAM/audio/water-shader upgrades with RDNA 2-safe lighting/exposure shaders, default AMD loop_exit VGPR relief, prelude-aware sendprep splitting, direct inline thin-list bypass, and unlocked streaming. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4799,7 +4799,7 @@ mod tests {
         assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
         assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // Pre-unified AMD Edition does not emit Unified v3.5.0 pipeline toggles.
+        // Pre-unified AMD Edition does not emit Unified v3.5.1 pipeline toggles.
         custom.engine_mode = "amd".to_string();
         let amd_ed_env = env_map(&custom, &paths, &amd_hw);
         assert!(!amd_ed_env.contains_key("LEONI_SUBMIT_AHEAD"));
@@ -4831,8 +4831,8 @@ mod tests {
 
         let def_cfg = LeoniConfig::defaults(&paths);
         assert!(def_cfg.copy_slab_reuse);
-        assert!(!def_cfg.lighting_split);
-        assert!(!def_cfg.p11_split);
+        assert!(def_cfg.lighting_split);
+        assert!(def_cfg.p11_split);
         assert!(!def_cfg.instance_list_guard);
         assert!(!def_cfg.async_close);
         assert_eq!(def_cfg.left_stick_sensitivity, "100%");
@@ -4848,8 +4848,8 @@ mod tests {
 
         let mut custom = def_cfg.clone();
         custom.copy_slab_reuse = false;
-        custom.lighting_split = true;
-        custom.p11_split = true;
+        custom.lighting_split = false;
+        custom.p11_split = false;
         custom.instance_list_guard = true;
         custom.async_close = true;
         custom.left_stick_sensitivity = "80%".to_string();
@@ -4859,8 +4859,8 @@ mod tests {
 
         let env = env_map(&custom, &paths, &amd_hw);
         assert_eq!(env.get("LEONI_COPY_SLAB_REUSE").map(String::as_str), Some("0"));
-        assert_eq!(env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("1"));
-        assert_eq!(env.get("LEONI_P11_SPLIT").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
         assert_eq!(env.get("LEONI_INSTANCE_LIST_GUARD").map(String::as_str), Some("1"));
         assert_eq!(env.get("LEONI_ASYNC_CLOSE").map(String::as_str), Some("1"));
 
@@ -4871,7 +4871,7 @@ mod tests {
         assert!(txt.contains("right_stick_sensitivity = 120%"), "{txt}");
         assert!(txt.contains("right_stick_curve = quadratic"), "{txt}");
 
-        // AMD Edition omits Unified v3.5.0 switches and stick keys cleanly.
+        // AMD Edition omits Unified v3.5.1 switches and stick keys cleanly.
         custom.engine_mode = "amd".to_string();
         let amd_env = env_map(&custom, &paths, &amd_hw);
         assert!(!amd_env.contains_key("LEONI_COPY_SLAB_REUSE"));

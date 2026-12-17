@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.5.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.5.1 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.5.0 emblem"
+          alt="PROJECT LEONI v3.5.1 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.5.0</span>
+                <span id="engine-badge-text">LEONI Unified v3.5.1</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -879,7 +879,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>World, Camera &amp; Effects</h2>
-            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.5.0 engine.</p>
+            <p>Configure first-person camera, world population multipliers, screen-effect toggles, weather fixes, and content entitlements. Options marked UNIFIED require the LEONI Unified v3.5.1 engine.</p>
           </header>
 
           <div class="settings-group">
@@ -1225,7 +1225,7 @@
                     <span class="setting-label">AMD Radeon Anti-Lag 2</span>
                     <span class="engine-tag">AMD</span>
                   </span>
-                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI Unified v3.5.0 keeps direct graphics-queue presentation active when FG is Off).</span>
+                  <span class="setting-desc">Reduces click-to-photon latency on AMD Radeon GPUs when Frame Generation is Off (LEONI Unified v3.5.1 keeps direct graphics-queue presentation active when FG is Off).</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-antilag2" class="switch-input" data-field="antilag2">
@@ -1299,7 +1299,7 @@
                     <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
                     <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.5.0.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts on LEONI Unified v3.5.1.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -1322,7 +1322,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.5.0 runs across AMD Radeon, NVIDIA GeForce, and Intel Arc GPUs with Wave 1-3 draw/descriptor caches, slot-reusing copy slabs, per-table seqlock synchronization, GPU-assisted texture detiling, and upgraded water shaders. LEONI AMD is bundled as a manual fallback.</p>
+            <p>LEONI Unified v3.5.1 combines Wave 1-3 draw/descriptor caches, RDNA 2-safe lighting/exposure shaders, AMD loop_exit VGPR relief, prelude-aware sendprep splitting, direct inline thin-list bypass, and unlocked streaming. LEONI AMD is bundled as a manual fallback.</p>
           </header>
 
           <div class="settings-group">
@@ -1334,7 +1334,7 @@
               <div class="setting-row" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.5.0 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.5.1 on all GPUs. Switch to AMD Edition to run the pre-unified AMD runtime.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
@@ -1599,7 +1599,7 @@
                     <span class="setting-label">Copy-slab slot reuse (LEONI_COPY_SLAB_REUSE)</span>
                     <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Default ON. Reuses freed 4 MiB copy-slab slots with GPU zero-fill and fence retirement to cut VRAM growth during fast driving.</span>
+                  <span class="setting-desc">Auto by VRAM (ON on &lt;=10 GiB GPUs to save VRAM; OFF on 12+ GiB GPUs to avoid extra copy-queue zero-fill sync). Turn OFF to force disabled.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-copy-slab-reuse" class="switch-input" data-field="copy_slab_reuse">
@@ -1611,9 +1611,9 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Split Lighting phase (LEONI_LIGHTING_SPLIT)</span>
-                    <span class="engine-tag">OPT-IN</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Default OFF. Splits the Lighting subrender phase across extra workers; test on 8C+ CPUs if CPU-bound in dense lighting scenes.</span>
+                  <span class="setting-desc">Default ON. Splits the Lighting subrender phase across extra workers for higher dense-city FPS; turn OFF only if testing mirror reflection issues.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-lighting-split" class="switch-input" data-field="lighting_split">
@@ -1625,9 +1625,9 @@
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Split Phase 11 recording (LEONI_P11_SPLIT)</span>
-                    <span class="engine-tag">OPT-IN</span>
+                    <span class="engine-tag">UNIFIED</span>
                   </span>
-                  <span class="setting-desc">Default OFF. Splits heavy subrender Phase 11 across workers; leave Off unless testing high-core CPU scaling.</span>
+                  <span class="setting-desc">Default ON. Splits heavy subrender Phase 11 across workers to reduce CPU frame time in dense areas.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-p11-split" class="switch-input" data-field="p11_split">
@@ -2033,7 +2033,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.5.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.5.1</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>
