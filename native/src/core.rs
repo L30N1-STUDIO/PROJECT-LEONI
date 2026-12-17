@@ -1216,7 +1216,9 @@ impl LeoniConfig {
             | "344" => {
                 self.engine_mode = "fallback_344".to_string();
             }
-            "fallback" | "v345" | "v3.4.5" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
+            "fallback" | "fallback_353" | "fallback-353" | "fallback353" | "v353" | "v3.5.3"
+            | "3.5.3" | "353" | "fallback_345" | "fallback-345" | "fallback345" | "v345"
+            | "v3.4.5" | "3.4.5" | "345" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
                 self.engine_mode = "fallback".to_string();
             }
             "auto" => self.engine_mode = "auto".to_string(),
@@ -1767,7 +1769,7 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.5.3:
+        // Auto (0) scales subrender workers safely in engine v3.5.4:
         // 6 on <=12T (6C/12T), and full 8 on >=13T (8C/16T and larger).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
@@ -1785,7 +1787,7 @@ impl LeoniConfig {
         c.dstorage_store_zlib = true;
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.5.3 stability & dense-city CPU defaults.
+        // LEONI v3.5.4 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
         c.copy_slab_reuse = true;
@@ -2274,7 +2276,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.5.3, Fallback v3.4.5, and Fallback v3.4.4
+    // Shared flags supported by LEONI Unified v3.5.4, Fallback v3.5.3, and Fallback v3.4.4
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2302,8 +2304,8 @@ pub fn build_env_vars(
     if !c.p11_split {
         set("LEONI_P11_SPLIT", "0".to_string());
     }
-    // v3.5+-only runtime switches (omitted when running LEONI Fallback v3.4.5 or v3.4.4)
-    if engine == ActiveEngine::Unified {
+    // v3.5+-only runtime switches (supported by Unified v3.5.4 and Fallback v3.5.3; omitted on Fallback v3.4.4)
+    if matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback) {
         if !c.copy_slab_reuse {
             set("LEONI_COPY_SLAB_REUSE", "0".to_string());
         }
@@ -2415,7 +2417,7 @@ pub fn build_env_vars(
         set("LEONI_OWNED", owned.join(","));
     }
 
-    // LEONI Unified v3.5.3, Fallback v3.4.5, and Fallback v3.4.4 all read PascalCase `bindings.ini`
+    // LEONI Unified v3.5.4, Fallback v3.5.3, and Fallback v3.4.4 all read PascalCase `bindings.ini`
     // via `LEONI_MNK_BINDINGS` and share the full v3 pipeline, XeSS, and DualSense env surface.
     let bin_bindings = paths.bin_dir.join("bindings.ini");
     let bindings_path = if bin_bindings.is_file() {
@@ -3244,13 +3246,13 @@ pub fn sync_settings_ini(
     }
     upsert_ini_key(&mut lines, "picture", "perf_alerts", &c.perf_alerts);
     upsert_ini_key(&mut lines, "picture", "rain_fix", "default");
-    if engine == ActiveEngine::Unified {
+    if matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback) {
         upsert_ini_key(&mut lines, "picture", "left_stick_sensitivity", &c.left_stick_sensitivity);
         upsert_ini_key(&mut lines, "picture", "left_stick_curve", &c.left_stick_curve);
         upsert_ini_key(&mut lines, "picture", "right_stick_sensitivity", &c.right_stick_sensitivity);
         upsert_ini_key(&mut lines, "picture", "right_stick_curve", &c.right_stick_curve);
     } else {
-        // LEONI Fallback v3.4.5 and v3.4.4 predate v3.5 stick sensitivity/curve keys.
+        // LEONI Fallback v3.4.4 predates v3.5 stick sensitivity/curve keys.
         remove_ini_keys(
             &mut lines,
             "picture",
@@ -3534,10 +3536,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.5.3 + Fallbacks v3.4.5 / v3.4.4)".to_string(),
+            name: "Runtime binaries (Unified v3.5.4 + Fallbacks v3.5.3 / v3.4.4)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.5.3: {} ({}), Fallback v3.4.5: {}, Fallback v3.4.4: {}",
+                "Unified v3.5.4: {} ({}), Fallback v3.5.3: {}, Fallback v3.4.4: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -4066,7 +4068,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.5.3 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.4 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4293,7 +4295,7 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes to LEONI Fallback v3.4.5 and v3.4.4 when explicitly requested
+        // 4. Manual override routes to LEONI Fallback v3.5.3 and v3.4.4 when explicitly requested
         let mut forced = amd_cfg.clone();
         forced.engine_mode = "fallback".to_string();
         assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Fallback);
@@ -4301,12 +4303,31 @@ mod tests {
         let fallback_prewarm = build_prewarm_command(&forced, &paths, &amd_hw);
         assert_eq!(fallback_prewarm[1], "prepare-shaders");
         assert!(fallback_prewarm.contains(&"--prepare-mode".to_string()));
-        for legacy_alias in ["v345", "v3.4.5", "amd", "legacy", "legacy-amd", "legacy_amd"] {
+        for fallback_alias in [
+            "fallback_353",
+            "fallback-353",
+            "fallback353",
+            "v353",
+            "v3.5.3",
+            "3.5.3",
+            "353",
+            "fallback_345",
+            "fallback-345",
+            "fallback345",
+            "v345",
+            "v3.4.5",
+            "3.4.5",
+            "345",
+            "amd",
+            "legacy",
+            "legacy-amd",
+            "legacy_amd",
+        ] {
             let norm = LeoniConfig::from_json_value(
-                &serde_json::json!({ "schema_version": CONFIG_SCHEMA_VERSION, "engine_mode": legacy_alias }),
+                &serde_json::json!({ "schema_version": CONFIG_SCHEMA_VERSION, "engine_mode": fallback_alias }),
                 &paths,
             );
-            assert_eq!(norm.engine_mode, "fallback", "alias {legacy_alias} must normalize to fallback");
+            assert_eq!(norm.engine_mode, "fallback", "alias {fallback_alias} must normalize to fallback");
             assert_eq!(resolve_engine(&norm.engine_mode, &nv_high), ActiveEngine::Fallback);
             assert!(build_command(&norm, &paths, &nv_high)[0].ends_with("leoni-fallback.exe"));
         }
@@ -4373,8 +4394,8 @@ mod tests {
     }
 
     #[test]
-    fn fallback_v345_settings_ini_syncs_unified_keys_and_omits_only_v35_stick_keys() {
-        let td = temp_dir("fallback_v345_ini");
+    fn fallback_v353_and_v344_settings_ini_sync_expected_keys() {
+        let td = temp_dir("fallback_v353_v344_ini");
         let paths = LeoniPaths::from_root(td.clone());
         let amd_hw = mock_amd_hw();
         let nv_hw = mock_nvidia_hw("NVIDIA GeForce RTX 4080", 16_384, 8, 32_768, 2560, 1440, 144);
@@ -4387,25 +4408,21 @@ mod tests {
         cfg.right_stick_sensitivity = "120%".to_string();
         cfg.right_stick_curve = "quadratic".to_string();
         let settings_path = td.join("settings.ini");
-        // Pre-seed stale sync_interval and v3.5 stick keys to verify Fallback v3.4.5 sync cleans them up
-        // while retaining full unified v3.4.5 keys (antilag2, perf_alerts, rain_fix, etc.).
-        fs::write(
-            &settings_path,
-            "[picture]\nsync_interval = 1\nleft_stick_sensitivity = 80%\nright_stick_curve = quadratic\n",
-        )
-        .unwrap();
+        // Pre-seed stale sync_interval to verify Fallback v3.5.3 sync cleans it up while writing
+        // full v3.5+ unified keys (including stick sensitivity/curve keys, antilag2, perf_alerts, rain_fix).
+        fs::write(&settings_path, "[picture]\nsync_interval = 1\n").unwrap();
 
         sync_settings_ini(&cfg, &paths, &amd_hw, Some(&settings_path)).unwrap();
         let txt = fs::read_to_string(&settings_path).unwrap();
         assert!(txt.contains("frame_rate = 20"), "{txt}");
         assert!(!txt.contains("sync_interval ="), "{txt}");
-        assert!(txt.contains("antilag2 = on"), "Fallback v3.4.5 supports antilag2:\n{txt}");
-        assert!(txt.contains("perf_alerts = auto"), "Fallback v3.4.5 supports perf_alerts:\n{txt}");
-        assert!(txt.contains("rain_fix = default"), "Fallback v3.4.5 supports rain_fix:\n{txt}");
-        assert!(!txt.contains("left_stick_sensitivity ="), "{txt}");
-        assert!(!txt.contains("left_stick_curve ="), "{txt}");
-        assert!(!txt.contains("right_stick_sensitivity ="), "{txt}");
-        assert!(!txt.contains("right_stick_curve ="), "{txt}");
+        assert!(txt.contains("antilag2 = on"), "Fallback v3.5.3 supports antilag2:\n{txt}");
+        assert!(txt.contains("perf_alerts = auto"), "Fallback v3.5.3 supports perf_alerts:\n{txt}");
+        assert!(txt.contains("rain_fix = default"), "Fallback v3.5.3 supports rain_fix:\n{txt}");
+        assert!(txt.contains("left_stick_sensitivity = 80%"), "Fallback v3.5.3 supports stick tuning:\n{txt}");
+        assert!(txt.contains("left_stick_curve = quadratic"), "Fallback v3.5.3 supports stick tuning:\n{txt}");
+        assert!(txt.contains("right_stick_sensitivity = 120%"), "Fallback v3.5.3 supports stick tuning:\n{txt}");
+        assert!(txt.contains("right_stick_curve = quadratic"), "Fallback v3.5.3 supports stick tuning:\n{txt}");
         for shared_key in [
             "display_mode =",
             "panel_scale =",
@@ -4417,10 +4434,10 @@ mod tests {
             "dark_edges =",
             "heat_haze =",
         ] {
-            assert!(txt.contains(shared_key), "Fallback v3.4.5 settings.ini should include {shared_key}:\n{txt}");
+            assert!(txt.contains(shared_key), "Fallback v3.5.3 settings.ini should include {shared_key}:\n{txt}");
         }
 
-        // Verify NVIDIA RTX keys also sync on Fallback v3.4.5 (full unified engine)
+        // Verify NVIDIA RTX keys and stick keys also sync on Fallback v3.5.3 (full v3.5+ unified engine)
         let nv_settings = td.join("nv_fallback_settings.ini");
         let mut nv_cfg = cfg.clone();
         nv_cfg.reflex_mode = "boost".to_string();
@@ -4431,7 +4448,21 @@ mod tests {
         assert!(nv_txt.contains("reflex = boost"), "{nv_txt}");
         assert!(nv_txt.contains("ray_reconstruction = on"), "{nv_txt}");
         assert!(nv_txt.contains("frame_warp = on"), "{nv_txt}");
-        assert!(!nv_txt.contains("left_stick_sensitivity ="), "{nv_txt}");
+        assert!(nv_txt.contains("left_stick_sensitivity = 80%"), "{nv_txt}");
+        assert!(nv_txt.contains("right_stick_curve = quadratic"), "{nv_txt}");
+
+        // Switching to Fallback v3.4.4 strips pre-existing v3.5+ stick keys while preserving shared v3.4.4 keys
+        let mut cfg_344 = cfg.clone();
+        cfg_344.engine_mode = "fallback_344".to_string();
+        sync_settings_ini(&cfg_344, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let txt_344 = fs::read_to_string(&settings_path).unwrap();
+        assert!(txt_344.contains("antilag2 = on"), "Fallback v3.4.4 supports antilag2:\n{txt_344}");
+        assert!(txt_344.contains("perf_alerts = auto"), "Fallback v3.4.4 supports perf_alerts:\n{txt_344}");
+        assert!(txt_344.contains("rain_fix = default"), "Fallback v3.4.4 supports rain_fix:\n{txt_344}");
+        assert!(!txt_344.contains("left_stick_sensitivity ="), "{txt_344}");
+        assert!(!txt_344.contains("left_stick_curve ="), "{txt_344}");
+        assert!(!txt_344.contains("right_stick_sensitivity ="), "{txt_344}");
+        assert!(!txt_344.contains("right_stick_curve ="), "{txt_344}");
 
         let _ = fs::remove_dir_all(&td);
     }
@@ -4602,12 +4633,12 @@ mod tests {
         cfg.fsr_version = "4".to_string();
         cfg.texture_at_cache = true;
 
-        // LEONI Fallback v3.4.5 routes to shader-replace-fallback and shares the full v3.4.5 unified
+        // LEONI Fallback v3.5.3 routes to shader-replace-fallback and shares the full v3.5+ unified
         // env surface (LEONI_MNK_BINDINGS, full 1024 MiB staging, DStorage cache, trigger strength,
         // owned, FSR version, texture_at_cache, and LEONI_EVEN_PACING), omitting legacy LEONI_CONTROLS_INI.
         let amd_hw = mock_amd_hw();
         let mut fallback_cfg = cfg.clone();
-        fallback_cfg.engine_mode = "amd".to_string(); // backward-compat alias -> Fallback v3.4.5
+        fallback_cfg.engine_mode = "amd".to_string(); // backward-compat alias -> Fallback v3.5.3
         let fallback_env = env_map(&fallback_cfg, &paths, &amd_hw);
         assert!(
             fallback_env
@@ -4867,7 +4898,7 @@ mod tests {
         assert_eq!(custom_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
         assert_eq!(custom_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
 
-        // LEONI Fallback v3.4.5 IS a full unified engine and supports LEONI_SUBMIT_AHEAD / LEONI_DEFER_CLOSE.
+        // LEONI Fallback v3.5.3 IS a full unified engine and supports LEONI_SUBMIT_AHEAD / LEONI_DEFER_CLOSE.
         custom.engine_mode = "fallback".to_string();
         let fallback_env = env_map(&custom, &paths, &amd_hw);
         assert_eq!(fallback_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
@@ -4952,43 +4983,68 @@ mod tests {
         assert!(txt.contains("right_stick_sensitivity = 120%"), "{txt}");
         assert!(txt.contains("right_stick_curve = quadratic"), "{txt}");
 
-        // LEONI Fallback v3.4.5 and v3.4.4 pass v3.4.x-compatible flags (lighting_split, p11_split,
-        // submit_ahead, defer_close, even_pacing) while omitting ONLY v3.5+-only flags
+        // LEONI Fallback v3.5.3 supports the full v3.5+ env surface AND the 4 stick keys,
+        // while LEONI Fallback v3.4.4 passes v3.4.x-compatible flags (lighting_split, p11_split,
+        // submit_ahead, defer_close, even_pacing) and omits/strips ONLY v3.5+-only flags
         // (COPY_SLAB_REUSE, INSTANCE_LIST_GUARD, ASYNC_CLOSE, DSTORAGE_STORE_ZLIB) and the 4 stick keys.
         custom.submit_ahead = true;
         custom.defer_close = false;
-        for (mode, expected_sr_suffix, expected_exe_suffix) in [
-            ("fallback", "shader-replace-fallback", "leoni-fallback.exe"),
-            ("fallback_344", "shader-replace-fallback-344", "leoni-fallback-344.exe"),
-        ] {
-            custom.engine_mode = mode.to_string();
-            let fb_cmd = build_command(&custom, &paths, &amd_hw);
-            assert!(fb_cmd[0].ends_with(expected_exe_suffix), "{mode}: {:?}", fb_cmd);
-            let fb_env = env_map(&custom, &paths, &amd_hw);
-            assert!(
-                fb_env
-                    .get("LEONI_SHADER_REPLACE")
-                    .is_some_and(|v| v.ends_with(expected_sr_suffix)),
-                "{mode}: {:?}",
-                fb_env.get("LEONI_SHADER_REPLACE")
-            );
-            assert_eq!(fb_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
-            assert_eq!(fb_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
-            assert_eq!(fb_env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
-            assert_eq!(fb_env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
-            assert_eq!(fb_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
-            assert!(!fb_env.contains_key("LEONI_COPY_SLAB_REUSE"));
-            assert!(!fb_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
-            assert!(!fb_env.contains_key("LEONI_ASYNC_CLOSE"));
-            assert!(!fb_env.contains_key("LEONI_DSTORAGE_STORE_ZLIB"));
-            sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
-            let fb_txt = fs::read_to_string(&settings_path).unwrap();
-            assert!(fb_txt.contains("antilag2 ="), "{mode}:\n{fb_txt}");
-            assert!(!fb_txt.contains("left_stick_sensitivity ="), "{mode}:\n{fb_txt}");
-            assert!(!fb_txt.contains("left_stick_curve ="), "{mode}:\n{fb_txt}");
-            assert!(!fb_txt.contains("right_stick_sensitivity ="), "{mode}:\n{fb_txt}");
-            assert!(!fb_txt.contains("right_stick_curve ="), "{mode}:\n{fb_txt}");
-        }
+
+        custom.engine_mode = "fallback".to_string();
+        let fb353_cmd = build_command(&custom, &paths, &amd_hw);
+        assert!(fb353_cmd[0].ends_with("leoni-fallback.exe"), "fallback: {:?}", fb353_cmd);
+        let fb353_env = env_map(&custom, &paths, &amd_hw);
+        assert!(
+            fb353_env
+                .get("LEONI_SHADER_REPLACE")
+                .is_some_and(|v| v.ends_with("shader-replace-fallback")),
+            "fallback: {:?}",
+            fb353_env.get("LEONI_SHADER_REPLACE")
+        );
+        assert_eq!(fb353_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
+        assert_eq!(fb353_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
+        assert_eq!(fb353_env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
+        assert_eq!(fb353_env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
+        assert_eq!(fb353_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+        assert_eq!(fb353_env.get("LEONI_COPY_SLAB_REUSE").map(String::as_str), Some("0"));
+        assert_eq!(fb353_env.get("LEONI_INSTANCE_LIST_GUARD").map(String::as_str), Some("1"));
+        assert_eq!(fb353_env.get("LEONI_ASYNC_CLOSE").map(String::as_str), Some("1"));
+        assert_eq!(fb353_env.get("LEONI_DSTORAGE_STORE_ZLIB").map(String::as_str), Some("0"));
+        sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let fb353_txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(fb353_txt.contains("antilag2 ="), "fallback:\n{fb353_txt}");
+        assert!(fb353_txt.contains("left_stick_sensitivity = 80%"), "fallback:\n{fb353_txt}");
+        assert!(fb353_txt.contains("left_stick_curve = quadratic"), "fallback:\n{fb353_txt}");
+        assert!(fb353_txt.contains("right_stick_sensitivity = 120%"), "fallback:\n{fb353_txt}");
+        assert!(fb353_txt.contains("right_stick_curve = quadratic"), "fallback:\n{fb353_txt}");
+
+        custom.engine_mode = "fallback_344".to_string();
+        let fb344_cmd = build_command(&custom, &paths, &amd_hw);
+        assert!(fb344_cmd[0].ends_with("leoni-fallback-344.exe"), "fallback_344: {:?}", fb344_cmd);
+        let fb344_env = env_map(&custom, &paths, &amd_hw);
+        assert!(
+            fb344_env
+                .get("LEONI_SHADER_REPLACE")
+                .is_some_and(|v| v.ends_with("shader-replace-fallback-344")),
+            "fallback_344: {:?}",
+            fb344_env.get("LEONI_SHADER_REPLACE")
+        );
+        assert_eq!(fb344_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
+        assert_eq!(fb344_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
+        assert_eq!(fb344_env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
+        assert_eq!(fb344_env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
+        assert_eq!(fb344_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+        assert!(!fb344_env.contains_key("LEONI_COPY_SLAB_REUSE"));
+        assert!(!fb344_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
+        assert!(!fb344_env.contains_key("LEONI_ASYNC_CLOSE"));
+        assert!(!fb344_env.contains_key("LEONI_DSTORAGE_STORE_ZLIB"));
+        sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
+        let fb344_txt = fs::read_to_string(&settings_path).unwrap();
+        assert!(fb344_txt.contains("antilag2 ="), "fallback_344:\n{fb344_txt}");
+        assert!(!fb344_txt.contains("left_stick_sensitivity ="), "fallback_344:\n{fb344_txt}");
+        assert!(!fb344_txt.contains("left_stick_curve ="), "fallback_344:\n{fb344_txt}");
+        assert!(!fb344_txt.contains("right_stick_sensitivity ="), "fallback_344:\n{fb344_txt}");
+        assert!(!fb344_txt.contains("right_stick_curve ="), "fallback_344:\n{fb344_txt}");
 
         let _ = fs::remove_dir_all(&td);
     }

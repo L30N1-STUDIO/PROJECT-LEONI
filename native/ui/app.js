@@ -29,7 +29,29 @@
     if (["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"].includes(mode)) {
       return "fallback_344";
     }
-    if (["fallback", "v345", "v3.4.5", "amd", "legacy", "legacy-amd", "legacy_amd"].includes(mode)) {
+    if (
+      [
+        "fallback",
+        "fallback_353",
+        "fallback-353",
+        "fallback353",
+        "v353",
+        "v3.5.3",
+        "3.5.3",
+        "353",
+        "fallback_345",
+        "fallback-345",
+        "fallback345",
+        "v345",
+        "v3.4.5",
+        "3.4.5",
+        "345",
+        "amd",
+        "legacy",
+        "legacy-amd",
+        "legacy_amd",
+      ].includes(mode)
+    ) {
       return "fallback";
     }
     if (mode === "unified" || mode === "nvidia") return "unified";
@@ -56,15 +78,15 @@
     if (id === "fallback" || id === "amd") {
       return {
         id: "fallback",
-        name: "LEONI Fallback v3.4.5",
-        version: "LEONI Fallback v3.4.5",
+        name: "LEONI Fallback v3.5.3",
+        version: "LEONI Fallback v3.5.3",
         binary: "leoni-fallback.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.5.3",
+      version: "LEONI Unified v3.5.4",
       binary: "leoni-unified.exe",
     };
   }
@@ -926,11 +948,17 @@
     if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
     if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
 
-    // Dynamically enable/disable rows and buttons specific to LEONI Unified
+    // Dynamically enable/disable rows and buttons gated to specific engines
     $$(".setting-row[data-engine-only]").forEach((row) => {
-      const req = row.dataset.engineOnly;
-      const locked = req !== engineId;
+      const allowed = String(row.dataset.engineOnly || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const locked = allowed.length > 0 && !allowed.includes(engineId);
       row.classList.toggle("is-engine-locked", locked);
+      row.title = locked
+        ? `Available when ${allowed.map((id) => engineMeta(id).name).join(" or ")} is selected`
+        : "";
       $$("input, select, button", row).forEach((el) => {
         if (locked) {
           el.disabled = true;
@@ -940,14 +968,18 @@
       });
     });
     $$(".seg-btn[data-engine-only]").forEach((btn) => {
-      const locked = btn.dataset.engineOnly !== engineId;
+      const allowed = String(btn.dataset.engineOnly || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const locked = allowed.length > 0 && !allowed.includes(engineId);
       btn.disabled = locked;
       btn.title = locked
-        ? `Available when ${engineMeta(btn.dataset.engineOnly).name} is selected`
+        ? `Available when ${allowed.map((id) => engineMeta(id).name).join(" or ")} is selected`
         : "";
     });
 
-    // Show Fallback v3.4.5 / v3.4.4 buttons whenever their binaries are present (or currently selected)
+    // Show Fallback v3.5.3 / v3.4.4 buttons whenever their binaries are present (or currently selected)
     const fallbackBtn = $("#btn-engine-fallback");
     if (fallbackBtn) {
       fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
