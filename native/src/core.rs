@@ -37,7 +37,7 @@ pub const UPSCALER_MODES: &[&str] = &[
 pub const SCALING_MODES: &[&str] = &["1/1", "5/6", "3/4", "2/3"];
 pub const FSR_VERSIONS: &[&str] = &["4", "3", "auto"];
 pub const RT_MODES: &[&str] = &["on", "no_shadows", "gi_only", "off"];
-pub const GRAPHICS_PRESETS: &[&str] = &["default", "cpu_boost", "uq_smooth", "uq_balanced", "uq_high", "low", "medium", "high", "ultra"];
+pub const GRAPHICS_PRESETS: &[&str] = &["default", "default_lod", "cpu_boost", "uq_smooth", "uq_balanced", "uq_high", "low", "medium", "high", "ultra"];
 pub const SHARPENING_LEVELS: &[&str] = &[
     "off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1",
 ];
@@ -2480,6 +2480,17 @@ pub fn sync_nr_fg_ini(cfg: &LeoniConfig, paths: &LeoniPaths) -> std::io::Result<
     Ok(Some(ini_path))
 }
 
+const DEFAULT_LOD_UNTESTED: &[(&str, &str)] = &[
+    // Console Default quality across shadows, RT, GI, reflections, water,
+    // volumetrics, textures, tessellation, hair, decals, and BVH; trims ONLY
+    // geometry, grass, small-prop, and distant vehicle LOD distances.
+    ("object_detail_distance", "0.75"),
+    ("small_cull_threshold", "2"),
+    ("grass_lod", "0.75"),
+    ("vehicle_hd_count", "2"),
+    ("vehicle_lod_bias", "-0.5"),
+];
+
 const CPU_BOOST_UNTESTED: &[(&str, &str)] = &[
     ("object_detail_distance", "0.5"),
     ("small_cull_threshold", "2"),
@@ -2917,6 +2928,7 @@ const ULTRA_UNTESTED: &[(&str, &str)] = &[
 
 fn graphics_preset_untested(preset: &str) -> &'static [(&'static str, &'static str)] {
     match preset {
+        "default_lod" => DEFAULT_LOD_UNTESTED,
         "cpu_boost" => CPU_BOOST_UNTESTED,
         "uq_smooth" => UQ_SMOOTH_UNTESTED,
         "uq_balanced" => UQ_BALANCED_UNTESTED,
@@ -3188,6 +3200,7 @@ pub fn sync_settings_ini(
     // to "default" never leaves orphaned overrides behind.
     let mut managed_keys: Vec<&str> = Vec::new();
     for table in [
+        DEFAULT_LOD_UNTESTED,
         CPU_BOOST_UNTESTED,
         UQ_SMOOTH_UNTESTED,
         UQ_BALANCED_UNTESTED,
@@ -3541,6 +3554,7 @@ pub fn describe_active_mode(
         }
     };
     let gfx_tag = match c.graphics_preset.as_str() {
+        "default_lod" => " | Default LOD",
         "cpu_boost" => " | CPU Boost",
         "uq_smooth" => " | UQ Smooth",
         "uq_balanced" => " | UQ Balanced",
@@ -4539,10 +4553,43 @@ mod tests {
         }
 
         let mut cfg = LeoniConfig::defaults(&paths);
+        cfg.graphics_preset = "default_lod".to_string();
+        sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
+        let lod_only = fs::read_to_string(&settings_path).unwrap();
+        let untested_body = lod_only.split("[untested]").nth(1).unwrap_or("");
+        let written_keys: Vec<&str> = untested_body
+            .lines()
+            .filter_map(|l| {
+                let t = l.trim();
+                if t.is_empty() || t.starts_with([';', '#']) {
+                    return None;
+                }
+                t.split_once('=').map(|(k, _)| k.trim())
+            })
+            .collect();
+        assert_eq!(
+            written_keys,
+            vec![
+                "object_detail_distance",
+                "small_cull_threshold",
+                "grass_lod",
+                "vehicle_hd_count",
+                "vehicle_lod_bias",
+            ],
+            "default_lod must write ONLY the 5 LOD keys:\n{lod_only}"
+        );
+        assert!(lod_only.contains("object_detail_distance = 0.75"), "{lod_only}");
+        assert!(lod_only.contains("small_cull_threshold = 2"), "{lod_only}");
+        assert!(lod_only.contains("grass_lod = 0.75"), "{lod_only}");
+        assert!(lod_only.contains("vehicle_hd_count = 2"), "{lod_only}");
+        assert!(lod_only.contains("vehicle_lod_bias = -0.5"), "{lod_only}");
+
+        let mut cfg = LeoniConfig::defaults(&paths);
         cfg.graphics_preset = "default".to_string();
         sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
         let cleaned = fs::read_to_string(&settings_path).unwrap();
         assert!(!cleaned.contains("directional_shadow_quality ="), "{cleaned}");
+        assert!(!cleaned.contains("object_detail_distance ="), "{cleaned}");
         assert!(!cleaned.contains("bvh_quality ="), "{cleaned}");
 
         let _ = fs::remove_dir_all(&td);

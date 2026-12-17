@@ -211,6 +211,7 @@
       rtLabel = "RT Off";
     }
     const gfxLabels = {
+      default_lod: "Default LOD",
       cpu_boost: "CPU Boost",
       uq_smooth: "UQ Smooth",
       uq_balanced: "UQ Balanced",
@@ -763,7 +764,9 @@
 
     const gfxHint = $("#graphics-preset-hint");
     if (gfxHint) {
-      if (cfg.graphics_preset === "cpu_boost") {
+      if (cfg.graphics_preset === "default_lod") {
+        gfxHint.textContent = "Console Default quality with trimmed LOD only: keeps all shadows, RT, water, volumetrics, textures, and BVH untouched while lowering object/grass LOD (0.75x), small object culling (2), and distant vehicle LOD.";
+      } else if (cfg.graphics_preset === "cpu_boost") {
         gfxHint.textContent = "Cuts heavy LODs, tessellation, water/hair simulation, BVH, and RT shadow cost while keeping textures and core lighting sharp.";
       } else if (cfg.graphics_preset === "uq_smooth") {
         gfxHint.textContent = "Tuned for FSR 4 Ultra Quality (0.77x) + Full Textures: cuts volumetrics, soft/screen-space shadows, SSRO, water reflections, and CPU LOD/BVH work.";
