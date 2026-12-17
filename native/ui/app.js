@@ -5,7 +5,7 @@
     config: null,
     hardware: null,
     activeEngine: null,
-    legacyAmdAvailable: false,
+    fallbackAvailable: false,
     savedSnapshot: "",
     presets: [],
     health: [],
@@ -22,31 +22,35 @@
   };
 
   function resolvedEngineId() {
-    const mode = state.config ? state.config.engine_mode : "auto";
-    if (mode === "amd") return "amd";
+    const mode = String((state.config && state.config.engine_mode) || "auto")
+      .trim()
+      .toLowerCase();
+    if (["fallback", "v345", "v3.4.5", "amd", "legacy", "legacy-amd", "legacy_amd"].includes(mode)) {
+      return "fallback";
+    }
     if (mode === "unified" || mode === "nvidia") return "unified";
     if (state.hardware && state.hardware.recommended_engine) {
-      return state.hardware.recommended_engine === "amd" ? "amd" : "unified";
+      return state.hardware.recommended_engine === "fallback" ? "fallback" : "unified";
     }
     if (state.activeEngine && state.activeEngine.id) {
-      return state.activeEngine.id === "amd" ? "amd" : "unified";
+      return state.activeEngine.id === "fallback" ? "fallback" : "unified";
     }
     return "unified";
   }
 
   function engineMeta(id) {
-    if (id === "amd") {
+    if (id === "fallback" || id === "amd") {
       return {
-        id: "amd",
-        name: "LEONI AMD",
-        version: "LEONI AMD v3.5.1",
-        binary: "leoni-amd.exe",
+        id: "fallback",
+        name: "LEONI Fallback v3.4.5",
+        version: "LEONI Fallback v3.4.5",
+        binary: "leoni-fallback.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.5.1",
+      version: "LEONI Unified v3.5.2",
       binary: "leoni-unified.exe",
     };
   }
@@ -929,10 +933,10 @@
         : "";
     });
 
-    // Hide AMD Edition fallback button cleanly when leoni-amd.exe is absent
-    const legacyAmdBtn = $("#btn-engine-legacy-amd");
-    if (legacyAmdBtn) {
-      legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+    // Show Fallback v3.4.5 button whenever leoni-fallback.exe is present (or currently selected)
+    const fallbackBtn = $("#btn-engine-fallback");
+    if (fallbackBtn) {
+      fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
     }
 
     renderHardware();
@@ -1015,9 +1019,9 @@
         if (res && res.active_engine) {
           state.activeEngine = res.active_engine;
           const engineId = resolvedEngineId();
-          const legacyAmdBtn = $("#btn-engine-legacy-amd");
-          if (legacyAmdBtn) {
-            legacyAmdBtn.hidden = !state.legacyAmdAvailable && engineId !== "amd";
+          const fallbackBtn = $("#btn-engine-fallback");
+          if (fallbackBtn) {
+            fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
           }
           renderHardware();
         }
@@ -1075,6 +1079,7 @@
     "audio_mmcss",
     "adaptive_mip_limits",
     "dstorage_workers",
+    "dstorage_store_zlib",
     "reflex_mode",
     "frame_warp_reach",
     "frame_warp_with_fg",
@@ -1227,8 +1232,8 @@
         state.pcSetup = res.pc_setup;
         renderPcSetup();
       }
-      if (typeof res.legacy_amd_available === "boolean") {
-        state.legacyAmdAvailable = res.legacy_amd_available;
+      if (typeof res.fallback_available === "boolean") {
+        state.fallbackAvailable = res.fallback_available;
         syncFormFromConfig();
       }
       renderHealth();
@@ -1599,7 +1604,7 @@
       state.config = data.config;
       state.hardware = data.hardware || null;
       state.activeEngine = data.active_engine || null;
-      state.legacyAmdAvailable = Boolean(data.legacy_amd_available);
+      state.fallbackAvailable = Boolean(data.fallback_available);
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
       state.health = data.health || [];

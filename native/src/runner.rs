@@ -1,5 +1,5 @@
 use crate::core::{self, LeoniConfig, LeoniPaths};
-use crate::hardware::{self, ActiveEngine, HardwareProfile};
+use crate::hardware::{self, HardwareProfile};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -393,7 +393,7 @@ impl ProcessManager {
             launcher_exe.as_path(),
             paths.unified_runtime_exe.as_path(),
             paths.nvidia_runtime_exe.as_path(),
-            paths.amd_runtime_exe.as_path(),
+            paths.fallback_runtime_exe.as_path(),
         ]);
 
         let _ = std::fs::create_dir_all(&paths.shader_cache_dir);
@@ -702,17 +702,11 @@ impl ProcessManager {
         }
 
         let cmd_args = core::build_prewarm_command(&clean, &paths, &hw);
-        let prewarm_desc = match engine {
-            ActiveEngine::Amd => format!(
-                "Pre-warming {} shader translations & D3D12 pipelines offline (translate --pipelines)...",
-                engine.version_label()
-            ),
-            ActiveEngine::Unified => format!(
-                "Pre-warming {} shader translations & D3D12 pipelines offline (prepare-shaders --prepare-mode {})...",
-                engine.version_label(),
-                clean.prepare_mode
-            ),
-        };
+        let prewarm_desc = format!(
+            "Pre-warming {} shader translations & D3D12 pipelines offline (prepare-shaders --prepare-mode {})...",
+            engine.version_label(),
+            clean.prepare_mode
+        );
         sink(UiEvent::RunnerState("warming"));
         sink(UiEvent::Log(prewarm_desc));
 
