@@ -133,6 +133,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--ink);
   font: 400 14px/1.5 var(--font-ui);
@@ -203,7 +204,9 @@ select {
 
 /* ===== SHELL ===== */
 .app-shell {
+  position: relative;
   height: 100vh;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -389,6 +392,7 @@ select {
 
 /* ===== MAIN CONTENT STAGE ===== */
 .main-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1123,6 +1127,7 @@ select {
 }
 
 .setting-control {
+  position: relative;
   flex: none;
   max-width: 100%;
   display: flex;
@@ -1233,9 +1238,13 @@ select {
 /* Native-Feel Toggle Switch */
 .switch-input {
   position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
   opacity: 0;
   width: 1px;
   height: 1px;
+  pointer-events: none;
 }
 
 .switch-track {
