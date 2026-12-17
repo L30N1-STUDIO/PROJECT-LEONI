@@ -394,6 +394,7 @@ impl ProcessManager {
             paths.unified_runtime_exe.as_path(),
             paths.nvidia_runtime_exe.as_path(),
             paths.fallback_runtime_exe.as_path(),
+            paths.fallback_344_runtime_exe.as_path(),
         ]);
 
         let _ = std::fs::create_dir_all(&paths.shader_cache_dir);

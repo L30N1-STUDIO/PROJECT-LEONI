@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_SCHEMA_VERSION: u32 = 7;
 
-pub const ENGINE_MODES: &[&str] = &["auto", "unified", "fallback"];
+pub const ENGINE_MODES: &[&str] = &["auto", "unified", "fallback", "fallback_344"];
 pub const CONSOLES: &[&str] = &["series-x", "series-s"];
 pub const RESOLUTIONS: &[&str] = &[
     "3840x2400",
@@ -404,9 +404,11 @@ pub struct LeoniPaths {
     pub bin_dir: PathBuf,
     pub unified_runtime_exe: PathBuf,
     pub fallback_runtime_exe: PathBuf,
+    pub fallback_344_runtime_exe: PathBuf,
     pub nvidia_runtime_exe: PathBuf,
     pub unified_shader_replace_dir: PathBuf,
     pub fallback_shader_replace_dir: PathBuf,
+    pub fallback_344_shader_replace_dir: PathBuf,
     pub nvidia_shader_replace_dir: PathBuf,
     pub d3d12_dir: PathBuf,
     pub default_anr_dir: PathBuf,
@@ -457,6 +459,7 @@ impl LeoniPaths {
         for dir in &candidates {
             if dir.join("bin").join("leoni-unified.exe").is_file()
                 || dir.join("bin").join("leoni-fallback.exe").is_file()
+                || dir.join("bin").join("leoni-fallback-344.exe").is_file()
                 || dir.join("bin").join("leoni-nvidia.exe").is_file()
                 || dir.join("bin").join("leoni-runtime.exe").is_file()
                 || dir.join("leoni-config.json").is_file()
@@ -477,9 +480,11 @@ impl LeoniPaths {
         let bin_dir = root.join("bin");
         let unified_runtime_exe = bin_dir.join("leoni-unified.exe");
         let fallback_runtime_exe = bin_dir.join("leoni-fallback.exe");
+        let fallback_344_runtime_exe = bin_dir.join("leoni-fallback-344.exe");
         let nvidia_runtime_exe = bin_dir.join("leoni-nvidia.exe");
         let unified_shader_replace_dir = bin_dir.join("shader-replace-unified");
         let fallback_shader_replace_dir = bin_dir.join("shader-replace-fallback");
+        let fallback_344_shader_replace_dir = bin_dir.join("shader-replace-fallback-344");
         let nvidia_shader_replace_dir = bin_dir.join("shader-replace-nvidia");
         let d3d12_dir = bin_dir.join("D3D12");
         let default_anr_dir = root.join("anr");
@@ -518,9 +523,11 @@ impl LeoniPaths {
             bin_dir,
             unified_runtime_exe,
             fallback_runtime_exe,
+            fallback_344_runtime_exe,
             nvidia_runtime_exe,
             unified_shader_replace_dir,
             fallback_shader_replace_dir,
+            fallback_344_shader_replace_dir,
             nvidia_shader_replace_dir,
             d3d12_dir,
             default_anr_dir,
@@ -549,17 +556,21 @@ impl LeoniPaths {
                 }
             }
             ActiveEngine::Fallback => &self.fallback_runtime_exe,
+            ActiveEngine::Fallback344 => &self.fallback_344_runtime_exe,
         }
     }
 
     pub fn shader_replace_dir_for(&self, engine: ActiveEngine) -> &Path {
         match engine {
             ActiveEngine::Fallback => &self.fallback_shader_replace_dir,
+            ActiveEngine::Fallback344 => &self.fallback_344_shader_replace_dir,
             ActiveEngine::Unified => {
                 if self.unified_shader_replace_dir.is_dir() {
                     &self.unified_shader_replace_dir
                 } else if self.fallback_shader_replace_dir.is_dir() {
                     &self.fallback_shader_replace_dir
+                } else if self.fallback_344_shader_replace_dir.is_dir() {
+                    &self.fallback_344_shader_replace_dir
                 } else if self.nvidia_shader_replace_dir.is_dir() {
                     &self.nvidia_shader_replace_dir
                 } else {
@@ -1201,6 +1212,10 @@ impl LeoniConfig {
         self.schema_version = CONFIG_SCHEMA_VERSION;
         match self.engine_mode.trim().to_ascii_lowercase().as_str() {
             "unified" | "nvidia" => self.engine_mode = "unified".to_string(),
+            "fallback_344" | "fallback-344" | "fallback344" | "v344" | "v3.4.4" | "3.4.4"
+            | "344" => {
+                self.engine_mode = "fallback_344".to_string();
+            }
             "fallback" | "v345" | "v3.4.5" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
                 self.engine_mode = "fallback".to_string();
             }
@@ -1752,7 +1767,7 @@ impl LeoniConfig {
         c.perf_overlay = true;
 
         // CPU core count & system RAM tuning.
-        // Auto (0) scales subrender workers safely in engine v3.5.2:
+        // Auto (0) scales subrender workers safely in engine v3.5.3:
         // 6 on <=12T (6C/12T), and full 8 on >=13T (8C/16T and larger).
         c.subrender_workers = 0;
         c.defer_lists = match hw.cpu_physical_cores {
@@ -1770,7 +1785,7 @@ impl LeoniConfig {
         c.dstorage_store_zlib = true;
         c.process_priority = "above_normal".to_string();
 
-        // LEONI v3.5.2 stability & dense-city CPU defaults.
+        // LEONI v3.5.3 stability & dense-city CPU defaults.
         c.submit_ahead = false;
         c.defer_close = true;
         c.copy_slab_reuse = true;
@@ -2247,8 +2262,10 @@ pub fn build_env_vars(
     if !c.dlss_dir.is_empty()
         && (c.upscaler == "dlss"
             || c.frame_gen_mode == "dlss"
-            || engine == ActiveEngine::Unified
-            || engine == ActiveEngine::Fallback
+            || matches!(
+                engine,
+                ActiveEngine::Unified | ActiveEngine::Fallback | ActiveEngine::Fallback344
+            )
             || Path::new(&c.dlss_dir).is_dir())
     {
         set("LEONI_DLSS_PATH", c.dlss_dir.clone());
@@ -2257,7 +2274,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by both LEONI Unified v3.5.2 and LEONI Fallback v3.4.5
+    // Shared flags supported by LEONI Unified v3.5.3, Fallback v3.4.5, and Fallback v3.4.4
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2285,7 +2302,7 @@ pub fn build_env_vars(
     if !c.p11_split {
         set("LEONI_P11_SPLIT", "0".to_string());
     }
-    // v3.5+-only runtime switches (omitted when running LEONI Fallback v3.4.5)
+    // v3.5+-only runtime switches (omitted when running LEONI Fallback v3.4.5 or v3.4.4)
     if engine == ActiveEngine::Unified {
         if !c.copy_slab_reuse {
             set("LEONI_COPY_SLAB_REUSE", "0".to_string());
@@ -2398,7 +2415,7 @@ pub fn build_env_vars(
         set("LEONI_OWNED", owned.join(","));
     }
 
-    // Both LEONI Unified v3.5.2 and LEONI Fallback v3.4.5 read PascalCase `bindings.ini`
+    // LEONI Unified v3.5.3, Fallback v3.4.5, and Fallback v3.4.4 all read PascalCase `bindings.ini`
     // via `LEONI_MNK_BINDINGS` and share the full v3 pipeline, XeSS, and DualSense env surface.
     let bin_bindings = paths.bin_dir.join("bindings.ini");
     let bindings_path = if bin_bindings.is_file() {
@@ -3233,7 +3250,7 @@ pub fn sync_settings_ini(
         upsert_ini_key(&mut lines, "picture", "right_stick_sensitivity", &c.right_stick_sensitivity);
         upsert_ini_key(&mut lines, "picture", "right_stick_curve", &c.right_stick_curve);
     } else {
-        // LEONI Fallback v3.4.5 predates v3.5 stick sensitivity/curve keys.
+        // LEONI Fallback v3.4.5 and v3.4.4 predate v3.5 stick sensitivity/curve keys.
         remove_ini_keys(
             &mut lines,
             "picture",
@@ -3517,17 +3534,18 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.5.2 + Fallback v3.4.5)".to_string(),
+            name: "Runtime binaries (Unified v3.5.3 + Fallbacks v3.4.5 / v3.4.4)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.5.2: {} ({}), Fallback v3.4.5: {}",
+                "Unified v3.5.3: {} ({}), Fallback v3.4.5: {}, Fallback v3.4.4: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
                     .file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or("leoni-unified.exe"),
-                if paths.fallback_runtime_exe.is_file() { "OK (leoni-fallback.exe)" } else { "Not installed" },
+                if paths.fallback_runtime_exe.is_file() { "OK" } else { "Not installed" },
+                if paths.fallback_344_runtime_exe.is_file() { "OK" } else { "Not installed" },
             ),
         },
         HealthCheck {
@@ -4048,7 +4066,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.5.2 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.3 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4275,7 +4293,7 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes to LEONI Fallback v3.4.5 when explicitly requested (including legacy aliases)
+        // 4. Manual override routes to LEONI Fallback v3.4.5 and v3.4.4 when explicitly requested
         let mut forced = amd_cfg.clone();
         forced.engine_mode = "fallback".to_string();
         assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Fallback);
@@ -4291,6 +4309,19 @@ mod tests {
             assert_eq!(norm.engine_mode, "fallback", "alias {legacy_alias} must normalize to fallback");
             assert_eq!(resolve_engine(&norm.engine_mode, &nv_high), ActiveEngine::Fallback);
             assert!(build_command(&norm, &paths, &nv_high)[0].ends_with("leoni-fallback.exe"));
+        }
+
+        for alias_344 in ["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"] {
+            let norm = LeoniConfig::from_json_value(
+                &serde_json::json!({ "schema_version": CONFIG_SCHEMA_VERSION, "engine_mode": alias_344 }),
+                &paths,
+            );
+            assert_eq!(norm.engine_mode, "fallback_344", "alias {alias_344} must normalize to fallback_344");
+            assert_eq!(resolve_engine(&norm.engine_mode, &amd_hw), ActiveEngine::Fallback344);
+            assert!(build_command(&norm, &paths, &amd_hw)[0].ends_with("leoni-fallback-344.exe"));
+            let prewarm_344 = build_prewarm_command(&norm, &paths, &amd_hw);
+            assert!(prewarm_344[0].ends_with("leoni-fallback-344.exe"));
+            assert_eq!(prewarm_344[1], "prepare-shaders");
         }
 
         let _ = fs::remove_dir_all(&td);
@@ -4921,23 +4952,43 @@ mod tests {
         assert!(txt.contains("right_stick_sensitivity = 120%"), "{txt}");
         assert!(txt.contains("right_stick_curve = quadratic"), "{txt}");
 
-        // LEONI Fallback v3.4.5 passes v3.4.5-compatible flags (lighting_split, p11_split)
-        // while omitting ONLY v3.5+-only flags (COPY_SLAB_REUSE, INSTANCE_LIST_GUARD,
-        // ASYNC_CLOSE, DSTORAGE_STORE_ZLIB) and the 4 stick keys in settings.ini.
-        custom.engine_mode = "fallback".to_string();
-        let fallback_env = env_map(&custom, &paths, &amd_hw);
-        assert_eq!(fallback_env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
-        assert_eq!(fallback_env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
-        assert!(!fallback_env.contains_key("LEONI_COPY_SLAB_REUSE"));
-        assert!(!fallback_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
-        assert!(!fallback_env.contains_key("LEONI_ASYNC_CLOSE"));
-        assert!(!fallback_env.contains_key("LEONI_DSTORAGE_STORE_ZLIB"));
-        sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
-        let fallback_txt = fs::read_to_string(&settings_path).unwrap();
-        assert!(!fallback_txt.contains("left_stick_sensitivity ="), "{fallback_txt}");
-        assert!(!fallback_txt.contains("left_stick_curve ="), "{fallback_txt}");
-        assert!(!fallback_txt.contains("right_stick_sensitivity ="), "{fallback_txt}");
-        assert!(!fallback_txt.contains("right_stick_curve ="), "{fallback_txt}");
+        // LEONI Fallback v3.4.5 and v3.4.4 pass v3.4.x-compatible flags (lighting_split, p11_split,
+        // submit_ahead, defer_close, even_pacing) while omitting ONLY v3.5+-only flags
+        // (COPY_SLAB_REUSE, INSTANCE_LIST_GUARD, ASYNC_CLOSE, DSTORAGE_STORE_ZLIB) and the 4 stick keys.
+        custom.submit_ahead = true;
+        custom.defer_close = false;
+        for (mode, expected_sr_suffix, expected_exe_suffix) in [
+            ("fallback", "shader-replace-fallback", "leoni-fallback.exe"),
+            ("fallback_344", "shader-replace-fallback-344", "leoni-fallback-344.exe"),
+        ] {
+            custom.engine_mode = mode.to_string();
+            let fb_cmd = build_command(&custom, &paths, &amd_hw);
+            assert!(fb_cmd[0].ends_with(expected_exe_suffix), "{mode}: {:?}", fb_cmd);
+            let fb_env = env_map(&custom, &paths, &amd_hw);
+            assert!(
+                fb_env
+                    .get("LEONI_SHADER_REPLACE")
+                    .is_some_and(|v| v.ends_with(expected_sr_suffix)),
+                "{mode}: {:?}",
+                fb_env.get("LEONI_SHADER_REPLACE")
+            );
+            assert_eq!(fb_env.get("LEONI_SUBMIT_AHEAD").map(String::as_str), Some("1"));
+            assert_eq!(fb_env.get("LEONI_DEFER_CLOSE").map(String::as_str), Some("0"));
+            assert_eq!(fb_env.get("LEONI_LIGHTING_SPLIT").map(String::as_str), Some("0"));
+            assert_eq!(fb_env.get("LEONI_P11_SPLIT").map(String::as_str), Some("0"));
+            assert_eq!(fb_env.get("LEONI_EVEN_PACING").map(String::as_str), Some("1"));
+            assert!(!fb_env.contains_key("LEONI_COPY_SLAB_REUSE"));
+            assert!(!fb_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
+            assert!(!fb_env.contains_key("LEONI_ASYNC_CLOSE"));
+            assert!(!fb_env.contains_key("LEONI_DSTORAGE_STORE_ZLIB"));
+            sync_settings_ini(&custom, &paths, &amd_hw, Some(&settings_path)).unwrap();
+            let fb_txt = fs::read_to_string(&settings_path).unwrap();
+            assert!(fb_txt.contains("antilag2 ="), "{mode}:\n{fb_txt}");
+            assert!(!fb_txt.contains("left_stick_sensitivity ="), "{mode}:\n{fb_txt}");
+            assert!(!fb_txt.contains("left_stick_curve ="), "{mode}:\n{fb_txt}");
+            assert!(!fb_txt.contains("right_stick_sensitivity ="), "{mode}:\n{fb_txt}");
+            assert!(!fb_txt.contains("right_stick_curve ="), "{mode}:\n{fb_txt}");
+        }
 
         let _ = fs::remove_dir_all(&td);
     }

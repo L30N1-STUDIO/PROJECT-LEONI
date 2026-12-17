@@ -35,6 +35,16 @@ pub enum ActiveEngine {
         alias = "legacy_amd"
     )]
     Fallback,
+    #[serde(
+        rename = "fallback_344",
+        alias = "fallback-344",
+        alias = "fallback344",
+        alias = "v344",
+        alias = "v3.4.4",
+        alias = "3.4.4",
+        alias = "344"
+    )]
+    Fallback344,
 }
 
 impl ActiveEngine {
@@ -42,6 +52,7 @@ impl ActiveEngine {
         match self {
             Self::Unified => "unified",
             Self::Fallback => "fallback",
+            Self::Fallback344 => "fallback_344",
         }
     }
 
@@ -49,13 +60,15 @@ impl ActiveEngine {
         match self {
             Self::Unified => "LEONI Unified",
             Self::Fallback => "LEONI Fallback v3.4.5",
+            Self::Fallback344 => "LEONI Fallback v3.4.4",
         }
     }
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.5.2",
+            Self::Unified => "LEONI Unified v3.5.3",
             Self::Fallback => "LEONI Fallback v3.4.5",
+            Self::Fallback344 => "LEONI Fallback v3.4.4",
         }
     }
 
@@ -63,6 +76,7 @@ impl ActiveEngine {
         match self {
             Self::Unified => "leoni-unified.exe",
             Self::Fallback => "leoni-fallback.exe",
+            Self::Fallback344 => "leoni-fallback-344.exe",
         }
     }
 
@@ -70,6 +84,7 @@ impl ActiveEngine {
         match self {
             Self::Unified => "shader-replace-unified",
             Self::Fallback => "shader-replace-fallback",
+            Self::Fallback344 => "shader-replace-fallback-344",
         }
     }
 }
@@ -260,13 +275,16 @@ pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.5.2 combines the v0.7.7-upgraded v3 core with full
+    // LEONI Unified v3.5.3 combines the v0.7.7-upgraded v3 core with full
     // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
     ActiveEngine::Unified
 }
 
 pub fn resolve_engine(engine_mode: &str, hw: &HardwareProfile) -> ActiveEngine {
     match engine_mode.trim().to_ascii_lowercase().as_str() {
+        "fallback_344" | "fallback-344" | "fallback344" | "v344" | "v3.4.4" | "3.4.4" | "344" => {
+            ActiveEngine::Fallback344
+        }
         "fallback" | "v345" | "v3.4.5" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
             ActiveEngine::Fallback
         }
@@ -1414,7 +1432,7 @@ mod tests {
         assert_eq!(resolve_engine("auto", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("unified", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("nvidia", &hw), ActiveEngine::Unified);
-        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.2");
+        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.3");
         assert_eq!(ActiveEngine::Unified.binary_name(), "leoni-unified.exe");
         assert_eq!(ActiveEngine::Unified.shader_replace_dirname(), "shader-replace-unified");
 
@@ -1430,6 +1448,19 @@ mod tests {
         assert_eq!(ActiveEngine::Fallback.version_label(), "LEONI Fallback v3.4.5");
         assert_eq!(ActiveEngine::Fallback.binary_name(), "leoni-fallback.exe");
         assert_eq!(ActiveEngine::Fallback.shader_replace_dirname(), "shader-replace-fallback");
+
+        for alias in ["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"] {
+            assert_eq!(
+                resolve_engine(alias, &hw),
+                ActiveEngine::Fallback344,
+                "alias '{alias}' must resolve to ActiveEngine::Fallback344"
+            );
+        }
+        assert_eq!(ActiveEngine::Fallback344.as_str(), "fallback_344");
+        assert_eq!(ActiveEngine::Fallback344.display_name(), "LEONI Fallback v3.4.4");
+        assert_eq!(ActiveEngine::Fallback344.version_label(), "LEONI Fallback v3.4.4");
+        assert_eq!(ActiveEngine::Fallback344.binary_name(), "leoni-fallback-344.exe");
+        assert_eq!(ActiveEngine::Fallback344.shader_replace_dirname(), "shader-replace-fallback-344");
     }
 
     #[test]

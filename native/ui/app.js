@@ -6,6 +6,7 @@
     hardware: null,
     activeEngine: null,
     fallbackAvailable: false,
+    fallback344Available: false,
     savedSnapshot: "",
     presets: [],
     health: [],
@@ -25,20 +26,33 @@
     const mode = String((state.config && state.config.engine_mode) || "auto")
       .trim()
       .toLowerCase();
+    if (["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"].includes(mode)) {
+      return "fallback_344";
+    }
     if (["fallback", "v345", "v3.4.5", "amd", "legacy", "legacy-amd", "legacy_amd"].includes(mode)) {
       return "fallback";
     }
     if (mode === "unified" || mode === "nvidia") return "unified";
     if (state.hardware && state.hardware.recommended_engine) {
+      if (state.hardware.recommended_engine === "fallback_344") return "fallback_344";
       return state.hardware.recommended_engine === "fallback" ? "fallback" : "unified";
     }
     if (state.activeEngine && state.activeEngine.id) {
+      if (state.activeEngine.id === "fallback_344") return "fallback_344";
       return state.activeEngine.id === "fallback" ? "fallback" : "unified";
     }
     return "unified";
   }
 
   function engineMeta(id) {
+    if (id === "fallback_344") {
+      return {
+        id: "fallback_344",
+        name: "LEONI Fallback v3.4.4",
+        version: "LEONI Fallback v3.4.4",
+        binary: "leoni-fallback-344.exe",
+      };
+    }
     if (id === "fallback" || id === "amd") {
       return {
         id: "fallback",
@@ -50,7 +64,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.5.2",
+      version: "LEONI Unified v3.5.3",
       binary: "leoni-unified.exe",
     };
   }
@@ -933,10 +947,14 @@
         : "";
     });
 
-    // Show Fallback v3.4.5 button whenever leoni-fallback.exe is present (or currently selected)
+    // Show Fallback v3.4.5 / v3.4.4 buttons whenever their binaries are present (or currently selected)
     const fallbackBtn = $("#btn-engine-fallback");
     if (fallbackBtn) {
       fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
+    }
+    const fallback344Btn = $("#btn-engine-fallback-344");
+    if (fallback344Btn) {
+      fallback344Btn.hidden = !state.fallback344Available && engineId !== "fallback_344";
     }
 
     renderHardware();
@@ -1022,6 +1040,10 @@
           const fallbackBtn = $("#btn-engine-fallback");
           if (fallbackBtn) {
             fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
+          }
+          const fallback344Btn = $("#btn-engine-fallback-344");
+          if (fallback344Btn) {
+            fallback344Btn.hidden = !state.fallback344Available && engineId !== "fallback_344";
           }
           renderHardware();
         }
@@ -1232,8 +1254,16 @@
         state.pcSetup = res.pc_setup;
         renderPcSetup();
       }
+      let engineAvailChanged = false;
       if (typeof res.fallback_available === "boolean") {
         state.fallbackAvailable = res.fallback_available;
+        engineAvailChanged = true;
+      }
+      if (typeof res.fallback_344_available === "boolean") {
+        state.fallback344Available = res.fallback_344_available;
+        engineAvailChanged = true;
+      }
+      if (engineAvailChanged) {
         syncFormFromConfig();
       }
       renderHealth();
@@ -1605,6 +1635,7 @@
       state.hardware = data.hardware || null;
       state.activeEngine = data.active_engine || null;
       state.fallbackAvailable = Boolean(data.fallback_available);
+      state.fallback344Available = Boolean(data.fallback_344_available);
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
       state.health = data.health || [];
