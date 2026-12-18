@@ -78,7 +78,7 @@ impl ActiveEngine {
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.5.5",
+            Self::Unified => "LEONI Unified v3.5.6",
             Self::Fallback => "LEONI Fallback v3.5.3",
             Self::Fallback344 => "LEONI Fallback v3.4.4",
         }
@@ -1446,7 +1446,7 @@ mod tests {
         assert_eq!(resolve_engine("auto", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("unified", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("nvidia", &hw), ActiveEngine::Unified);
-        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.5");
+        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.5.6");
         assert_eq!(ActiveEngine::Unified.binary_name(), "leoni-unified.exe");
         assert_eq!(ActiveEngine::Unified.shader_replace_dirname(), "shader-replace-unified");
 

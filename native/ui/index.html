@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.5.5 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.5.6 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.5.5 emblem"
+          alt="PROJECT LEONI v3.5.6 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.5.5</span>
+                <span id="engine-badge-text">LEONI Unified v3.5.6</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -1296,7 +1296,7 @@
               <label class="setting-row is-toggle" for="toggle-even-pacing">
                 <span class="setting-info">
                   <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.5.5 and Fallback v3.5.3 / v3.4.4.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.5.6 and Fallback v3.5.3 / v3.4.4.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -1319,7 +1319,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.5.5 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, bounded copy-slab reuse, and Wave 1-3 GPU optimizations. Verified Fallbacks v3.5.3 and v3.4.4 are bundled for all GPUs.</p>
+            <p>LEONI Unified v3.5.6 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, spike-immune pacing, staggered sweeps, and Wave 1-3 tail-latency optimizations. Verified Fallbacks v3.5.3 and v3.4.4 are bundled for all GPUs.</p>
           </header>
 
           <div class="settings-group">
@@ -1331,13 +1331,13 @@
               <div class="setting-row is-stacked" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.5.5 on all GPUs. Switch to Fallback v3.5.3 or Fallback v3.4.4 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.5.6 on all GPUs. Switch to Fallback v3.5.3 or Fallback v3.4.4 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.5.5</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.5.6</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback" data-value="fallback" aria-checked="false">Fallback v3.5.3</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback-344" data-value="fallback_344" aria-checked="false">Fallback v3.4.4</button>
                   </div>
@@ -2036,7 +2036,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.5.5</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.5.6</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>
