@@ -86,7 +86,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.5.6",
+      version: "LEONI Unified v3.5.7",
       binary: "leoni-unified.exe",
     };
   }
