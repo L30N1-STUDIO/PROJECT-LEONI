@@ -1216,9 +1216,11 @@ impl LeoniConfig {
             | "344" => {
                 self.engine_mode = "fallback_344".to_string();
             }
-            "fallback" | "fallback_353" | "fallback-353" | "fallback353" | "v353" | "v3.5.3"
-            | "3.5.3" | "353" | "fallback_345" | "fallback-345" | "fallback345" | "v345"
-            | "v3.4.5" | "3.4.5" | "345" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
+            "fallback" | "fallback_358" | "fallback-358" | "fallback358" | "v358" | "v3.5.8"
+            | "3.5.8" | "358" | "fallback_353" | "fallback-353" | "fallback353" | "v353"
+            | "v3.5.3" | "3.5.3" | "353" | "fallback_345" | "fallback-345" | "fallback345"
+            | "v345" | "v3.4.5" | "3.4.5" | "345" | "amd" | "legacy" | "legacy-amd"
+            | "legacy_amd" => {
                 self.engine_mode = "fallback".to_string();
             }
             "auto" => self.engine_mode = "auto".to_string(),
@@ -3545,10 +3547,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.5.7 + Fallbacks v3.5.3 / v3.4.4)".to_string(),
+            name: "Runtime binaries (Unified v3.5.9 + Fallbacks v3.5.8 / v3.4.4)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.5.7: {} ({}), Fallback v3.5.3: {}, Fallback v3.4.4: {}",
+                "Unified v3.5.9: {} ({}), Fallback v3.5.8: {}, Fallback v3.4.4: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -4077,7 +4079,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.5.7 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), round-robin copy slots, zero-priority-inversion streaming, spike-immune pacing, unlocked D3D12MA 4K pooling, CardWork ring buffer, and Wave 1-4 tail-latency optimizations. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.5.9 combines paced Frame Gen (3-buffer swapchain + dedicated present queue), background pool de-escalation on <=16T CPUs, lock-free card memory & batched descriptor copies, O(log N) barrier planning, single-copy WC heap streaming, and 2-stage LLVM PGO. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -4304,7 +4306,7 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes to LEONI Fallback v3.5.3 and v3.4.4 when explicitly requested
+        // 4. Manual override routes to LEONI Fallback v3.5.8 and v3.4.4 when explicitly requested
         let mut forced = amd_cfg.clone();
         forced.engine_mode = "fallback".to_string();
         assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Fallback);
@@ -4313,6 +4315,13 @@ mod tests {
         assert_eq!(fallback_prewarm[1], "prepare-shaders");
         assert!(fallback_prewarm.contains(&"--prepare-mode".to_string()));
         for fallback_alias in [
+            "fallback_358",
+            "fallback-358",
+            "fallback358",
+            "v358",
+            "v3.5.8",
+            "3.5.8",
+            "358",
             "fallback_353",
             "fallback-353",
             "fallback353",
