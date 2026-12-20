@@ -78,6 +78,17 @@ fn apply_dark_titlebar(window: &tao::window::Window) {
 }
 
 #[cfg(windows)]
+fn restrict_dll_search_to_system32() {
+    use windows_sys::Win32::System::LibraryLoader::{
+        LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
+    };
+    // Process-local only; child game processes keep normal mod DLL search.
+    unsafe {
+        let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+}
+
+#[cfg(windows)]
 fn attach_parent_console_if_present() {
     use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
     unsafe {
@@ -93,7 +104,7 @@ fn detect_hardware_and_register_gpu(paths: &LeoniPaths) -> HardwareProfile {
         paths.unified_runtime_exe.as_path(),
         paths.nvidia_runtime_exe.as_path(),
         paths.fallback_runtime_exe.as_path(),
-        paths.fallback_344_runtime_exe.as_path(),
+        paths.fallback_359_runtime_exe.as_path(),
     ]);
     hw
 }
@@ -130,7 +141,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let proxy = event_loop.create_proxy();
 
     let mut wb = WindowBuilder::new()
-        .with_title("PROJECT LEONI v3.6.0 | Unified PC Runtime")
+        .with_title("PROJECT LEONI v3.7.0 | Unified PC Runtime")
         .with_inner_size(LogicalSize::new(1260.0, 800.0))
         .with_min_inner_size(LogicalSize::new(420.0, 560.0));
 
@@ -304,6 +315,9 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    restrict_dll_search_to_system32();
+
     let args: Vec<String> = env::args().skip(1).collect();
     let paths = LeoniPaths::discover();
 
@@ -332,7 +346,7 @@ fn main() -> ExitCode {
             "--help" | "-h" => {
                 #[cfg(windows)]
                 attach_parent_console_if_present();
-                println!("PROJECT LEONI v3.6.0 - Unified Xbox Series PC Runtime Launcher");
+                println!("PROJECT LEONI v3.7.0 - Unified Xbox Series PC Runtime Launcher");
                 println!("  LEONI.exe                       Open native launcher window");
                 println!("  LEONI.exe --launch <preset>     Launch directly using a preset");
                 println!("  LEONI.exe --preview-server <p>  Serve UI locally on 127.0.0.1:<p>");
@@ -366,4 +380,45 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dll_search_restriction_runs_first_and_never_uses_set_dll_directory() {
+        let src = include_str!("main.rs");
+        let after_main = src.split_once("\nfn main() -> ExitCode {").unwrap().1;
+        let first_stmt: String = after_main
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//"))
+            .take(2)
+            .collect();
+        assert_eq!(
+            first_stmt.split_whitespace().collect::<String>(),
+            "#[cfg(windows)]restrict_dll_search_to_system32();"
+        );
+        // Never use SetDllDirectoryW because child processes inherit it and game mods break.
+        let non_test = src.split_once("#[cfg(test)]").unwrap().0;
+        assert!(!non_test.contains("SetDllDirectory"));
+        assert!(non_test.contains("SetDefaultDllDirectories"));
+    }
+
+    #[test]
+    #[cfg(all(windows, target_env = "msvc"))]
+    fn pe_dependent_load_flags_restricts_static_imports_to_system32() {
+        use windows_sys::Win32::System::LibraryLoader::{
+            GetModuleHandleW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+        };
+        let flags = unsafe {
+            let base = GetModuleHandleW(std::ptr::null()) as *const u8;
+            assert!(!base.is_null());
+            let u32_at = |offset: usize| base.add(offset).cast::<u32>().read_unaligned() as usize;
+            let optional_header = u32_at(0x3c) + 24;
+            let load_config = u32_at(optional_header + 112 + 10 * 8);
+            assert_ne!(load_config, 0);
+            assert!(u32_at(load_config) >= 80);
+            base.add(load_config + 78).cast::<u16>().read_unaligned()
+        };
+        assert_eq!(u32::from(flags), LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
 }

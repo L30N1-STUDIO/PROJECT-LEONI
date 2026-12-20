@@ -1871,8 +1871,31 @@ select {
 
 .vram-fit-title-row {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.vram-observed-pill {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  font: 600 11px/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line-strong);
+  background: var(--elevated);
+  color: var(--ink);
+}
+
+.vram-observed-pill[data-pressure="ok"] {
+  border-color: var(--teal-line);
+  background: var(--teal-bg);
+  color: var(--teal-ink);
+}
+
+.vram-observed-pill[data-pressure="warn"] {
+  border-color: rgba(246, 190, 96, 0.48);
+  background: rgba(246, 190, 96, 0.14);
+  color: var(--sunset-gold-ink);
 }
 
 .vram-fit-title-row strong {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.6.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.7.0 | Unified PC Runtime</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.6.0 emblem"
+          alt="PROJECT LEONI v3.7.0 emblem"
           class="brand-emblem"
           width="36"
           height="36"
@@ -149,7 +149,7 @@
                 <span id="runtime-badge-text">Ready</span>
               </span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
-                <span id="engine-badge-text">LEONI Unified v3.6.0</span>
+                <span id="engine-badge-text">LEONI Unified v3.7.0</span>
               </span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
@@ -233,6 +233,7 @@
               <div class="vram-fit-title-row">
                 <strong>Approx. VRAM Fit</strong>
                 <span id="vram-fit-verdict" class="vram-verdict-pill">Fits</span>
+                <span id="vram-observed-pill" class="vram-observed-pill" hidden></span>
               </div>
               <div class="vram-fit-meta">
                 <span id="vram-fit-usage" class="mono-num">0.00 / 0.00 GB usable</span>
@@ -287,12 +288,14 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Console target</span>
-                  <span class="setting-desc">Series X keeps full world density; Series S lowers world budget at 1080p.</span>
+                  <span class="setting-desc">Series X keeps full world density, Series S lowers world budget at 1080p, and PS5 Pro applies high-detail overrides on top of Series X.</span>
+                  <span id="ps5-pro-vram-hint" class="setting-note" hidden>Needs 12 GB VRAM. PS5 Pro detail overrides raise VRAM use above Series X.</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="console" role="radiogroup" aria-label="Console target">
                     <button type="button" role="radio" class="seg-btn" data-value="series-x" aria-checked="true">Series X</button>
                     <button type="button" role="radio" class="seg-btn" data-value="series-s" aria-checked="false">Series S</button>
+                    <button type="button" role="radio" class="seg-btn" id="btn-console-ps5-pro" data-value="ps5-pro" aria-checked="false">PS5 Pro</button>
                   </div>
                 </div>
               </div>
@@ -300,11 +303,12 @@
               <div class="setting-row" id="group-resolution">
                 <div class="setting-info">
                   <label class="setting-label" for="select-resolution">Output resolution</label>
-                  <span class="setting-desc">Target swap-chain resolution. Match your monitor native size to keep VRR and tearing enabled.</span>
+                  <span class="setting-desc">Target swap-chain resolution. Auto with Ultrawide preserves your monitor native size and uw-options.ini.</span>
                   <span id="resolution-hint" class="setting-note" hidden>Series S defaults to 1920x1080; up to 2560x1440 is experimental.</span>
                 </div>
                 <div class="setting-control">
                   <select id="select-resolution" class="select-input mono-input" data-field="resolution">
+                    <option value="auto">Auto (Monitor Native / Ultrawide)</option>
                     <optgroup label="16:9 Standard">
                       <option value="3840x2160">3840x2160 (4K UHD)</option>
                       <option value="2560x1440">2560x1440 (1440p QHD)</option>
@@ -342,7 +346,7 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Frame rate cap</span>
-                  <span class="setting-desc">Maximum title frame rate in FPS (editable live in F10).</span>
+                  <span class="setting-desc">Maximum title frame rate in FPS (20, 30, 40, 60, and 120 sync directly to settings.ini on Unified v3.7.0).</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" role="group" aria-label="Frame rate cap">
@@ -602,13 +606,14 @@
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <span class="setting-label">DLSS sharpener filter</span>
-                    <span class="setting-desc">RCAS reduces edge halos (default); CAS emphasizes fine micro-contrast.</span>
+                    <span class="setting-label">Upscaler sharpener filter</span>
+                    <span class="setting-desc">RCAS (default) and NIS work with DLSS and FSR; CAS requires DLSS. Switches live in F10.</span>
                   </div>
                   <div class="setting-control">
-                    <div class="seg-group" data-field="upscaler_sharpener" role="radiogroup" aria-label="DLSS sharpener filter">
+                    <div class="seg-group" data-field="upscaler_sharpener" role="radiogroup" aria-label="Upscaler sharpener filter">
                       <button type="button" role="radio" class="seg-btn" data-value="rcas" aria-checked="true">RCAS</button>
                       <button type="button" role="radio" class="seg-btn" data-value="cas" aria-checked="false">CAS</button>
+                      <button type="button" role="radio" class="seg-btn" data-value="nis" data-engine-only="unified" aria-checked="false">NIS</button>
                     </div>
                   </div>
                 </div>
@@ -707,6 +712,23 @@
                   </select>
                 </div>
               </div>
+
+              <div class="setting-row" data-nvidia-only="true" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Keep DLSS SR resident with RR (LEONI_DLSS_KEEP_SR)</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Auto frees DLSS SR after Ray Reconstruction initializes cleanly; On keeps SR resident for instant toggling.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="dlss_keep_sr" role="radiogroup" aria-label="Keep DLSS SR resident">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">Keep On</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Release</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -776,16 +798,19 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-perf-overlay">
-                <span class="setting-info">
-                  <span class="setting-label">Show performance overlay on start (F9)</span>
-                  <span class="setting-desc">Opens the F9 monitor with FPS, frame time, VRAM pools, CPU load, and graphs.</span>
-                </span>
-                <span class="setting-control">
-                  <input type="checkbox" id="toggle-perf-overlay" class="switch-input" data-field="perf_overlay">
-                  <span class="switch-track" aria-hidden="true"></span>
-                </span>
-              </label>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">Performance overlay on start (F9)</span>
+                  <span class="setting-desc">Full shows graphs and VRAM pools (LEONI_PERF_OVERLAY=1), Compact shows a slim bar (simple), Off keeps F9 hidden at launch.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="perf_overlay_mode" role="radiogroup" aria-label="Performance overlay startup mode">
+                    <button type="button" role="radio" class="seg-btn" data-value="full" aria-checked="true">Full</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="compact" aria-checked="false">Compact</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+              </div>
 
               <div class="setting-row">
                 <div class="setting-info">
@@ -800,6 +825,86 @@
                     <button type="button" role="radio" class="seg-btn" data-value="150%" aria-checked="false">150%</button>
                     <button type="button" role="radio" class="seg-btn" data-value="200%" aria-checked="false">200%</button>
                   </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">F9 overlay corner</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Screen corner for the F9 performance monitor (syncs to settings.ini, live in F10).</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="panel_position" role="radiogroup" aria-label="F9 overlay corner">
+                    <button type="button" role="radio" class="seg-btn" data-value="top-left" aria-checked="true">Top Left</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="top-right" aria-checked="false">Top Right</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="bottom-left" aria-checked="false">Bottom Left</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="bottom-right" aria-checked="false">Bottom Right</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-menu-scale">F10 settings menu size</label>
+                  <span class="setting-desc">Scales the centered F10 overlay menu and text (75% to 115%, syncs to settings.ini).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-menu-scale" class="select-input mono-input" data-field="menu_scale">
+                    <option value="75%">75%</option>
+                    <option value="80%">80%</option>
+                    <option value="85%">85%</option>
+                    <option value="90%">90%</option>
+                    <option value="95%">95%</option>
+                    <option value="100%">100% (Default)</option>
+                    <option value="105%">105%</option>
+                    <option value="110%">110%</option>
+                    <option value="115%">115%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-overlay-opacity">Overlay panel opacity</label>
+                  <span class="setting-desc">Background opacity behind F9, F10, and notices while keeping text solid (40% to 100%, syncs to settings.ini).</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-overlay-opacity" class="select-input mono-input" data-field="overlay_opacity">
+                    <option value="40%">40%</option>
+                    <option value="45%">45%</option>
+                    <option value="50%">50%</option>
+                    <option value="55%">55%</option>
+                    <option value="60%">60%</option>
+                    <option value="65%">65%</option>
+                    <option value="70%">70%</option>
+                    <option value="75%">75%</option>
+                    <option value="80%">80% (Default)</option>
+                    <option value="85%">85%</option>
+                    <option value="90%">90%</option>
+                    <option value="95%">95%</option>
+                    <option value="100%">100%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setting-row" data-engine-only="unified">
+                <div class="setting-info">
+                  <label class="setting-label" for="select-overlay-theme">In-game overlay theme (LEONI_OVERLAY_THEME)</label>
+                  <span class="setting-desc">Color palette for the F9 monitor and F10 menu at startup.</span>
+                </div>
+                <div class="setting-control">
+                  <select id="select-overlay-theme" class="select-input" data-field="overlay_theme">
+                    <option value="leoni">LEONI (Dusk Obsidian)</option>
+                    <option value="obsidian">Obsidian</option>
+                    <option value="ember">Ember</option>
+                    <option value="vice">Vice</option>
+                    <option value="ocean">Ocean</option>
+                    <option value="leonida">Leonida</option>
+                    <option value="paper">Paper (Light)</option>
+                  </select>
                 </div>
               </div>
 
@@ -1206,10 +1311,25 @@
                     <span class="setting-label">DLSS Frame Gen unlocker (RTX 20/30/40)</span>
                     <span class="engine-tag">RTX</span>
                   </span>
-                  <span class="setting-desc">Enables DLSS Frame Generation on older RTX cards via LEONI_MFG_UNLOCKER when bundled unlocker DLL is installed.</span>
+                  <span class="setting-desc">Enables DLSS Frame Generation on older RTX cards via LEONI_MFG_UNLOCKER when bundled unlocker DLL is installed. Mutually exclusive with DLSS INT8 FG.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-mfg-unlocker" class="switch-input" data-field="use_mfg_unlocker">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-dlss-int8-fg" data-nvidia-only="true" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">DLSS INT8 Frame Generation (LEONI_DLSS_INT8_FG)</span>
+                    <span class="engine-tag">RTX</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Enables INT8 DLSS Frame Generation on Unified v3.7.0. Strictly suppresses LEONI_MFG_UNLOCKER to prevent NGX double-hook crashes.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-dlss-int8-fg" class="switch-input" data-field="dlss_int8_fg">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -1247,6 +1367,40 @@
                     <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
                     <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">On</button>
                     <button type="button" role="radio" class="seg-btn" data-value="boost" aria-checked="false">Boost</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-nvidia-only="true" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Streamline Reflex sleep (LEONI_SL_REFLEX_SLEEP)</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Auto skips Streamline sleep on unlocked DLSS FG stacks; On forces slReflexSleep; Off keeps frame markers without sleeping.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="sl_reflex_sleep" role="radiogroup" aria-label="Streamline Reflex sleep">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="on" aria-checked="false">On</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="off" aria-checked="false">Off</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" data-nvidia-only="true" data-engine-only="unified">
+                <div class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Reflex CPU-bound sleep (LEONI_REFLEX_CPU_SLEEP)</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Auto pauses NVAPI Reflex sleep while CPU-limited; Always sleeps before every tick; Never skips driver sleep when uncapped.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="seg-group" data-field="reflex_cpu_sleep" role="radiogroup" aria-label="Reflex CPU-bound sleep">
+                    <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="always" aria-checked="false">Always</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="never" aria-checked="false">Never</button>
                   </div>
                 </div>
               </div>
@@ -1296,10 +1450,24 @@
               <label class="setting-row is-toggle" for="toggle-even-pacing">
                 <span class="setting-info">
                   <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.6.0 and Fallback v3.5.9 / v3.4.4.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.7.0 and Fallbacks v3.6.0 / v3.5.9.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-frame-catch-up" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Frame pacing catch-up (LEONI_FRAME_CATCH_UP)</span>
+                    <span class="engine-tag">v3.7+</span>
+                  </span>
+                  <span class="setting-desc">Default OFF. Allows short pacing waits to take the latest missed tick instead of slipping a full frame interval.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-frame-catch-up" class="switch-input" data-field="frame_catch_up">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -1319,7 +1487,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.6.0 adds budgeted texture prep (zero COPY_DEST leaks), quality-veto adaptive deferred command lists for &lt;=16T CPUs &amp; live streaming, WaitOnAddress heap submission, fixed RT BLAS slab compaction, and 2-stage LLVM PGO. Verified Fallbacks v3.5.9 and v3.4.4 are bundled for all GPUs.</p>
+            <p>LEONI Unified v3.7.0 (based on vodka v0.8.1) adds PS5 Pro detail routing, native 120 FPS INI pacing, NIS sharpening, F9/F10 overlay themes and layout controls, calibrated VRAM fitting, and DLL proxy isolation. Verified Fallbacks v3.6.0 and v3.5.9 are bundled for all GPUs.</p>
           </header>
 
           <div class="settings-group">
@@ -1331,15 +1499,15 @@
               <div class="setting-row is-stacked" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.6.0 on all GPUs. Switch to Fallback v3.5.9 or Fallback v3.4.4 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.7.0 on all GPUs. Switch to Fallback v3.6.0 or Fallback v3.5.9 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.6.0</button>
-                    <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback" data-value="fallback" aria-checked="false">Fallback v3.5.9</button>
-                    <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback-344" data-value="fallback_344" aria-checked="false">Fallback v3.4.4</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.7.0</button>
+                    <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback" data-value="fallback" aria-checked="false">Fallback v3.6.0</button>
+                    <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback-359" data-value="fallback_359" aria-checked="false">Fallback v3.5.9</button>
                   </div>
                 </div>
               </div>
@@ -1588,7 +1756,7 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-copy-slab-reuse" data-engine-only="unified,fallback">
+              <label class="setting-row is-toggle" for="toggle-copy-slab-reuse">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Copy-slab slot reuse (LEONI_COPY_SLAB_REUSE)</span>
@@ -1624,7 +1792,7 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-instance-list-guard" data-engine-only="unified,fallback">
+              <label class="setting-row is-toggle" for="toggle-instance-list-guard">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Instance-list guard (LEONI_INSTANCE_LIST_GUARD)</span>
@@ -1638,7 +1806,7 @@
                 </span>
               </label>
 
-              <label class="setting-row is-toggle" for="toggle-async-close" data-engine-only="unified,fallback">
+              <label class="setting-row is-toggle" for="toggle-async-close">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">Async command-list close worker (LEONI_ASYNC_CLOSE)</span>
@@ -1648,6 +1816,20 @@
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-async-close" class="switch-input" data-field="async_close">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+
+              <label class="setting-row is-toggle" for="toggle-pingpong-exchange" data-engine-only="unified">
+                <span class="setting-info">
+                  <span class="setting-label-row">
+                    <span class="setting-label">Wave64 ping-pong LDS exchange (LEONI_PINGPONG_EXCHANGE)</span>
+                    <span class="engine-tag">OPT-IN</span>
+                  </span>
+                  <span class="setting-desc">Default OFF. Opts into two-bank Wave64-on-Wave32 LDS shader exchanges on Unified v3.7.0.</span>
+                </span>
+                <span class="setting-control">
+                  <input type="checkbox" id="toggle-pingpong-exchange" class="switch-input" data-field="pingpong_exchange">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -1771,7 +1953,7 @@
                 </div>
               </div>
 
-              <label class="setting-row is-toggle" for="toggle-dstorage-store-zlib" data-engine-only="unified,fallback">
+              <label class="setting-row is-toggle" for="toggle-dstorage-store-zlib">
                 <span class="setting-info">
                   <span class="setting-label-row">
                     <span class="setting-label">DirectStorage ZLIB disk cache (LEONI_DSTORAGE_STORE_ZLIB)</span>
@@ -1852,7 +2034,7 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="unified,fallback">
+              <div class="setting-row">
                 <div class="setting-info">
                   <label class="setting-label" for="select-left-stick-sens">Left stick sensitivity</label>
                   <span class="setting-desc">Controller movement and steering gain (editable live in F10 -> Controls).</span>
@@ -1877,7 +2059,7 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="unified,fallback">
+              <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Left stick response curve</span>
                   <span class="setting-desc">Quadratic softens small stick movements while keeping full deflection at the rim.</span>
@@ -1890,7 +2072,7 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="unified,fallback">
+              <div class="setting-row">
                 <div class="setting-info">
                   <label class="setting-label" for="select-right-stick-sens">Right stick sensitivity</label>
                   <span class="setting-desc">Controller camera turn speed multiplier (editable live in F10 -> Controls).</span>
@@ -1915,7 +2097,7 @@
                 </div>
               </div>
 
-              <div class="setting-row" data-engine-only="unified,fallback">
+              <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Right stick response curve</span>
                   <span class="setting-desc">Quadratic gives finer micro-aim control near center without lowering max turn speed.</span>
@@ -2036,7 +2218,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.6.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.7.0</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>

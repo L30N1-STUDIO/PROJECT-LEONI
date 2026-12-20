@@ -27,7 +27,21 @@ pub enum ActiveEngine {
     #[serde(alias = "nvidia")]
     Unified,
     #[serde(
-        alias = "fallback_359",
+        alias = "fallback_360",
+        alias = "fallback-360",
+        alias = "fallback360",
+        alias = "v360",
+        alias = "v3.6.0",
+        alias = "3.6.0",
+        alias = "360",
+        alias = "amd",
+        alias = "legacy",
+        alias = "legacy-amd",
+        alias = "legacy_amd"
+    )]
+    Fallback,
+    #[serde(
+        rename = "fallback_359",
         alias = "fallback-359",
         alias = "fallback359",
         alias = "v359",
@@ -55,14 +69,7 @@ pub enum ActiveEngine {
         alias = "v3.4.5",
         alias = "3.4.5",
         alias = "345",
-        alias = "amd",
-        alias = "legacy",
-        alias = "legacy-amd",
-        alias = "legacy_amd"
-    )]
-    Fallback,
-    #[serde(
-        rename = "fallback_344",
+        alias = "fallback_344",
         alias = "fallback-344",
         alias = "fallback344",
         alias = "v344",
@@ -70,7 +77,7 @@ pub enum ActiveEngine {
         alias = "3.4.4",
         alias = "344"
     )]
-    Fallback344,
+    Fallback359,
 }
 
 impl ActiveEngine {
@@ -78,23 +85,23 @@ impl ActiveEngine {
         match self {
             Self::Unified => "unified",
             Self::Fallback => "fallback",
-            Self::Fallback344 => "fallback_344",
+            Self::Fallback359 => "fallback_359",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
             Self::Unified => "LEONI Unified",
-            Self::Fallback => "LEONI Fallback v3.5.9",
-            Self::Fallback344 => "LEONI Fallback v3.4.4",
+            Self::Fallback => "LEONI Fallback v3.6.0",
+            Self::Fallback359 => "LEONI Fallback v3.5.9",
         }
     }
 
     pub fn version_label(self) -> &'static str {
         match self {
-            Self::Unified => "LEONI Unified v3.6.0",
-            Self::Fallback => "LEONI Fallback v3.5.9",
-            Self::Fallback344 => "LEONI Fallback v3.4.4",
+            Self::Unified => "LEONI Unified v3.7.0",
+            Self::Fallback => "LEONI Fallback v3.6.0",
+            Self::Fallback359 => "LEONI Fallback v3.5.9",
         }
     }
 
@@ -102,7 +109,7 @@ impl ActiveEngine {
         match self {
             Self::Unified => "leoni-unified.exe",
             Self::Fallback => "leoni-fallback.exe",
-            Self::Fallback344 => "leoni-fallback-344.exe",
+            Self::Fallback359 => "leoni-fallback-359.exe",
         }
     }
 
@@ -110,7 +117,7 @@ impl ActiveEngine {
         match self {
             Self::Unified => "shader-replace-unified",
             Self::Fallback => "shader-replace-fallback",
-            Self::Fallback344 => "shader-replace-fallback-344",
+            Self::Fallback359 => "shader-replace-fallback-359",
         }
     }
 }
@@ -301,22 +308,21 @@ pub fn detect_gpu_arch(vendor: GpuVendor, gpu_name: &str) -> &'static str {
 }
 
 pub fn recommended_engine_for_vendor(_vendor: GpuVendor) -> ActiveEngine {
-    // LEONI Unified v3.5.5 combines the v0.7.7-upgraded v3 core with full
-    // runtime-gated AMD Radeon, Intel Arc, and NVIDIA GeForce support.
+    // LEONI Unified v3.7.0 supports AMD Radeon, Intel Arc, and NVIDIA GeForce via one runtime.
     ActiveEngine::Unified
 }
 
 pub fn resolve_engine(engine_mode: &str, hw: &HardwareProfile) -> ActiveEngine {
     match engine_mode.trim().to_ascii_lowercase().as_str() {
-        "fallback_344" | "fallback-344" | "fallback344" | "v344" | "v3.4.4" | "3.4.4" | "344" => {
-            ActiveEngine::Fallback344
+        "fallback_359" | "fallback-359" | "fallback359" | "v359" | "v3.5.9" | "3.5.9" | "359"
+        | "fallback_358" | "fallback-358" | "fallback358" | "v358" | "v3.5.8" | "3.5.8" | "358"
+        | "fallback_353" | "fallback-353" | "fallback353" | "v353" | "v3.5.3" | "3.5.3" | "353"
+        | "fallback_345" | "fallback-345" | "fallback345" | "v345" | "v3.4.5" | "3.4.5" | "345"
+        | "fallback_344" | "fallback-344" | "fallback344" | "v344" | "v3.4.4" | "3.4.4" | "344" => {
+            ActiveEngine::Fallback359
         }
-        "fallback" | "fallback_359" | "fallback-359" | "fallback359" | "v359" | "v3.5.9"
-        | "3.5.9" | "359" | "fallback_358" | "fallback-358" | "fallback358" | "v358" | "v3.5.8"
-        | "3.5.8" | "358" | "fallback_353" | "fallback-353" | "fallback353" | "v353"
-        | "v3.5.3" | "3.5.3" | "353" | "fallback_345" | "fallback-345" | "fallback345"
-        | "v345" | "v3.4.5" | "3.4.5" | "345" | "amd" | "legacy" | "legacy-amd"
-        | "legacy_amd" => {
+        "fallback" | "fallback_360" | "fallback-360" | "fallback360" | "v360" | "v3.6.0"
+        | "3.6.0" | "360" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
             ActiveEngine::Fallback
         }
         "unified" | "nvidia" => ActiveEngine::Unified,
@@ -1456,19 +1462,47 @@ mod tests {
     }
 
     #[test]
-    fn fallback_engine_aliases_and_metadata_resolve_to_v359() {
+    fn fallback_engine_aliases_and_metadata_resolve_to_v360_and_v359() {
         let mut hw = HardwareProfile::detect();
         hw.recommended_engine = ActiveEngine::Unified;
 
         assert_eq!(resolve_engine("auto", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("unified", &hw), ActiveEngine::Unified);
         assert_eq!(resolve_engine("nvidia", &hw), ActiveEngine::Unified);
-        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.6.0");
+        assert_eq!(ActiveEngine::Unified.version_label(), "LEONI Unified v3.7.0");
         assert_eq!(ActiveEngine::Unified.binary_name(), "leoni-unified.exe");
         assert_eq!(ActiveEngine::Unified.shader_replace_dirname(), "shader-replace-unified");
 
         for alias in [
             "fallback",
+            "fallback_360",
+            "fallback-360",
+            "fallback360",
+            "v360",
+            "v3.6.0",
+            "3.6.0",
+            "360",
+            "amd",
+            "legacy",
+            "legacy-amd",
+            "legacy_amd",
+        ] {
+            assert_eq!(
+                resolve_engine(alias, &hw),
+                ActiveEngine::Fallback,
+                "alias '{alias}' must resolve to ActiveEngine::Fallback"
+            );
+            let deserialized: ActiveEngine = serde_json::from_str(&format!("\"{alias}\""))
+                .unwrap_or_else(|e| panic!("serde alias '{alias}' failed: {e}"));
+            assert_eq!(deserialized, ActiveEngine::Fallback);
+        }
+        assert_eq!(ActiveEngine::Fallback.as_str(), "fallback");
+        assert_eq!(ActiveEngine::Fallback.display_name(), "LEONI Fallback v3.6.0");
+        assert_eq!(ActiveEngine::Fallback.version_label(), "LEONI Fallback v3.6.0");
+        assert_eq!(ActiveEngine::Fallback.binary_name(), "leoni-fallback.exe");
+        assert_eq!(ActiveEngine::Fallback.shader_replace_dirname(), "shader-replace-fallback");
+
+        for alias in [
             "fallback_359",
             "fallback-359",
             "fallback359",
@@ -1497,41 +1531,31 @@ mod tests {
             "v3.4.5",
             "3.4.5",
             "345",
-            "amd",
-            "legacy",
-            "legacy-amd",
-            "legacy_amd",
+            "fallback_344",
+            "fallback-344",
+            "fallback344",
+            "v344",
+            "v3.4.4",
+            "3.4.4",
+            "344",
         ] {
             assert_eq!(
                 resolve_engine(alias, &hw),
-                ActiveEngine::Fallback,
-                "alias '{alias}' must resolve to ActiveEngine::Fallback"
+                ActiveEngine::Fallback359,
+                "alias '{alias}' must resolve to ActiveEngine::Fallback359"
             );
             let deserialized: ActiveEngine = serde_json::from_str(&format!("\"{alias}\""))
                 .unwrap_or_else(|e| panic!("serde alias '{alias}' failed: {e}"));
-            assert_eq!(deserialized, ActiveEngine::Fallback);
+            assert_eq!(deserialized, ActiveEngine::Fallback359);
         }
-        assert_eq!(ActiveEngine::Fallback.as_str(), "fallback");
-        assert_eq!(ActiveEngine::Fallback.display_name(), "LEONI Fallback v3.5.9");
-        assert_eq!(ActiveEngine::Fallback.version_label(), "LEONI Fallback v3.5.9");
-        assert_eq!(ActiveEngine::Fallback.binary_name(), "leoni-fallback.exe");
-        assert_eq!(ActiveEngine::Fallback.shader_replace_dirname(), "shader-replace-fallback");
-
-        for alias in ["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"] {
-            assert_eq!(
-                resolve_engine(alias, &hw),
-                ActiveEngine::Fallback344,
-                "alias '{alias}' must resolve to ActiveEngine::Fallback344"
-            );
-            let deserialized: ActiveEngine = serde_json::from_str(&format!("\"{alias}\""))
-                .unwrap_or_else(|e| panic!("serde alias '{alias}' failed: {e}"));
-            assert_eq!(deserialized, ActiveEngine::Fallback344);
-        }
-        assert_eq!(ActiveEngine::Fallback344.as_str(), "fallback_344");
-        assert_eq!(ActiveEngine::Fallback344.display_name(), "LEONI Fallback v3.4.4");
-        assert_eq!(ActiveEngine::Fallback344.version_label(), "LEONI Fallback v3.4.4");
-        assert_eq!(ActiveEngine::Fallback344.binary_name(), "leoni-fallback-344.exe");
-        assert_eq!(ActiveEngine::Fallback344.shader_replace_dirname(), "shader-replace-fallback-344");
+        assert_eq!(ActiveEngine::Fallback359.as_str(), "fallback_359");
+        assert_eq!(ActiveEngine::Fallback359.display_name(), "LEONI Fallback v3.5.9");
+        assert_eq!(ActiveEngine::Fallback359.version_label(), "LEONI Fallback v3.5.9");
+        assert_eq!(ActiveEngine::Fallback359.binary_name(), "leoni-fallback-359.exe");
+        assert_eq!(
+            ActiveEngine::Fallback359.shader_replace_dirname(),
+            "shader-replace-fallback-359"
+        );
     }
 
     #[test]

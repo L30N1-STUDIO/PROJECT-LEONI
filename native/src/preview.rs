@@ -95,7 +95,7 @@ pub fn dispatch_rpc(
                 "hardware": hw,
                 "active_engine": active_engine_json(&cfg, hw),
                 "fallback_available": paths.fallback_runtime_exe.is_file(),
-                "fallback_344_available": paths.fallback_344_runtime_exe.is_file(),
+                "fallback_359_available": paths.fallback_359_runtime_exe.is_file(),
                 "presets": presets,
                 "health": health,
                 "vram_fit": vram_fit,
@@ -169,7 +169,7 @@ pub fn dispatch_rpc(
             Ok(json!({
                 "active_engine": active_engine_json(&cfg, hw),
                 "fallback_available": paths.fallback_runtime_exe.is_file(),
-                "fallback_344_available": paths.fallback_344_runtime_exe.is_file(),
+                "fallback_359_available": paths.fallback_359_runtime_exe.is_file(),
                 "health": core::verify_environment(&cfg, paths, hw),
                 "pc_setup": hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir),
             }))

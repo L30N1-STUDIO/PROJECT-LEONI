@@ -6,7 +6,7 @@
     hardware: null,
     activeEngine: null,
     fallbackAvailable: false,
-    fallback344Available: false,
+    fallback359Available: false,
     savedSnapshot: "",
     presets: [],
     health: [],
@@ -26,12 +26,8 @@
     const mode = String((state.config && state.config.engine_mode) || "auto")
       .trim()
       .toLowerCase();
-    if (["fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344"].includes(mode)) {
-      return "fallback_344";
-    }
     if (
       [
-        "fallback",
         "fallback_359",
         "fallback-359",
         "fallback359",
@@ -60,6 +56,27 @@
         "v3.4.5",
         "3.4.5",
         "345",
+        "fallback_344",
+        "fallback-344",
+        "fallback344",
+        "v344",
+        "v3.4.4",
+        "3.4.4",
+        "344",
+      ].includes(mode)
+    ) {
+      return "fallback_359";
+    }
+    if (
+      [
+        "fallback",
+        "fallback_360",
+        "fallback-360",
+        "fallback360",
+        "v360",
+        "v3.6.0",
+        "3.6.0",
+        "360",
         "amd",
         "legacy",
         "legacy-amd",
@@ -70,37 +87,37 @@
     }
     if (mode === "unified" || mode === "nvidia") return "unified";
     if (state.hardware && state.hardware.recommended_engine) {
-      if (state.hardware.recommended_engine === "fallback_344") return "fallback_344";
+      if (state.hardware.recommended_engine === "fallback_359") return "fallback_359";
       return state.hardware.recommended_engine === "fallback" ? "fallback" : "unified";
     }
     if (state.activeEngine && state.activeEngine.id) {
-      if (state.activeEngine.id === "fallback_344") return "fallback_344";
+      if (state.activeEngine.id === "fallback_359") return "fallback_359";
       return state.activeEngine.id === "fallback" ? "fallback" : "unified";
     }
     return "unified";
   }
 
   function engineMeta(id) {
-    if (id === "fallback_344") {
+    if (id === "fallback_359") {
       return {
-        id: "fallback_344",
-        name: "LEONI Fallback v3.4.4",
-        version: "LEONI Fallback v3.4.4",
-        binary: "leoni-fallback-344.exe",
+        id: "fallback_359",
+        name: "LEONI Fallback v3.5.9",
+        version: "LEONI Fallback v3.5.9",
+        binary: "leoni-fallback-359.exe",
       };
     }
     if (id === "fallback" || id === "amd") {
       return {
         id: "fallback",
-        name: "LEONI Fallback v3.5.9",
-        version: "LEONI Fallback v3.5.9",
+        name: "LEONI Fallback v3.6.0",
+        version: "LEONI Fallback v3.6.0",
         binary: "leoni-fallback.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.6.0",
+      version: "LEONI Unified v3.7.0",
       binary: "leoni-unified.exe",
     };
   }
@@ -209,12 +226,63 @@
     bodyEl.scrollTop = bodyEl.scrollHeight;
   }
 
+  function fitResolutionToMonitor(monW, monH) {
+    const candidates = [
+      ["3840x2400", 3840, 2400],
+      ["3840x2160", 3840, 2160],
+      ["3440x1440", 3440, 1440],
+      ["2560x1600", 2560, 1600],
+      ["2560x1440", 2560, 1440],
+      ["1920x1200", 1920, 1200],
+      ["1920x1080", 1920, 1080],
+      ["1680x1050", 1680, 1050],
+      ["1664x936", 1664, 936],
+      ["1280x800", 1280, 800],
+      ["1280x720", 1280, 720],
+    ];
+    for (const [label, w, h] of candidates) {
+      if (w === monW && h === monH) return label;
+    }
+    const monAspect = monW / Math.max(1, monH);
+    let best = null;
+    for (const [label, w, h] of candidates) {
+      if (w <= monW && h <= monH) {
+        const diff = Math.abs(w / h - monAspect);
+        const area = w * h;
+        if (
+          !best ||
+          (Math.abs(diff - best.diff) > 0.12 ? diff < best.diff : area > best.area)
+        ) {
+          best = { label, diff, area };
+        }
+      }
+    }
+    return best ? best.label : "1920x1080";
+  }
+
   function formatActiveMode(cfg) {
-    const engineId = resolvedEngineId();
-    const isX = cfg.console === "series-x";
-    const consoleLabel = isX ? "Xbox Series X" : "Xbox Series S";
+    const consoleLabel =
+      cfg.console === "ps5-pro"
+        ? "PS5 Pro"
+        : cfg.console === "series-x"
+          ? "Xbox Series X"
+          : "Xbox Series S";
     const resMap = { "1080": "1920x1080", "1440": "2560x1440", "4k": "3840x2160" };
-    const dims = resMap[cfg.resolution] || cfg.resolution || "1920x1080";
+    let dims;
+    if (cfg.resolution === "auto" || cfg.resolution === "default") {
+      const hw = state.hardware;
+      const monW = hw ? Number(hw.monitor_width) || 0 : 0;
+      const monH = hw ? Number(hw.monitor_height) || 0 : 0;
+      if (cfg.ultrawide && monW >= 640 && monW <= 7680 && monH >= 360 && monH <= 4320) {
+        dims = `${monW}x${monH}`;
+      } else if (monW > 0 && monH > 0) {
+        dims = fitResolutionToMonitor(monW, monH);
+      } else {
+        dims = "Auto";
+      }
+    } else {
+      dims = resMap[cfg.resolution] || cfg.resolution || "1920x1080";
+    }
     let effUpscaler = "off";
     if (cfg.upscaler === "dlss") {
       effUpscaler = "dlss";
@@ -553,6 +621,26 @@
     if (pill) {
       pill.textContent = fit.verdict === "over" ? "Over Budget" : fit.verdict === "tight" ? "Tight" : "Fits";
     }
+    const obsPill = $("#vram-observed-pill");
+    if (obsPill) {
+      const obs = fit.observed_vram;
+      if (
+        obs &&
+        typeof obs.peak_used_gb === "number" &&
+        typeof obs.median_budget_gb === "number" &&
+        obs.median_budget_gb > 0
+      ) {
+        obsPill.hidden = false;
+        obsPill.dataset.pressure = obs.pressure_seen ? "warn" : "ok";
+        obsPill.textContent = `Last Run: ${obs.peak_used_gb.toFixed(1)} / ${obs.median_budget_gb.toFixed(1)} GB peak`;
+        obsPill.title = obs.pressure_seen
+          ? `Observed on ${obs.gpu} (${obs.windows} windows, memory pressure seen)`
+          : `Observed on ${obs.gpu} (${obs.windows} windows, no memory pressure)`;
+      } else {
+        obsPill.hidden = true;
+        obsPill.textContent = "";
+      }
+    }
     const usage = $("#vram-fit-usage");
     if (usage) {
       usage.textContent = `${fit.estimated_gb.toFixed(2)} / ${fit.budget_gb.toFixed(2)} GB usable (${fit.total_vram_gb.toFixed(0)} GB total)`;
@@ -880,6 +968,18 @@
     const isSeriesS = cfg.console === "series-s";
     $("#resolution-hint").hidden = !isSeriesS;
 
+    const lowVramForPro = Boolean(
+      state.hardware && state.hardware.gpu_vram_mb > 0 && state.hardware.gpu_vram_mb < 11776
+    );
+    const proBtn = $("#btn-console-ps5-pro");
+    if (proBtn) {
+      proBtn.title = lowVramForPro ? "Needs 12 GB VRAM" : "Series X + PS5 Pro detail overrides";
+    }
+    const proHint = $("#ps5-pro-vram-hint");
+    if (proHint) {
+      proHint.hidden = !(lowVramForPro && cfg.console === "ps5-pro");
+    }
+
     const fgActive = cfg.frame_gen_mode !== "off";
     const upscalerFgHint = $("#upscaler-fg-hint");
     if (upscalerFgHint) {
@@ -962,19 +1062,22 @@
     if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
     if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
 
-    // Dynamically enable/disable rows and buttons gated to specific engines
+    // Dynamically enable/disable rows and buttons gated to specific engines without overriding
+    // NVIDIA-only or parent sub-section locks.
     $$(".setting-row[data-engine-only]").forEach((row) => {
       const allowed = String(row.dataset.engineOnly || "")
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
       const locked = allowed.length > 0 && !allowed.includes(engineId);
+      const nvLocked = row.dataset.nvidiaOnly === "true" && !isNvidia;
+      const subLocked = Boolean(row.closest(".is-sub-disabled"));
       row.classList.toggle("is-engine-locked", locked);
       row.title = locked
         ? `Available when ${allowed.map((id) => engineMeta(id).name).join(" or ")} is selected`
         : "";
       $$("input, select, button", row).forEach((el) => {
-        if (locked) {
+        if (locked || nvLocked || subLocked) {
           el.disabled = true;
         } else if (!el.closest("#row-ds-strength") || (!dsIsSdl && cfg.ds_triggers)) {
           el.disabled = false;
@@ -987,20 +1090,25 @@
         .map((s) => s.trim())
         .filter(Boolean);
       const locked = allowed.length > 0 && !allowed.includes(engineId);
-      btn.disabled = locked;
+      const parentLocked = Boolean(
+        btn.closest(".is-sub-disabled") ||
+          btn.closest(".is-row-disabled") ||
+          btn.closest(".is-engine-locked")
+      );
+      btn.disabled = locked || parentLocked;
       btn.title = locked
         ? `Available when ${allowed.map((id) => engineMeta(id).name).join(" or ")} is selected`
         : "";
     });
 
-    // Show Fallback v3.5.3 / v3.4.4 buttons whenever their binaries are present (or currently selected)
+    // Show Fallback v3.6.0 / v3.5.9 buttons whenever their binaries are present (or currently selected)
     const fallbackBtn = $("#btn-engine-fallback");
     if (fallbackBtn) {
       fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
     }
-    const fallback344Btn = $("#btn-engine-fallback-344");
-    if (fallback344Btn) {
-      fallback344Btn.hidden = !state.fallback344Available && engineId !== "fallback_344";
+    const fallback359Btn = $("#btn-engine-fallback-359");
+    if (fallback359Btn) {
+      fallback359Btn.hidden = !state.fallback359Available && engineId !== "fallback_359";
     }
 
     renderHardware();
@@ -1087,9 +1195,9 @@
           if (fallbackBtn) {
             fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
           }
-          const fallback344Btn = $("#btn-engine-fallback-344");
-          if (fallback344Btn) {
-            fallback344Btn.hidden = !state.fallback344Available && engineId !== "fallback_344";
+          const fallback359Btn = $("#btn-engine-fallback-359");
+          if (fallback359Btn) {
+            fallback359Btn.hidden = !state.fallback359Available && engineId !== "fallback_359";
           }
           renderHardware();
         }
@@ -1149,11 +1257,23 @@
     "dstorage_workers",
     "dstorage_store_zlib",
     "reflex_mode",
+    "sl_reflex_sleep",
+    "reflex_cpu_sleep",
+    "dlss_keep_sr",
+    "dlss_int8_fg",
+    "frame_catch_up",
+    "pingpong_exchange",
+    "ray_reconstruction_opt_out",
     "frame_warp_reach",
     "frame_warp_with_fg",
     "ultrawide",
     "perf_overlay",
+    "perf_overlay_mode",
     "panel_scale",
+    "panel_position",
+    "menu_scale",
+    "overlay_opacity",
+    "overlay_theme",
     "hide_pipeline_banner",
     "game_language",
     "first_person",
@@ -1190,6 +1310,28 @@
     }
     state.lastTrimUndo = null;
     state.config[field] = value;
+    if (field === "perf_overlay_mode") {
+      state.config.perf_overlay = value !== "off";
+    } else if (field === "dlss_int8_fg" && value === true) {
+      state.config.use_mfg_unlocker = false;
+    } else if (field === "use_mfg_unlocker" && value === true) {
+      state.config.dlss_int8_fg = false;
+    } else if (field === "ray_reconstruction" && state.config.console === "ps5-pro") {
+      state.config.ray_reconstruction_opt_out = !value;
+    } else if (field === "console") {
+      state.config.ray_reconstruction_opt_out = false;
+      const isRtx = Boolean(
+        state.hardware &&
+          state.hardware.gpu_vendor === "nvidia" &&
+          /RTX/i.test(state.hardware.gpu_name || "")
+      );
+      if (value === "ps5-pro" && isRtx && state.config.graphics_preset === "default") {
+        state.config.ray_reconstruction = true;
+        if (state.config.reflex_mode === "default") {
+          state.config.reflex_mode = "boost";
+        }
+      }
+    }
     if (field === "frame_gen_mode" && value === "fsr") {
       state.config.fg_multiplier = 2;
     } else if (
@@ -1305,8 +1447,8 @@
         state.fallbackAvailable = res.fallback_available;
         engineAvailChanged = true;
       }
-      if (typeof res.fallback_344_available === "boolean") {
-        state.fallback344Available = res.fallback_344_available;
+      if (typeof res.fallback_359_available === "boolean") {
+        state.fallback359Available = res.fallback_359_available;
         engineAvailChanged = true;
       }
       if (engineAvailChanged) {
@@ -1681,7 +1823,7 @@
       state.hardware = data.hardware || null;
       state.activeEngine = data.active_engine || null;
       state.fallbackAvailable = Boolean(data.fallback_available);
-      state.fallback344Available = Boolean(data.fallback_344_available);
+      state.fallback359Available = Boolean(data.fallback_359_available);
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
       state.health = data.health || [];
