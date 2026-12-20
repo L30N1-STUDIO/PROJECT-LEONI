@@ -32,6 +32,13 @@
     if (
       [
         "fallback",
+        "fallback_359",
+        "fallback-359",
+        "fallback359",
+        "v359",
+        "v3.5.9",
+        "3.5.9",
+        "359",
         "fallback_358",
         "fallback-358",
         "fallback358",
@@ -85,15 +92,15 @@
     if (id === "fallback" || id === "amd") {
       return {
         id: "fallback",
-        name: "LEONI Fallback v3.5.8",
-        version: "LEONI Fallback v3.5.8",
+        name: "LEONI Fallback v3.5.9",
+        version: "LEONI Fallback v3.5.9",
         binary: "leoni-fallback.exe",
       };
     }
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.5.9",
+      version: "LEONI Unified v3.6.0",
       binary: "leoni-unified.exe",
     };
   }
