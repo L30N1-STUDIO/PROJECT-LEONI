@@ -25,7 +25,7 @@ PROJECT LEONI v3.7.0 rebases **LEONI Unified Engine** onto upstream `vodka v0.8.
 - **Gamepad Cursor Auto-Hide Fix**: Enables pad cursor auto-hide by default (`LEONI_HIDE_PAD_CURSOR=1`), keeps the pointer hidden across mouse tremor during gamepad play (`controls_mode = pad` emits `LEONI_MNK=0`), displays the pointer cleanly when F10 opens, and re-hides it immediately on F10 close even while a thumbstick is moving (`F6` toggles manual cursor unlock).
 
 ### 3. Reworked Desktop Studio Launcher (`LEONI.exe` v3.7.0) & Dual Verified Fallbacks
-- **Modern Sidebar Studio `LEONI.exe` (v3.7.0)**: Architectural desktop rework with a 224px left navigation sidebar (collapsing to a compact topbar below 880px), unified Obsidian-Slate & Emerald-Cyan design language, framed atmospheric profile hero (removing generic runtime banners), asymmetric `VRAM Fit` + `Your PC` row with accurate `PS5 Pro` / `PS5 Pro Base` / `PS5 Pro Detail` VRAM labeling across custom graphics presets, streamlined `Launch Profiles`, slim collapsible `Runtime Output`, and all `vodka v0.8.0`/`v0.8.1` launcher controls.
+- **Modern Sidebar Studio `LEONI.exe` (v3.7.0)**: Architectural desktop rework with a 224px left navigation sidebar (collapsing to a compact topbar below 880px), unified Obsidian-Slate & Emerald-Cyan design language, framed atmospheric profile hero (removing generic runtime banners), asymmetric `VRAM Fit` + `Your PC` row with accurate `PS5 Pro` / `PS5 Pro Base` / `PS5 Pro Detail` VRAM labeling across custom graphics presets, canonical `vodka v0.8.1` keys across all 9 graphics presets (`lod_scale`, `max_tex_upgrades_per_frame`, `decoration_resolution_shift`, `ped_max_texture_quality`, `ped_prop_max_texture_quality`, `vehicle_max_texture_quality`, `weapon_max_texture_quality` plus legacy alias compatibility and automatic stale-key cleanup), warm manifest reuse across launcher runtime toggles, streamlined `Launch Profiles`, slim collapsible `Runtime Output`, and all `vodka v0.8.0`/`v0.8.1` launcher controls.
 - **Dual Verified Fallbacks (`Engine` Tab)**:
   - Primary: **LEONI Unified v3.7.0** (`bin/leoni-unified.exe`, PGO + Fat LTO).
   - Fallback 1: **LEONI Fallback v3.6.0** (`bin/leoni-fallback.exe`, verified PGO build).
@@ -56,6 +56,7 @@ All scored runs below were executed **capture-free** on identical hardware (8C/1
 - **1% Low FPS**: **`+1.31 FPS`** (`+3.6%`), with `p99` frame time improved by **`-0.93 ms`** and `nonp` reduced by **`-0.71 ms`**.
 - **Adaptive Deferred Lists**: `12/12` steady windows in `Auto` with `157` live RT BLAS compactions, `0` hitches, `0` errors, and `0` shader misses.
 - **PS5 Pro Profile Verification (Full Ultra BVH, 100% Draw Scale / Crowd / Traffic, Native Render without FG)**: `6,741.8` avg draws, `28.95 FPS` avg (`29.2 FPS` median, `25.41 FPS` 1% low, `p99 = 39.35 ms`, `prep = 4.85 ms`), `1,070` live RT BLAS compactions, `0` hitches (`0.0/min`), `0` errors, and `0` shader misses; separate visual verification confirmed `V3.7.0 PS5 PRO` F9 HUD, Right-Docked F10 Quick-Access Drawer, and instant post-F10 gamepad cursor auto-hide.
+- **PS5 Pro + `Default LOD` (`lod_scale = 0.75`) + `Auto` Deferred Lists Verification (Native Render without FG)**: `2,458.6` avg draws, **`43.42 FPS` avg** (`40.3 FPS` min, **`35.87 FPS` 1% low**, `p95 = 24.99 ms`, `p99 = 27.88 ms`, `prep = 3.72 ms`, `100.0% >= 30 FPS`), `0` hitches, `0` unknown setting keys, `0` errors, `0` shader misses, and **`82,977` warm manifest entries reused in `45 ms`** across runtime switch toggles.
 
 ---
 
@@ -70,8 +71,8 @@ All scored runs below were executed **capture-free** on identical hardware (8C/1
 
 | File | Size (bytes) | SHA-256 |
 | :--- | ---: | :--- |
-| `PROJECT-LEONI-v3.7.0-Setup.exe` | 118,331,777 | `DD99201EC4117D331435D432EB6207E6892FCF47FEE4DDFC47379151A1D580A5` |
-| `LEONI.exe` | 2,167,296 | `6422F7740F86D0908496B696BAFDC1B8EA3A4C3A74A638836E67A60DA6E83F96` |
-| `bin/leoni-unified.exe` (v3.7.0 PGO) | 38,445,568 | `711C021DD65EAA1405D819D671633912DDF3A1C79A1500397ACBDB3516334C13` |
+| `PROJECT-LEONI-v3.7.0-Setup.exe` | 118,318,958 | `0D3546F660C257033E2DF1FB004EE0EAC6A14354AB238206F3981082DB74E8C5` |
+| `LEONI.exe` | 2,167,808 | `2B3BD7BC81CD899B7685E212EB05968B9AD9AE4AE5C5B28AE5CAD7B9D73B03D7` |
+| `bin/leoni-unified.exe` (v3.7.0 PGO) | 38,447,104 | `12A5A7F2C73A7654FF5161CEF343BEEAFF41ED7D9DD05C53BDA2C683EFBAAE75` |
 | `bin/leoni-fallback.exe` (v3.6.0 PGO) | 36,684,800 | `B21C9CF7C2B9C30DEFE5FAEB56720D9FE580CA3FBB77912D0B8AB87A9DB01FFA` |
 | `bin/leoni-fallback-359.exe` (v3.5.9 PGO) | 36,606,976 | `6348EA17DF8E1A25FFE46FA3695A92516D63EE95296AD0905157274064D2A02D` |

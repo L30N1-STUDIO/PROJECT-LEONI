@@ -2843,7 +2843,7 @@ const DEFAULT_LOD_UNTESTED: &[(&str, &str)] = &[
     // Console Default quality across shadows, RT, GI, reflections, water,
     // volumetrics, textures, tessellation, hair, decals, and BVH; trims ONLY
     // geometry, grass, small-prop, and distant vehicle LOD distances.
-    ("object_detail_distance", "0.75"),
+    ("lod_scale", "0.75"),
     ("small_cull_threshold", "2"),
     ("grass_lod", "0.75"),
     ("vehicle_hd_count", "2"),
@@ -2851,7 +2851,7 @@ const DEFAULT_LOD_UNTESTED: &[(&str, &str)] = &[
 ];
 
 const CPU_BOOST_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "0.5"),
+    ("lod_scale", "0.5"),
     ("small_cull_threshold", "2"),
     ("grass_lod", "0.5"),
     ("vehicle_hd_count", "2"),
@@ -2878,7 +2878,7 @@ const CPU_BOOST_UNTESTED: &[(&str, &str)] = &[
 ];
 
 const UQ_SMOOTH_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "0.5"),
+    ("lod_scale", "0.5"),
     ("small_cull_threshold", "2"),
     ("grass_lod", "0.5"),
     ("vehicle_hd_count", "2"),
@@ -2932,7 +2932,7 @@ const UQ_SMOOTH_UNTESTED: &[(&str, &str)] = &[
 ];
 
 const UQ_BALANCED_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "0.75"),
+    ("lod_scale", "0.75"),
     ("small_cull_threshold", "1"),
     ("grass_lod", "0.75"),
     ("vehicle_hd_count", "2"),
@@ -2990,7 +2990,7 @@ const UQ_HIGH_UNTESTED: &[(&str, &str)] = &[
     // unshipped shadow passes like world_height_shadow/screen_space_shadow or pushes
     // GI/reflections/RT shadows above the console's own baseline; leaves console
     // Custom 4 water_quality and volumetrics_quality untouched).
-    ("object_detail_distance", "0.75"),
+    ("lod_scale", "0.75"),
     ("small_cull_threshold", "1"),
     ("grass_lod", "0.75"),
     ("vehicle_hd_count", "2"),
@@ -3042,7 +3042,7 @@ const UQ_HIGH_UNTESTED: &[(&str, &str)] = &[
 ];
 
 const LOW_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "0.5"),
+    ("lod_scale", "0.5"),
     ("small_cull_threshold", "2"),
     ("grass_lod", "0.25"),
     ("vehicle_hd_count", "1"),
@@ -3094,16 +3094,16 @@ const LOW_UNTESTED: &[(&str, &str)] = &[
     ("volumetrics_lighting_quality", "low"),
     ("volumetrics_raymarch_resolution_unclamped", "off"),
     ("texture_streaming_quality", "low"),
-    ("texture_upgrades_a_frame", "2"),
-    ("decoration_texture_shift", "2"),
-    ("people_texture_limit", "low"),
-    ("people_props_texture_limit", "low"),
-    ("vehicle_texture_limit", "low"),
-    ("weapon_texture_limit", "low"),
+    ("max_tex_upgrades_per_frame", "2"),
+    ("decoration_resolution_shift", "2"),
+    ("ped_max_texture_quality", "low"),
+    ("ped_prop_max_texture_quality", "low"),
+    ("vehicle_max_texture_quality", "low"),
+    ("weapon_max_texture_quality", "low"),
 ];
 
 const MEDIUM_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "0.75"),
+    ("lod_scale", "0.75"),
     ("small_cull_threshold", "1"),
     ("grass_lod", "0.75"),
     ("vehicle_hd_count", "2"),
@@ -3155,16 +3155,16 @@ const MEDIUM_UNTESTED: &[(&str, &str)] = &[
     ("volumetrics_lighting_quality", "medium"),
     ("volumetrics_raymarch_resolution_unclamped", "off"),
     ("texture_streaming_quality", "medium"),
-    ("texture_upgrades_a_frame", "5"),
-    ("decoration_texture_shift", "1"),
-    ("people_texture_limit", "medium"),
-    ("people_props_texture_limit", "medium"),
-    ("vehicle_texture_limit", "medium"),
-    ("weapon_texture_limit", "medium"),
+    ("max_tex_upgrades_per_frame", "5"),
+    ("decoration_resolution_shift", "1"),
+    ("ped_max_texture_quality", "medium"),
+    ("ped_prop_max_texture_quality", "medium"),
+    ("vehicle_max_texture_quality", "medium"),
+    ("weapon_max_texture_quality", "medium"),
 ];
 
 const HIGH_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "1"),
+    ("lod_scale", "1"),
     ("small_cull_threshold", "1"),
     ("grass_lod", "1"),
     ("vehicle_hd_count", "4"),
@@ -3216,16 +3216,16 @@ const HIGH_UNTESTED: &[(&str, &str)] = &[
     ("volumetrics_lighting_quality", "high"),
     ("volumetrics_raymarch_resolution_unclamped", "off"),
     ("texture_streaming_quality", "high"),
-    ("texture_upgrades_a_frame", "10"),
-    ("decoration_texture_shift", "0"),
-    ("people_texture_limit", "high"),
-    ("people_props_texture_limit", "high"),
-    ("vehicle_texture_limit", "high"),
-    ("weapon_texture_limit", "high"),
+    ("max_tex_upgrades_per_frame", "10"),
+    ("decoration_resolution_shift", "0"),
+    ("ped_max_texture_quality", "high"),
+    ("ped_prop_max_texture_quality", "high"),
+    ("vehicle_max_texture_quality", "high"),
+    ("weapon_max_texture_quality", "high"),
 ];
 
 const ULTRA_UNTESTED: &[(&str, &str)] = &[
-    ("object_detail_distance", "1"),
+    ("lod_scale", "1"),
     ("small_cull_threshold", "1"),
     ("grass_lod", "1"),
     ("vehicle_hd_count", "4"),
@@ -3277,12 +3277,12 @@ const ULTRA_UNTESTED: &[(&str, &str)] = &[
     ("volumetrics_lighting_quality", "ultra"),
     ("volumetrics_raymarch_resolution_unclamped", "off"),
     ("texture_streaming_quality", "ultra"),
-    ("texture_upgrades_a_frame", "10"),
-    ("decoration_texture_shift", "0"),
-    ("people_texture_limit", "ultra"),
-    ("people_props_texture_limit", "ultra"),
-    ("vehicle_texture_limit", "ultra"),
-    ("weapon_texture_limit", "ultra"),
+    ("max_tex_upgrades_per_frame", "10"),
+    ("decoration_resolution_shift", "0"),
+    ("ped_max_texture_quality", "ultra"),
+    ("ped_prop_max_texture_quality", "ultra"),
+    ("vehicle_max_texture_quality", "ultra"),
+    ("weapon_max_texture_quality", "ultra"),
 ];
 
 const PS5_PRO_UNTESTED: &[(&str, &str)] = &[
@@ -3641,6 +3641,13 @@ pub fn sync_settings_ini(
     managed_keys.extend_from_slice(&[
         "desired_fps",
         "graphics_quality_preset",
+        "object_detail_distance",
+        "texture_upgrades_a_frame",
+        "decoration_texture_shift",
+        "people_texture_limit",
+        "people_props_texture_limit",
+        "vehicle_texture_limit",
+        "weapon_texture_limit",
         "lod_scale",
         "max_tex_upgrades_per_frame",
         "decoration_resolution_shift",
@@ -5370,15 +5377,17 @@ mod tests {
             }
             for tex_key in [
                 "texture_streaming_quality =",
-                "decoration_texture_shift =",
-                "people_texture_limit =",
-                "vehicle_texture_limit =",
-                "weapon_texture_limit =",
+                "decoration_resolution_shift =",
+                "ped_max_texture_quality =",
+                "vehicle_max_texture_quality =",
+                "weapon_max_texture_quality =",
             ] {
                 assert!(!txt.contains(tex_key), "{preset} should leave {tex_key} at console default:\n{txt}");
             }
         }
 
+        // Seed stale legacy key to verify sync_settings_ini strips it cleanly.
+        fs::write(&settings_path, "[picture]\n\n[untested]\nobject_detail_distance = 0.5\n").unwrap();
         let mut cfg = LeoniConfig::defaults(&paths);
         cfg.graphics_preset = "default_lod".to_string();
         sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
@@ -5397,15 +5406,16 @@ mod tests {
         assert_eq!(
             written_keys,
             vec![
-                "object_detail_distance",
+                "lod_scale",
                 "small_cull_threshold",
                 "grass_lod",
                 "vehicle_hd_count",
                 "vehicle_lod_bias",
             ],
-            "default_lod must write ONLY the 5 LOD keys:\n{lod_only}"
+            "default_lod must write ONLY the 5 canonical LOD keys:\n{lod_only}"
         );
-        assert!(lod_only.contains("object_detail_distance = 0.75"), "{lod_only}");
+        assert!(lod_only.contains("lod_scale = 0.75"), "{lod_only}");
+        assert!(!lod_only.contains("object_detail_distance ="), "{lod_only}");
         assert!(lod_only.contains("small_cull_threshold = 2"), "{lod_only}");
         assert!(lod_only.contains("grass_lod = 0.75"), "{lod_only}");
         assert!(lod_only.contains("vehicle_hd_count = 2"), "{lod_only}");
@@ -5416,6 +5426,7 @@ mod tests {
         sync_settings_ini(&cfg, &paths, &hw, Some(&settings_path)).unwrap();
         let cleaned = fs::read_to_string(&settings_path).unwrap();
         assert!(!cleaned.contains("directional_shadow_quality ="), "{cleaned}");
+        assert!(!cleaned.contains("lod_scale ="), "{cleaned}");
         assert!(!cleaned.contains("object_detail_distance ="), "{cleaned}");
         assert!(!cleaned.contains("bvh_quality ="), "{cleaned}");
 
