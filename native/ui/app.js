@@ -417,6 +417,32 @@
         ? "Windows GPU: High Performance (auto-set)"
         : "Windows GPU: Standard";
     }
+
+    const playGpu = $("#play-hw-gpu");
+    const playCpu = $("#play-hw-cpu");
+    const playRam = $("#play-hw-ram");
+    const playDisp = $("#play-hw-display");
+    if (playGpu) {
+      const text = `${hw.gpu_name || "Unknown GPU"} (${vramGb} GB)`;
+      playGpu.textContent = text;
+      playGpu.title = text;
+    }
+    if (playCpu) {
+      const cpuClean = (hw.cpu_name || "Unknown CPU").replace(/\s+Processor$/i, "");
+      const text = `${cpuClean} (${hw.cpu_physical_cores}C/${hw.cpu_logical_threads}T)`;
+      playCpu.textContent = text;
+      playCpu.title = text;
+    }
+    if (playRam) {
+      const text = `${ramGb} GB RAM`;
+      playRam.textContent = text;
+      playRam.title = text;
+    }
+    if (playDisp) {
+      const text = `${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`;
+      playDisp.textContent = text;
+      playDisp.title = text;
+    }
   }
 
   function updateDirtyIndicator() {
@@ -1186,6 +1212,8 @@
     $$(".tab-panel").forEach((panel) => {
       panel.hidden = panel.id !== `panel-${tabKey}`;
     });
+    const stage = $("#main-stage");
+    if (stage) stage.scrollTop = 0;
   }
 
   let previewTimer = null;
@@ -1577,10 +1605,10 @@
     tabs.forEach((btn, idx) => {
       btn.addEventListener("click", () => selectTab(btn.dataset.tab));
       btn.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowRight") {
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
           e.preventDefault();
           selectTab(tabs[(idx + 1) % tabs.length].dataset.tab, true);
-        } else if (e.key === "ArrowLeft") {
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
           e.preventDefault();
           selectTab(tabs[(idx - 1 + tabs.length) % tabs.length].dataset.tab, true);
         } else if (e.key === "Home") {
@@ -1855,6 +1883,10 @@
         summaryEl.hidden = false;
         summaryEl.textContent = "Failed to load PROJECT LEONI configuration.";
       }
+      ["#play-hw-gpu", "#play-hw-cpu", "#play-hw-ram", "#play-hw-display"].forEach((sel) => {
+        const el = $(sel);
+        if (el) el.textContent = "Unavailable";
+      });
       $("#preset-list").innerHTML = `<div class="state-placeholder">Error loading presets: ${err.message}</div>`;
       $("#health-table").innerHTML = `<div class="state-placeholder">Error verifying environment: ${err.message}</div>`;
       showToast(`Startup error: ${err.message}`, "err");

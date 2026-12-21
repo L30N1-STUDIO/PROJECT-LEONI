@@ -2310,7 +2310,7 @@ fn effective_reflex_mode<'a>(cfg: &'a LeoniConfig, hw: &HardwareProfile) -> &'a 
 
 fn overlay_theme_env_value(theme: &str) -> String {
     if theme == "leoni" {
-        "leoni;bg=#110d18;bg-elevated=#181322;surface=#221b30;surface-hover=#2c243d;border=#312742;border-strong=#54426b;fg=#faf4f0;fg-muted=#c4b8cc;fg-subtle=#a396b0;accent=#ffb36b;accent-fg=#120b18;ok=#4ae2d2;warn=#ffbf75;danger=#ff6b8b".to_string()
+        "leoni".to_string()
     } else {
         theme.to_string()
     }
@@ -2675,6 +2675,15 @@ pub fn build_env_vars(
         set("LEONI_ULTRAWIDE", "1".to_string());
     }
     set("LEONI_OVERLAY_THEME", overlay_theme_env_value(&c.overlay_theme));
+    let console_label = match c.console.as_str() {
+        "ps5-pro" => "PS5 PRO",
+        "series-s" => "XSS",
+        _ => "XSX",
+    };
+    set("LEONI_CONSOLE_LABEL", console_label.to_string());
+    if c.controls_mode == "pad" {
+        set("LEONI_MNK", "0".to_string());
+    }
     let perf_overlay_env = match c.perf_overlay_mode.as_str() {
         "off" => "0",
         "compact" => "simple",
@@ -5898,11 +5907,27 @@ mod tests {
         off_ov.perf_overlay_mode = "off".to_string();
         let off_env = env_map(&off_ov, &paths, &nv_hw);
         assert_eq!(off_env.get("LEONI_PERF_OVERLAY").map(String::as_str), Some("0"));
-        assert!(
-            off_env
-                .get("LEONI_OVERLAY_THEME")
-                .is_some_and(|v| v.starts_with("leoni;") && v.contains("bg=#110d18"))
+        assert_eq!(
+            off_env.get("LEONI_OVERLAY_THEME").map(String::as_str),
+            Some("leoni")
         );
+        assert_eq!(
+            off_env.get("LEONI_CONSOLE_LABEL").map(String::as_str),
+            Some("XSX")
+        );
+
+        let mut ps5_pad = LeoniConfig::defaults(&paths);
+        ps5_pad.console = "ps5-pro".to_string();
+        ps5_pad.controls_mode = "pad".to_string();
+        let ps5_env = env_map(&ps5_pad, &paths, &nv_hw);
+        assert_eq!(ps5_env.get("LEONI_CONSOLE_LABEL").map(String::as_str), Some("PS5 PRO"));
+        assert_eq!(ps5_env.get("LEONI_MNK").map(String::as_str), Some("0"));
+
+        let mut xss_cfg = LeoniConfig::defaults(&paths);
+        xss_cfg.console = "series-s".to_string();
+        let xss_env = env_map(&xss_cfg, &paths, &nv_hw);
+        assert_eq!(xss_env.get("LEONI_CONSOLE_LABEL").map(String::as_str), Some("XSS"));
+        assert!(!xss_env.contains_key("LEONI_MNK"));
 
         // On Fallback v3.6.0: 120 FPS emits LEONI_FRAME_RATE=120, NIS falls back to rcas,
         // and v0.8.0-only switches are omitted.

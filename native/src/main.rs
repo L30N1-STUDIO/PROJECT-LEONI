@@ -59,8 +59,8 @@ fn apply_dark_titlebar(window: &tao::window::Window) {
 
     let hwnd = window.hwnd() as *mut std::ffi::c_void;
     let enabled: i32 = 1;
-    // COLORREF is 0x00BBGGRR for #0B0C10 -> 0x00100C0B
-    let caption_color: u32 = 0x0010_0C0B;
+    // COLORREF is 0x00BBGGRR for #0A0E14 -> 0x00140E0A
+    let caption_color: u32 = 0x0014_0E0A;
     unsafe {
         let _ = DwmSetWindowAttribute(
             hwnd,
@@ -244,7 +244,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let _ = std::fs::create_dir_all(&paths.webview2_data_dir);
     let mut web_context = WebContext::new(Some(paths.webview2_data_dir.clone()));
     let webview = WebViewBuilder::new_with_web_context(&mut web_context)
-        .with_background_color((11, 12, 16, 255))
+        .with_background_color((10, 14, 20, 255))
         .with_custom_protocol("leoni".to_string(), move |_webview_id, request| {
             let uri_path = request.uri().path();
             let (status, mime, body) = match static_asset(uri_path) {
@@ -346,7 +346,7 @@ fn main() -> ExitCode {
             "--help" | "-h" => {
                 #[cfg(windows)]
                 attach_parent_console_if_present();
-                println!("PROJECT LEONI v3.7.0 - Unified Xbox Series PC Runtime Launcher");
+                println!("PROJECT LEONI v3.7.0 - Native Desktop Launcher");
                 println!("  LEONI.exe                       Open native launcher window");
                 println!("  LEONI.exe --launch <preset>     Launch directly using a preset");
                 println!("  LEONI.exe --preview-server <p>  Serve UI locally on 127.0.0.1:<p>");
