@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.7.0 | Unified PC Runtime</title>
+  <title>PROJECT LEONI v3.7.0</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -16,13 +16,14 @@
       <div class="brand-lockup">
         <img
           src="/logo.svg"
-          alt="PROJECT LEONI v3.7.0 emblem"
+          alt="PROJECT LEONI emblem"
           class="brand-emblem"
-          width="36"
-          height="36"
+          width="30"
+          height="30"
           fetchpriority="high"
         >
         <h1 class="brand-wordmark">PROJECT LEONI</h1>
+        <span class="brand-ver">v3.7</span>
       </div>
 
       <nav class="primary-nav" role="tablist" aria-label="Launcher sections">
@@ -146,31 +147,31 @@
           <div class="hero-content">
             <div class="hero-meta">
               <span id="runtime-badge" class="runtime-pill" data-state="idle">
+                <span class="runtime-dot" aria-hidden="true"></span>
                 <span id="runtime-badge-text">Ready</span>
               </span>
+              <span class="hero-meta-sep" aria-hidden="true"></span>
               <span id="engine-badge" class="engine-pill" data-engine="unified">
                 <span id="engine-badge-text">LEONI Unified v3.7.0</span>
               </span>
-              <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
-              <span id="readout-console" class="hero-meta-item">Xbox Series X</span>
+              <span class="hero-meta-sep" aria-hidden="true"></span>
+              <span id="readout-console" class="hero-meta-item">Series X</span>
               <span class="hero-meta-dot" aria-hidden="true">&middot;</span>
               <span id="readout-res" class="hero-meta-item">1920x1080</span>
             </div>
 
-            <h2 class="game-title">Xbox Series PC Runtime</h2>
+            <h2 id="hero-title" class="game-title">PROJECT LEONI</h2>
 
-            <p id="readout-summary" class="hero-profile-line" aria-live="polite">
-              Loading active configuration...
-            </p>
+            <p id="readout-summary" class="hero-profile-line" aria-live="polite" hidden></p>
 
             <div class="hero-spec-inline" id="hero-specs">
-              <span id="spec-scale">1/1 Native</span>
-              <span class="spec-sep" aria-hidden="true">/</span>
-              <span id="spec-rt">Full RT</span>
-              <span class="spec-sep" aria-hidden="true">/</span>
-              <span id="spec-fg">FG Off</span>
-              <span class="spec-sep" aria-hidden="true">/</span>
-              <span id="spec-fps">60 FPS</span>
+              <span id="spec-scale" class="spec-chip">1/1 Native</span>
+              <span class="spec-sep" aria-hidden="true"></span>
+              <span id="spec-rt" class="spec-chip">Full RT</span>
+              <span class="spec-sep" aria-hidden="true"></span>
+              <span id="spec-fg" class="spec-chip">FG Off</span>
+              <span class="spec-sep" aria-hidden="true"></span>
+              <span id="spec-fps" class="spec-chip is-fps">60 FPS</span>
             </div>
 
             <p id="hero-hw-line" class="hero-hw-line" aria-live="polite">
@@ -217,10 +218,13 @@
                 <svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 14l4-4 3 3 5-6M13 7h3v3"/>
                 </svg>
-                <span>Auto-Optimize PC</span>
+                <span>Auto-Optimize</span>
               </button>
 
               <button type="button" id="btn-open-settings" class="btn-ghost">
+                <svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3.5 6h13M3.5 14h13M7 4v4M13 12v4"/>
+                </svg>
                 <span>Configure</span>
               </button>
             </div>
@@ -231,7 +235,7 @@
           <div id="vram-fit-card" class="vram-fit-card" data-verdict="fits" hidden>
             <div class="vram-fit-top">
               <div class="vram-fit-title-row">
-                <strong>Approx. VRAM Fit</strong>
+                <strong>VRAM Fit</strong>
                 <span id="vram-fit-verdict" class="vram-verdict-pill">Fits</span>
                 <span id="vram-observed-pill" class="vram-observed-pill" hidden></span>
               </div>
@@ -249,7 +253,7 @@
           <div class="profiles-header">
             <div>
               <h3 id="presets-heading" class="band-title">Launch Profiles</h3>
-              <p class="band-sub">Pick a baseline tuned for your GPU and CPU, or customize display, upscaling, Frame Gen, and engine options above. Press F10 in-game for live changes.</p>
+              <p class="band-sub">Choose a hardware-matched baseline or tune live in-game with F10.</p>
             </div>
 
             <div class="profiles-controls">
@@ -738,7 +742,7 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Hardware ray tracing</span>
-                  <span class="setting-desc">Target Xbox Series title requires Hardware Ray Tracing Tier 1.1 for stable gameplay. Keep Full RT enabled on all GPUs.</span>
+                  <span class="setting-desc">Hardware Ray Tracing Tier 1.1 is required for stable lighting and reflections. Keep Full RT enabled on all GPUs.</span>
                   <span id="rt-mode-hint" class="setting-note">Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).</span>
                 </div>
                 <div class="setting-control">
@@ -2243,7 +2247,7 @@
               <div class="setting-row is-stacked">
                 <label class="setting-label" for="input-game-exe">Title executable (.exe)</label>
                 <div class="path-input-row">
-                  <input type="text" id="input-game-exe" class="text-input mono-input" data-field="game_exe" placeholder="Browse to Xbox Series title executable (.exe)" spellcheck="false">
+                  <input type="text" id="input-game-exe" class="text-input mono-input" data-field="game_exe" placeholder="Select title executable (.exe)" spellcheck="false">
                   <button type="button" class="btn-subtle" data-browse="game_exe" data-kind="file">Browse</button>
                 </div>
               </div>

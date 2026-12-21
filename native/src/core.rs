@@ -4353,18 +4353,19 @@ pub fn evaluate_vram_fit(
         });
     };
 
-    add(
-        "console",
-        if is_x { "Series X" } else { "Series S" },
-        base_mib,
-        "base",
-    );
-    add("pro_detail", "PS5 Pro Detail", pro_mib, "base");
+    let console_label = match c.console.as_str() {
+        "ps5-pro" if pro_mib > 0 => "PS5 Pro Base",
+        "ps5-pro" => "PS5 Pro",
+        "series-x" => "Series X",
+        _ => "Series S",
+    };
+    add("console", console_label, base_mib, "base");
+    add("pro_detail", "PS5 Pro Detail", pro_mib, "pro");
     add("resolution", "Resolution", output_mib.max(0), "base");
     add("upscaler_mode", "Upscaler Scale", internal_mib.max(0), "feature");
     add("ray_reconstruction", "Ray Reconstruction", rr_mib, "experimental");
     add("neural_rendering", "Neural Rendering (DLSS 5)", neural_mib, "experimental");
-    add("frame_generation", "Frame Generation", fg_mib, "feature");
+    add("frame_generation", "Frame Generation", fg_mib, "framegen");
     add("frame_warp", "Reflex 2 Frame Warp", warp_mib, "experimental");
 
     let margin_mib = (budget_mib / MARGIN_DIVISOR).max(MARGIN_MIN);
@@ -5949,12 +5950,20 @@ mod tests {
         let fit_amd = evaluate_vram_fit(&cfg, &amd_16g, &paths);
         assert!(((fit_amd.estimated_gb - fit_nv.estimated_gb) * 1024.0 - 120.0).abs() < 1e-6);
 
-        // PS5 Pro adds +1100 MiB pro detail at >=10 GiB tier.
+        // PS5 Pro adds +1100 MiB pro detail at >=10 GiB tier and labels base accurately.
         let mut pro_cfg = cfg.clone();
         pro_cfg.console = "ps5-pro".to_string();
         let fit_pro = evaluate_vram_fit(&pro_cfg, &amd_16g, &paths);
         assert!(((fit_pro.estimated_gb - fit_amd.estimated_gb) * 1024.0 - 1100.0).abs() < 1e-6);
-        assert!(fit_pro.segments.iter().any(|s| s.id == "pro_detail"));
+        assert!(fit_pro.segments.iter().any(|s| s.id == "console" && s.label == "PS5 Pro Base"));
+        assert!(fit_pro.segments.iter().any(|s| s.id == "pro_detail" && s.label == "PS5 Pro Detail"));
+
+        // PS5 Pro with a custom graphics preset (e.g. default_lod) still labels base as "PS5 Pro", never "Series X".
+        let mut pro_lod_cfg = pro_cfg.clone();
+        pro_lod_cfg.graphics_preset = "default_lod".to_string();
+        let fit_pro_lod = evaluate_vram_fit(&pro_lod_cfg, &amd_16g, &paths);
+        assert!(fit_pro_lod.segments.iter().any(|s| s.id == "console" && s.label == "PS5 Pro"));
+        assert!(!fit_pro_lod.segments.iter().any(|s| s.label.contains("Series X")));
 
         // Valid BOM-prefixed vram-observed.json with case-insensitive GPU match is accepted.
         let valid_json = serde_json::json!({

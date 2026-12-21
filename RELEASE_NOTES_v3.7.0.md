@@ -23,7 +23,7 @@ PROJECT LEONI v3.7.0 rebases **LEONI Unified Engine** onto upstream `vodka v0.8.
 - **Expanded F10 Quick Settings**: Full live wiring for **ANR Frame Generation (2X to 6X)** and **AMD Radeon Anti-Lag 2** alongside updated F9 overlay appearance controls.
 
 ### 3. Upgraded Native Launcher (`LEONI.exe` v3.7.0) & Dual Verified Fallbacks
-- **Full `vodka v0.8.0`/`v0.8.1` Launcher Parity**: Exposes updated overlay customization, display/pacing options, and system diagnostics inside the native Rust + WebView2 UI.
+- **Modern Streamlined `LEONI.exe` Native Launcher (v3.7.0)**: Smoked Obsidian & Sunset Coral architectural redesign with clean topbar navigation, dynamic profile hero (replacing generic runtime banners), distinct multi-color VRAM Fit bar (with accurate `PS5 Pro` / `PS5 Pro Base` / `PS5 Pro Detail` labeling across custom graphics presets), and all `vodka v0.8.0`/`v0.8.1` launcher controls.
 - **Dual Verified Fallbacks (`Engine` Tab)**:
   - Primary: **LEONI Unified v3.7.0** (`bin/leoni-unified.exe`, PGO + Fat LTO).
   - Fallback 1: **LEONI Fallback v3.6.0** (`bin/leoni-fallback.exe`, verified PGO build).
@@ -67,8 +67,8 @@ All scored runs below were executed **capture-free** on identical hardware (8C/1
 
 | File | Size (bytes) | SHA-256 |
 | :--- | ---: | :--- |
-| `PROJECT-LEONI-v3.7.0-Setup.exe` | 118,241,808 | `F6E6C1804F9A07D76A3B6FD6600FCDB85544D024ED886B0A2274FD68785D00C3` |
-| `LEONI.exe` | 2,152,448 | `2988433A13D8738FF37FD9953F971C2685360FA3C1241315852F675862636BFF` |
+| `PROJECT-LEONI-v3.7.0-Setup.exe` | 118,271,992 | `DC9886992C6C85812ECB4C671BE42CB15F7AA8916D2F9C4795D8D8F37746DA91` |
+| `LEONI.exe` | 2,155,520 | `AB9079E6A809492BA8079347FC5D99B8D25059E89CE5C77A3831D3DE6687DA66` |
 | `bin/leoni-unified.exe` (v3.7.0 PGO) | 38,416,384 | `7AD589EA498F991DAAC752C44DFC6044328A645DC36CAD719A8F04F1EA891C53` |
 | `bin/leoni-fallback.exe` (v3.6.0 PGO) | 36,684,800 | `B21C9CF7C2B9C30DEFE5FAEB56720D9FE580CA3FBB77912D0B8AB87A9DB01FFA` |
 | `bin/leoni-fallback-359.exe` (v3.5.9 PGO) | 36,606,976 | `6348EA17DF8E1A25FFE46FA3695A92516D63EE95296AD0905157274064D2A02D` |

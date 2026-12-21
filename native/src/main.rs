@@ -59,8 +59,8 @@ fn apply_dark_titlebar(window: &tao::window::Window) {
 
     let hwnd = window.hwnd() as *mut std::ffi::c_void;
     let enabled: i32 = 1;
-    // COLORREF is 0x00BBGGRR for #110D18 -> 0x00180D11
-    let caption_color: u32 = 0x0018_0D11;
+    // COLORREF is 0x00BBGGRR for #0B0C10 -> 0x00100C0B
+    let caption_color: u32 = 0x0010_0C0B;
     unsafe {
         let _ = DwmSetWindowAttribute(
             hwnd,
@@ -141,7 +141,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let proxy = event_loop.create_proxy();
 
     let mut wb = WindowBuilder::new()
-        .with_title("PROJECT LEONI v3.7.0 | Unified PC Runtime")
+        .with_title("PROJECT LEONI v3.7.0")
         .with_inner_size(LogicalSize::new(1260.0, 800.0))
         .with_min_inner_size(LogicalSize::new(420.0, 560.0));
 
@@ -244,7 +244,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let _ = std::fs::create_dir_all(&paths.webview2_data_dir);
     let mut web_context = WebContext::new(Some(paths.webview2_data_dir.clone()));
     let webview = WebViewBuilder::new_with_web_context(&mut web_context)
-        .with_background_color((17, 13, 24, 255))
+        .with_background_color((11, 12, 16, 255))
         .with_custom_protocol("leoni".to_string(), move |_webview_id, request| {
             let uri_path = request.uri().path();
             let (status, mime, body) = match static_asset(uri_path) {

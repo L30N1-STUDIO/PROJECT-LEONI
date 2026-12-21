@@ -265,8 +265,8 @@
       cfg.console === "ps5-pro"
         ? "PS5 Pro"
         : cfg.console === "series-x"
-          ? "Xbox Series X"
-          : "Xbox Series S";
+          ? "Series X"
+          : "Series S";
     const resMap = { "1080": "1920x1080", "1440": "2560x1440", "4k": "3840x2160" };
     let dims;
     if (cfg.resolution === "auto" || cfg.resolution === "default") {
@@ -436,9 +436,20 @@
     $("#readout-console").textContent = consoleLabel;
     $("#readout-res").textContent = dims;
     const activePreset = state.presets.find((p) => p.key === cfg.preset);
-    $("#readout-summary").textContent = activePreset
-      ? `${activePreset.title}: ${activePreset.summary}`
-      : `${consoleLabel} ${dims} custom configuration.`;
+    const heroTitle = $("#hero-title");
+    if (heroTitle) {
+      heroTitle.textContent = activePreset ? activePreset.title : `${consoleLabel} · ${dims}`;
+    }
+    const summaryEl = $("#readout-summary");
+    if (summaryEl) {
+      if (activePreset) {
+        summaryEl.hidden = false;
+        summaryEl.textContent = activePreset.summary;
+      } else {
+        summaryEl.hidden = true;
+        summaryEl.textContent = "";
+      }
+    }
     $("#spec-scale").textContent = scaleLabel;
     const specRt = $("#spec-rt");
     if (specRt) specRt.textContent = rtLabel;
@@ -1839,7 +1850,11 @@
       renderCommandPreview();
       setRunnerState(data.runner_state || "idle");
     } catch (err) {
-      $("#readout-summary").textContent = "Failed to load PROJECT LEONI configuration.";
+      const summaryEl = $("#readout-summary");
+      if (summaryEl) {
+        summaryEl.hidden = false;
+        summaryEl.textContent = "Failed to load PROJECT LEONI configuration.";
+      }
       $("#preset-list").innerHTML = `<div class="state-placeholder">Error loading presets: ${err.message}</div>`;
       $("#health-table").innerHTML = `<div class="state-placeholder">Error verifying environment: ${err.message}</div>`;
       showToast(`Startup error: ${err.message}`, "err");
