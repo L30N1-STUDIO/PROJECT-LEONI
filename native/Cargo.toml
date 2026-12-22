@@ -1,8 +1,8 @@
 [package]
 name = "leoni-launcher"
-version = "3.7.0"
+version = "3.7.1"
 edition = "2024"
-description = "PROJECT LEONI v3.7.0 - Unified Xbox Series PC Runtime Launcher"
+description = "PROJECT LEONI v3.7.1 - Unified Xbox Series PC Runtime Launcher"
 build = "build.rs"
 
 [[bin]]

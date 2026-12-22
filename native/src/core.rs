@@ -2436,7 +2436,7 @@ pub fn build_env_vars(
     if emit_res {
         set("LEONI_RESOLUTION", format!("{res_w}x{res_h}"));
     }
-    // Unified v3.7.0 accepts frame_rate = 120 directly in settings.ini; only pass env for 90/144/240.
+    // Unified v3.7.1 accepts frame_rate = 120 directly in settings.ini; only pass env for 90/144/240.
     // Fallbacks v3.6.0 / v3.5.9 still need LEONI_FRAME_RATE=120.
     let emit_fps_env = if engine == ActiveEngine::Unified {
         c.fps_cap > 60 && c.fps_cap != 120
@@ -2478,7 +2478,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.7.0, Fallback v3.6.0, and Fallback v3.5.9
+    // Shared flags supported by LEONI Unified v3.7.1, Fallback v3.6.0, and Fallback v3.5.9
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2506,16 +2506,17 @@ pub fn build_env_vars(
     if !c.p11_split {
         set("LEONI_P11_SPLIT", "0".to_string());
     }
-    // v3.5+ runtime switches (supported by Unified v3.7.0, Fallback v3.6.0, and Fallback v3.5.9)
+    // v3.5+ runtime switches (supported by Unified v3.7.1, Fallback v3.6.0, and Fallback v3.5.9)
     if !c.copy_slab_reuse {
         set("LEONI_COPY_SLAB_REUSE", "0".to_string());
     }
     if c.instance_list_guard {
         set("LEONI_INSTANCE_LIST_GUARD", "1".to_string());
     }
-    if c.async_close {
-        set("LEONI_ASYNC_CLOSE", "1".to_string());
-    }
+    set(
+        "LEONI_ASYNC_CLOSE",
+        if c.async_close { "1" } else { "0" }.to_string(),
+    );
     if !c.dstorage_store_zlib {
         set("LEONI_DSTORAGE_STORE_ZLIB", "0".to_string());
     }
@@ -3478,7 +3479,7 @@ pub fn sync_settings_ini(
     // `resolution` is launch-only (`LEONI_RESOLUTION`); remove any legacy key from settings.ini
     // so the engine never logs a spurious startup warning.
     remove_ini_keys(&mut lines, "picture", &["resolution", "sync_interval"]);
-    // Unified v3.7.0 accepts 20/30/40/60/120 directly in settings.ini;
+    // Unified v3.7.1 accepts 20/30/40/60/120 directly in settings.ini;
     // fallbacks v3.6.0 / v3.5.9 accept 20/30/40/60 and take 120 via LEONI_FRAME_RATE.
     let ini_frame_rate = match c.fps_cap {
         20 => "20",
@@ -3556,7 +3557,7 @@ pub fn sync_settings_ini(
     }
     upsert_ini_key(&mut lines, "picture", "perf_alerts", &c.perf_alerts);
     upsert_ini_key(&mut lines, "picture", "rain_fix", "default");
-    // Unified v3.7.0 and Fallbacks v3.6.0 / v3.5.9 all support stick sensitivity & curve keys.
+    // Unified v3.7.1 and Fallbacks v3.6.0 / v3.5.9 all support stick sensitivity & curve keys.
     upsert_ini_key(&mut lines, "picture", "left_stick_sensitivity", &c.left_stick_sensitivity);
     upsert_ini_key(&mut lines, "picture", "left_stick_curve", &c.left_stick_curve);
     upsert_ini_key(&mut lines, "picture", "right_stick_sensitivity", &c.right_stick_sensitivity);
@@ -3866,10 +3867,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.7.0 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
+            name: "Runtime binaries (Unified v3.7.1 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.7.0: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
+                "Unified v3.7.1: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -4679,7 +4680,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.7.0 (based on vodka v0.8.1) adds PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, and updated DLSS/Reflex safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v3.7.1 (based on vodka v0.8.1) adds PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -5650,7 +5651,7 @@ mod tests {
         assert!(!def_env.contains_key("LEONI_LIGHTING_SPLIT"));
         assert!(!def_env.contains_key("LEONI_P11_SPLIT"));
         assert!(!def_env.contains_key("LEONI_INSTANCE_LIST_GUARD"));
-        assert!(!def_env.contains_key("LEONI_ASYNC_CLOSE"));
+        assert_eq!(def_env.get("LEONI_ASYNC_CLOSE").map(String::as_str), Some("0"));
         assert!(!def_env.contains_key("LEONI_DSTORAGE_STORE_ZLIB"));
 
         let mut custom = def_cfg.clone();

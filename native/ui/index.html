@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v3.7.0</title>
+  <title>PROJECT LEONI v3.7.1</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -217,7 +217,7 @@
                   </span>
                   <span class="hero-meta-sep" aria-hidden="true"></span>
                   <span id="engine-badge" class="engine-pill" data-engine="unified">
-                    <span id="engine-badge-text">LEONI Unified v3.7.0</span>
+                    <span id="engine-badge-text">LEONI Unified v3.7.1</span>
                   </span>
                   <span class="hero-meta-sep" aria-hidden="true"></span>
                   <span id="readout-console" class="hero-meta-item">Series X</span>
@@ -442,7 +442,7 @@
               <div class="setting-row">
                 <div class="setting-info">
                   <span class="setting-label">Frame rate cap</span>
-                  <span class="setting-desc">Maximum title frame rate in FPS (20, 30, 40, 60, and 120 sync directly to settings.ini on Unified v3.7.0).</span>
+                  <span class="setting-desc">Maximum title frame rate in FPS (20, 30, 40, 60, and 120 sync directly to settings.ini on Unified v3.7.1).</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" role="group" aria-label="Frame rate cap">
@@ -1422,7 +1422,7 @@
                     <span class="engine-tag">RTX</span>
                     <span class="engine-tag">v3.7+</span>
                   </span>
-                  <span class="setting-desc">Enables INT8 DLSS Frame Generation on Unified v3.7.0. Strictly suppresses LEONI_MFG_UNLOCKER to prevent NGX double-hook crashes.</span>
+                  <span class="setting-desc">Enables INT8 DLSS Frame Generation on Unified v3.7.1. Strictly suppresses LEONI_MFG_UNLOCKER to prevent NGX double-hook crashes.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-dlss-int8-fg" class="switch-input" data-field="dlss_int8_fg">
@@ -1546,7 +1546,7 @@
               <label class="setting-row is-toggle" for="toggle-even-pacing">
                 <span class="setting-info">
                   <span class="setting-label">Even frame pacing (LEONI_EVEN_PACING)</span>
-                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.7.0 and Fallbacks v3.6.0 / v3.5.9.</span>
+                  <span class="setting-desc">Spaces title frames evenly to prevent micro-stutter bursts across Unified v3.7.1 and Fallbacks v3.6.0 / v3.5.9.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-even-pacing" class="switch-input" data-field="even_pacing">
@@ -1583,7 +1583,7 @@
         <div class="settings-container">
           <header class="view-intro">
             <h2>Engine, Streaming &amp; Controller</h2>
-            <p>LEONI Unified v3.7.0 (based on vodka v0.8.1) adds PS5 Pro detail routing, native 120 FPS INI pacing, NIS sharpening, F9/F10 overlay themes and layout controls, calibrated VRAM fitting, and DLL proxy isolation. Verified Fallbacks v3.6.0 and v3.5.9 are bundled for all GPUs.</p>
+            <p>LEONI Unified v3.7.1 (based on vodka v0.8.1) adds PS5 Pro detail routing, native 120 FPS INI pacing, NIS sharpening, F9/F10 overlay themes and layout controls, calibrated VRAM fitting, race-free 3-way split lighting, dam-free texture streaming, and DLL proxy isolation. Verified Fallbacks v3.6.0 and v3.5.9 are bundled for all GPUs.</p>
           </header>
 
           <div class="settings-group">
@@ -1595,13 +1595,13 @@
               <div class="setting-row is-stacked" id="row-engine-mode">
                 <div class="setting-info">
                   <span class="setting-label">Active LEONI engine</span>
-                  <span class="setting-desc">Auto selects LEONI Unified v3.7.0 on all GPUs. Switch to Fallback v3.6.0 or Fallback v3.5.9 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
+                  <span class="setting-desc">Auto selects LEONI Unified v3.7.1 on all GPUs. Switch to Fallback v3.6.0 or Fallback v3.5.9 to run a verified fallback unified runtime on AMD, NVIDIA, or Intel GPUs.</span>
                   <span id="engine-routing-note" class="setting-note">Detecting GPU vendor...</span>
                 </div>
                 <div class="setting-control">
                   <div class="seg-group" data-field="engine_mode" role="radiogroup" aria-label="Active LEONI engine">
                     <button type="button" role="radio" class="seg-btn" data-value="auto" aria-checked="true">Auto</button>
-                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.7.0</button>
+                    <button type="button" role="radio" class="seg-btn" data-value="unified" aria-checked="false">Unified v3.7.1</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback" data-value="fallback" aria-checked="false">Fallback v3.6.0</button>
                     <button type="button" role="radio" class="seg-btn" id="btn-engine-fallback-359" data-value="fallback_359" aria-checked="false">Fallback v3.5.9</button>
                   </div>
@@ -1922,7 +1922,7 @@
                     <span class="setting-label">Wave64 ping-pong LDS exchange (LEONI_PINGPONG_EXCHANGE)</span>
                     <span class="engine-tag">OPT-IN</span>
                   </span>
-                  <span class="setting-desc">Default OFF. Opts into two-bank Wave64-on-Wave32 LDS shader exchanges on Unified v3.7.0.</span>
+                  <span class="setting-desc">Default OFF. Opts into two-bank Wave64-on-Wave32 LDS shader exchanges on Unified v3.7.1.</span>
                 </span>
                 <span class="setting-control">
                   <input type="checkbox" id="toggle-pingpong-exchange" class="switch-input" data-field="pingpong_exchange">
@@ -2314,7 +2314,7 @@
               </div>
               <div class="hw-stat">
                 <span class="hw-stat-label">Active Engine</span>
-                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.7.0</span>
+                <span id="hw-engine-name" class="hw-stat-value">LEONI Unified v3.7.1</span>
                 <span id="hw-gpu-pref" class="hw-stat-sub">Windows High Performance GPU</span>
               </div>
             </div>
