@@ -2,8 +2,10 @@
 
 mod core;
 mod hardware;
+mod mods;
 mod preview;
 mod runner;
+mod updater;
 
 use crate::core::{LeoniConfig, LeoniPaths};
 use crate::hardware::HardwareProfile;
@@ -28,6 +30,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../assets/leoni-icon-64.png");
 enum AppEvent {
     EvalScript(String),
     LogBatch { epoch: u64, script: String },
+    Quit,
 }
 
 fn decode_window_icon() -> Option<Icon> {
@@ -59,8 +62,8 @@ fn apply_dark_titlebar(window: &tao::window::Window) {
 
     let hwnd = window.hwnd() as *mut std::ffi::c_void;
     let enabled: i32 = 1;
-    // COLORREF is 0x00BBGGRR for #0A0E14 -> 0x00140E0A
-    let caption_color: u32 = 0x0014_0E0A;
+    // COLORREF is 0x00BBGGRR for #090B0E -> 0x000E0B09
+    let caption_color: u32 = 0x000E_0B09;
     unsafe {
         let _ = DwmSetWindowAttribute(
             hwnd,
@@ -141,7 +144,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let proxy = event_loop.create_proxy();
 
     let mut wb = WindowBuilder::new()
-        .with_title("PROJECT LEONI v3.7.1")
+        .with_title("PROJECT LEONI v4.0.0")
         .with_inner_size(LogicalSize::new(1260.0, 800.0))
         .with_min_inner_size(LogicalSize::new(420.0, 560.0));
 
@@ -244,7 +247,7 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
     let _ = std::fs::create_dir_all(&paths.webview2_data_dir);
     let mut web_context = WebContext::new(Some(paths.webview2_data_dir.clone()));
     let webview = WebViewBuilder::new_with_web_context(&mut web_context)
-        .with_background_color((10, 14, 20, 255))
+        .with_background_color((9, 11, 14, 255))
         .with_custom_protocol("leoni".to_string(), move |_webview_id, request| {
             let uri_path = request.uri().path();
             let (status, mime, body) = match static_asset(uri_path) {
@@ -274,7 +277,16 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
                 let payload = parsed.get("payload").cloned().unwrap_or_else(|| json!({}));
 
                 let reply = match dispatch_rpc(action, &payload, &paths_t, &hw_t, &runner_t, sink_t, true) {
-                    Ok(data) => json!({ "id": id, "data": data }),
+                    Ok(data) => {
+                        if data.get("should_exit").and_then(Value::as_bool) == Some(true) {
+                            let proxy_exit = proxy_t.clone();
+                            thread::spawn(move || {
+                                thread::sleep(std::time::Duration::from_millis(450));
+                                let _ = proxy_exit.send_event(AppEvent::Quit);
+                            });
+                        }
+                        json!({ "id": id, "data": data })
+                    }
                     Err(err) => json!({ "id": id, "error": err }),
                 };
                 if let Ok(encoded) = serde_json::to_string(&reply) {
@@ -299,6 +311,9 @@ fn run_gui(paths: LeoniPaths, hw: HardwareProfile) -> Result<(), String> {
                 if log_epoch_loop.load(Ordering::Acquire) == epoch {
                     let _ = webview.evaluate_script(&script);
                 }
+            }
+            Event::UserEvent(AppEvent::Quit) => {
+                *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -346,7 +361,7 @@ fn main() -> ExitCode {
             "--help" | "-h" => {
                 #[cfg(windows)]
                 attach_parent_console_if_present();
-                println!("PROJECT LEONI v3.7.1 - Native Desktop Launcher");
+                println!("PROJECT LEONI v4.0.0 - Native Desktop Launcher");
                 println!("  LEONI.exe                       Open native launcher window");
                 println!("  LEONI.exe --launch <preset>     Launch directly using a preset");
                 println!("  LEONI.exe --preview-server <p>  Serve UI locally on 127.0.0.1:<p>");

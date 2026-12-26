@@ -5,9 +5,11 @@ installer/output/
 # Machine-specific user configuration (contains local game executable path)
 leoni-config.json
 
-# Runtime logs, caches, and WebView2 local profiles
+# Runtime logs, dumps, caches, user mods, and WebView2 local profiles
 logs/
+mods/
 anr/*.log
+*.dmp
 LEONI.exe.WebView2/
 .leoni-home/
 

@@ -90,8 +90,11 @@ pub fn dispatch_rpc(
             let vram_fit = core::evaluate_vram_fit(&cfg, hw, paths);
             let pc_setup = hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir);
             let last_crash = core::analyze_last_crash(paths, hw);
+            let mods = crate::mods::list_mods(&cfg, paths);
             Ok(json!({
+                "app_version": crate::updater::CURRENT_VERSION,
                 "config": cfg,
+                "defaults": LeoniConfig::defaults(paths),
                 "hardware": hw,
                 "active_engine": active_engine_json(&cfg, hw),
                 "fallback_available": paths.fallback_runtime_exe.is_file(),
@@ -101,6 +104,7 @@ pub fn dispatch_rpc(
                 "vram_fit": vram_fit,
                 "pc_setup": pc_setup,
                 "last_crash": last_crash,
+                "mods": mods,
                 "command_preview": command,
                 "runner_state": runner.state().as_str(),
             }))
@@ -266,6 +270,118 @@ pub fn dispatch_rpc(
                 crate::runner::open_folder(&paths.saves_dir())?;
             }
             Ok(json!({ "path": paths.saves_dir().to_string_lossy() }))
+        }
+        "check_updates" => {
+            let repo = payload
+                .get("repo")
+                .and_then(Value::as_str)
+                .map(ToString::to_string)
+                .unwrap_or_else(|| LeoniConfig::load(paths).update_repo);
+            let info = crate::updater::check_for_updates(&repo)?;
+            Ok(json!(info))
+        }
+        "install_update" => {
+            if runner.state() != crate::runner::RunnerState::Idle {
+                return Err("Stop the running game or shader pre-warm before installing an update.".to_string());
+            }
+            let url = payload
+                .get("download_url")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let asset_name = payload
+                .get("asset_name")
+                .and_then(Value::as_str)
+                .unwrap_or("PROJECT-LEONI-Update.exe");
+            let expected_size = payload
+                .get("asset_size")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            sink(UiEvent::Log(format!("Updater: Downloading {asset_name} from GitHub Releases...")));
+            let res = crate::updater::download_and_install_update(
+                url,
+                asset_name,
+                expected_size,
+                paths,
+                !allow_dialogs,
+            )?;
+            sink(UiEvent::Log(format!("Updater: {}", res.message)));
+            Ok(json!(res))
+        }
+        "open_url" => {
+            let url = payload
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if allow_dialogs {
+                crate::updater::open_url_in_browser(url)?;
+            }
+            Ok(json!({ "ok": true }))
+        }
+        "list_mods" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            Ok(json!(crate::mods::list_mods(&cfg, paths)))
+        }
+        "toggle_mod" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let mod_path = payload
+                .get("path")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing mod path.".to_string())?;
+            let enabled = payload
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| "Missing enabled state.".to_string())?;
+            let list = crate::mods::toggle_mod(mod_path, enabled, &cfg, paths)?;
+            Ok(json!(list))
+        }
+        "remove_mod" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let mod_path = payload
+                .get("path")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing mod path.".to_string())?;
+            let list = crate::mods::remove_mod(mod_path, &cfg, paths)?;
+            Ok(json!(list))
+        }
+        "add_mods" => {
+            if !allow_dialogs {
+                return Ok(json!({ "installed": 0 }));
+            }
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let picked = rfd::FileDialog::new()
+                .set_title("Select .dll, .asi, or .zip mod files")
+                .add_filter("LEONI Mods (*.dll, *.asi, *.zip)", &["dll", "asi", "zip"])
+                .pick_files();
+            let Some(files) = picked else {
+                return Ok(json!({ "installed": 0, "mods": crate::mods::list_mods(&cfg, paths) }));
+            };
+            let (installed, list) = crate::mods::install_mod_files(&files, &cfg, paths)?;
+            sink(UiEvent::Log(format!("Mods: Installed {installed} mod file(s) into {}.", list.mods_dir)));
+            Ok(json!({ "installed": installed, "mods": list }))
+        }
+        "open_mods" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let dir = crate::mods::resolve_mods_dir(&cfg, paths);
+            let _ = std::fs::create_dir_all(&dir);
+            if allow_dialogs {
+                crate::runner::open_folder(&dir)?;
+            }
+            Ok(json!({ "path": dir.to_string_lossy() }))
         }
         "browse_path" => {
             if !allow_dialogs {

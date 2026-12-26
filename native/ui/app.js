@@ -3,6 +3,7 @@
 
   const state = {
     config: null,
+    defaults: null,
     hardware: null,
     activeEngine: null,
     fallbackAvailable: false,
@@ -17,9 +18,205 @@
     commandPreview: "",
     activeTab: "play",
     presetFilter: "all",
-    runnerState: "idle", // idle | running | warming | stopping
+    runnerState: "idle",
     logs: [],
     busy: false,
+    lastActiveFgMode: "anr",
+    searchIndex: [],
+    searchSelectedIdx: 0,
+    appVersion: "4.0.0",
+    updateInfo: null,
+    updateBusy: false,
+    updateDismissedTag: "",
+    modsData: null,
+  };
+
+  const RAGE_FIELDS = [
+    "rage_rt_directional_shadows",
+    "rage_rt_local_shadows",
+    "rage_rt_lod_light_shadows",
+    "rage_rt_dynamic_shadows",
+    "rage_bvh_quality",
+    "rage_directional_shadow_quality",
+    "rage_local_shadow_quality",
+    "rage_shadow_soft_shadows",
+    "rage_shadow_grass_shadows",
+    "rage_shadow_long_shadows",
+    "rage_shadow_particle_shadows",
+    "rage_directional_screen_space_shadow_quality",
+    "rage_global_illumination_quality",
+    "rage_lighting_quality",
+    "rage_reflection_quality",
+    "rage_mirror_quality",
+    "rage_volumetrics_quality",
+    "rage_water_quality",
+    "rage_water_reflection_ssr",
+    "rage_lod_scale",
+    "rage_grass_lod",
+    "rage_small_cull_threshold",
+    "rage_tree_quality",
+    "rage_tessellation",
+    "rage_particle_quality",
+    "rage_decal_quality",
+    "rage_hair_simulation_quality",
+    "rage_vrs_enabled",
+  ];
+
+  const SECTION_RESET_FIELDS = {
+    display: [
+      "console",
+      "resolution",
+      "display_mode",
+      "ultrawide",
+      "fps_cap",
+      "tearing",
+      "vsync",
+      "upscaler",
+      "scaling_mode",
+      "upscaler_mode",
+      "fsr_version",
+      "sharpening",
+      "upscaler_sharpener",
+      "taa",
+      "rt_mode",
+      "graphics_preset",
+      "hdr",
+      "hdr_peak_brightness",
+      "hdr_black_level",
+      "hdr_brightness",
+      "hdr_paper_white",
+      "gamma",
+      "ray_reconstruction",
+      "ray_reconstruction_opt_out",
+      "neural_rendering",
+      "neural_rendering_scale",
+      "dlss_preset",
+      "dlss_int8",
+      "dlss_keep_sr",
+      "perf_overlay",
+      "perf_overlay_mode",
+      "panel_scale",
+      "panel_position",
+      "menu_scale",
+      "overlay_opacity",
+      "overlay_theme",
+      "perf_alerts",
+      "hide_pipeline_banner",
+      "skip_intro",
+      "game_language",
+    ],
+    world: [
+      "first_person",
+      "first_person_fov",
+      "draw_scale",
+      "crowd_density",
+      "traffic_density",
+      "motion_blur",
+      "motion_blur_limit",
+      "motion_blur_scale",
+      "depth_of_field",
+      "vignette",
+      "aim_vignette",
+      "dark_edges",
+      "heat_haze",
+      "rain_fix",
+      "ultimate_edition",
+      "bonus_content_pack",
+      ...RAGE_FIELDS,
+    ],
+    fg: [
+      "frame_gen_mode",
+      "fg_multiplier",
+      "anr_path",
+      "anr_scene_cut",
+      "use_mfg_unlocker",
+      "dlss_int8_fg",
+      "antilag2",
+      "reflex_mode",
+      "sl_reflex_sleep",
+      "reflex_cpu_sleep",
+      "frame_warp",
+      "frame_warp_reach",
+      "frame_warp_with_fg",
+      "even_pacing",
+      "frame_catch_up",
+    ],
+    tuning: [
+      "engine_mode",
+      "adaptive_city_cull",
+      "subrender_workers",
+      "cpu_cores",
+      "defer_lists",
+      "submit_ahead",
+      "async_close",
+      "defer_close",
+      "process_priority",
+      "texture_detail",
+      "mip_bias",
+      "kept_mips_mb",
+      "stream_budget_mb",
+      "card_budget_mb",
+      "dstorage_staging_mb",
+      "dstorage_cache_gb",
+      "dstorage_store_zlib",
+      "dstorage_workers",
+      "tex_drain_budget_ms",
+      "tex_drain_frame_budget_ms",
+      "audio_async",
+      "audio_buffer_ms",
+      "audio_mmcss",
+      "audio_lock",
+      "controls_mode",
+      "left_stick_sensitivity",
+      "left_stick_curve",
+      "right_stick_sensitivity",
+      "right_stick_curve",
+      "ds_input",
+      "ds_triggers",
+      "ds_trigger_strength",
+      "ds_haptics",
+      "ds_lightbar",
+      "amd_geom_fast_fp",
+      "amd_safe_hw_fp",
+      "rt_rehydrate_fast_trace",
+      "prepare_mode",
+      "async_compute",
+      "lazy_pipelines",
+      "pipeline_wait_ms",
+      "keep_drawn_pipelines",
+      "keep_world_load",
+      "wait_spin_us",
+      "copy_memo",
+      "texture_at_cache",
+      "dedicated_present_queue",
+      "release_held",
+      "view_mirror",
+      "scoped_barriers",
+      "batch_detile",
+      "residency_priority",
+      "adaptive_mip_limits",
+      "copy_slab_reuse",
+      "lighting_split",
+      "p11_split",
+      "instance_list_guard",
+      "pingpong_exchange",
+      "weather_fix",
+      "disable_native_mods",
+      "gpu_crash_diagnostics",
+    ],
+    paths: [
+      "game_exe",
+      "anr_dir",
+      "fsr_dir",
+      "dlss_dir",
+      "xess_dir",
+      "mods_dir",
+      "custom_env",
+      "extra_switches",
+      "auto_check_updates",
+      "auto_update",
+      "update_repo",
+    ],
   };
 
   function resolvedEngineId() {
@@ -28,59 +225,19 @@
       .toLowerCase();
     if (
       [
-        "fallback_359",
-        "fallback-359",
-        "fallback359",
-        "v359",
-        "v3.5.9",
-        "3.5.9",
-        "359",
-        "fallback_358",
-        "fallback-358",
-        "fallback358",
-        "v358",
-        "v3.5.8",
-        "3.5.8",
-        "358",
-        "fallback_353",
-        "fallback-353",
-        "fallback353",
-        "v353",
-        "v3.5.3",
-        "3.5.3",
-        "353",
-        "fallback_345",
-        "fallback-345",
-        "fallback345",
-        "v345",
-        "v3.4.5",
-        "3.4.5",
-        "345",
-        "fallback_344",
-        "fallback-344",
-        "fallback344",
-        "v344",
-        "v3.4.4",
-        "3.4.4",
-        "344",
+        "fallback_359", "fallback-359", "fallback359", "v359", "v3.5.9", "3.5.9", "359",
+        "fallback_358", "fallback-358", "fallback358", "v358", "v3.5.8", "3.5.8", "358",
+        "fallback_353", "fallback-353", "fallback353", "v353", "v3.5.3", "3.5.3", "353",
+        "fallback_345", "fallback-345", "fallback345", "v345", "v3.4.5", "3.4.5", "345",
+        "fallback_344", "fallback-344", "fallback344", "v344", "v3.4.4", "3.4.4", "344",
       ].includes(mode)
     ) {
       return "fallback_359";
     }
     if (
       [
-        "fallback",
-        "fallback_360",
-        "fallback-360",
-        "fallback360",
-        "v360",
-        "v3.6.0",
-        "3.6.0",
-        "360",
-        "amd",
-        "legacy",
-        "legacy-amd",
-        "legacy_amd",
+        "fallback", "fallback_360", "fallback-360", "fallback360", "v360", "v3.6.0",
+        "3.6.0", "360", "amd", "legacy", "legacy-amd", "legacy_amd",
       ].includes(mode)
     ) {
       return "fallback";
@@ -117,7 +274,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v3.7.1",
+      version: "LEONI Unified v4.0.0",
       binary: "leoni-unified.exe",
     };
   }
@@ -184,16 +341,12 @@
     el.className = `toast ${level === "ok" ? "is-ok" : level === "err" ? "is-err" : ""}`;
     el.textContent = message;
     region.appendChild(el);
-    setTimeout(() => {
-      el.remove();
-    }, 3200);
+    setTimeout(() => el.remove(), 3200);
   }
 
   function appendLog(line) {
     state.logs.push(line);
-    if (state.logs.length > 600) {
-      state.logs.splice(0, state.logs.length - 600);
-    }
+    if (state.logs.length > 600) state.logs.splice(0, state.logs.length - 600);
     renderLogs();
   }
 
@@ -202,9 +355,7 @@
     for (let i = 0; i < lines.length; i++) {
       if (typeof lines[i] === "string") state.logs.push(lines[i]);
     }
-    if (state.logs.length > 600) {
-      state.logs.splice(0, state.logs.length - 600);
-    }
+    if (state.logs.length > 600) state.logs.splice(0, state.logs.length - 600);
     renderLogs();
   }
 
@@ -213,7 +364,10 @@
     const outEl = $("#log-output");
     const countEl = $("#console-line-count");
     const bodyEl = $("#console-body");
-    countEl.textContent = `${state.logs.length} ${state.logs.length === 1 ? "line" : "lines"}`;
+    if (countEl) {
+      countEl.textContent = `${state.logs.length} ${state.logs.length === 1 ? "line" : "lines"}`;
+    }
+    if (!emptyEl || !outEl) return;
     if (state.logs.length === 0) {
       emptyEl.hidden = false;
       outEl.hidden = true;
@@ -223,7 +377,7 @@
     emptyEl.hidden = true;
     outEl.hidden = false;
     outEl.textContent = state.logs.join("\n");
-    bodyEl.scrollTop = bodyEl.scrollHeight;
+    if (bodyEl) bodyEl.scrollTop = bodyEl.scrollHeight;
   }
 
   function fitResolutionToMonitor(monW, monH) {
@@ -249,10 +403,7 @@
       if (w <= monW && h <= monH) {
         const diff = Math.abs(w / h - monAspect);
         const area = w * h;
-        if (
-          !best ||
-          (Math.abs(diff - best.diff) > 0.12 ? diff < best.diff : area > best.area)
-        ) {
+        if (!best || (Math.abs(diff - best.diff) > 0.12 ? diff < best.diff : area > best.area)) {
           best = { label, diff, area };
         }
       }
@@ -284,19 +435,13 @@
       dims = resMap[cfg.resolution] || cfg.resolution || "1920x1080";
     }
     let effUpscaler = "off";
-    if (cfg.upscaler === "dlss") {
-      effUpscaler = "dlss";
-    } else if (cfg.upscaler === "xess") {
-      effUpscaler = "xess";
-    } else if (cfg.upscaler === "fsr") {
-      effUpscaler = "fsr";
-    } else if (cfg.frame_gen_mode === "dlss") {
-      effUpscaler = "dlss";
-    } else if (cfg.frame_gen_mode === "xess") {
-      effUpscaler = "xess";
-    } else if (cfg.frame_gen_mode !== "off") {
-      effUpscaler = "fsr";
-    }
+    if (cfg.upscaler === "dlss") effUpscaler = "dlss";
+    else if (cfg.upscaler === "xess") effUpscaler = "xess";
+    else if (cfg.upscaler === "fsr") effUpscaler = "fsr";
+    else if (cfg.frame_gen_mode === "dlss") effUpscaler = "dlss";
+    else if (cfg.frame_gen_mode === "xess") effUpscaler = "xess";
+    else if (cfg.frame_gen_mode !== "off") effUpscaler = "fsr";
+
     const hasFsr4 =
       state.hardware &&
       state.hardware.gpu_vendor === "amd" &&
@@ -311,6 +456,7 @@
             : cfg.fsr_version === "4" || hasFsr4
               ? "FSR 4"
               : "FSR 3.1";
+
     let scaleLabel;
     if (effUpscaler === "off") {
       scaleLabel = `${cfg.scaling_mode} Native`;
@@ -328,10 +474,7 @@
       scaleLabel = `${upTag} Perf (0.50x)`;
     }
 
-    let rtLabel = "Full RT";
-    if (cfg.rt_mode === "off") {
-      rtLabel = "RT Off";
-    }
+    let rtLabel = cfg.rt_mode === "off" ? "RT Off" : "Full RT";
     const gfxLabels = {
       default_lod: "Default LOD",
       cpu_boost: "CPU Boost",
@@ -356,7 +499,10 @@
       fgLabel = "AMD FSR FG 2X";
     } else if (cfg.frame_gen_mode === "xess") {
       fgLabel = `XeSS FG ${Math.min(4, Math.max(2, Number(cfg.fg_multiplier) || 2))}X`;
+    } else if (cfg.frame_gen_mode === "mvfg") {
+      fgLabel = `MVFG ${Math.min(4, Math.max(2, Number(cfg.fg_multiplier) || 2))}X`;
     }
+
     const tags = [];
     if (cfg.hdr) tags.push("HDR10");
     if (cfg.ultrawide) tags.push("Ultrawide");
@@ -367,12 +513,8 @@
   function renderHardware() {
     const hw = state.hardware;
     const eng = engineMeta(resolvedEngineId());
-    const badge = $("#engine-badge");
-    const badgeText = $("#engine-badge-text");
-    if (badge && badgeText) {
-      badge.dataset.engine = eng.id;
-      badgeText.textContent = eng.version;
-    }
+    const dockEngine = $("#dock-engine-line");
+    if (dockEngine) dockEngine.textContent = eng.version;
 
     const heroHw = $("#hero-hw-line");
     const routingNote = $("#engine-routing-note");
@@ -386,63 +528,35 @@
     }
     if (routingNote) {
       if (mode === "auto") {
-        routingNote.textContent = `Auto detected ${hw.gpu_name} -> running ${eng.version} (${eng.binary}).`;
+        routingNote.textContent = `Auto detected ${hw.gpu_name} -> ${eng.version} (${eng.binary}).`;
       } else {
         const rec = engineMeta(hw.recommended_engine || "unified").name;
-        routingNote.textContent = `Manual override active: ${eng.version} (recommended for your GPU: ${rec}).`;
+        routingNote.textContent = `Manual override active: ${eng.version} (recommended: ${rec}).`;
       }
     }
 
-    const gpuNameEl = $("#hw-gpu-name");
-    const gpuSubEl = $("#hw-gpu-sub");
-    const cpuNameEl = $("#hw-cpu-name");
-    const cpuSubEl = $("#hw-cpu-sub");
-    const ramDispEl = $("#hw-ram-display");
-    const dispSubEl = $("#hw-display-sub");
-    const engNameEl = $("#hw-engine-name");
-    const gpuPrefEl = $("#hw-gpu-pref");
-    if (gpuNameEl) gpuNameEl.textContent = hw.gpu_name || "Unknown GPU";
-    if (gpuSubEl) {
-      gpuSubEl.textContent = hw.device_tier_label
+    const setText = (sel, text) => {
+      const el = $(sel);
+      if (el) el.textContent = text;
+    };
+    setText("#hw-gpu-name", hw.gpu_name || "Unknown GPU");
+    setText(
+      "#hw-gpu-sub",
+      hw.device_tier_label
         ? `${vramGb} GB VRAM · ${hw.device_tier_label}`
-        : `${vramGb} GB VRAM (${hw.gpu_tier || "auto"} tier)`;
-    }
-    if (cpuNameEl) cpuNameEl.textContent = hw.cpu_name || "Unknown CPU";
-    if (cpuSubEl) cpuSubEl.textContent = `${hw.cpu_physical_cores} cores / ${hw.cpu_logical_threads} threads`;
-    if (ramDispEl) ramDispEl.textContent = `${ramGb} GB System RAM`;
-    if (dispSubEl) dispSubEl.textContent = `${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`;
-    if (engNameEl) engNameEl.textContent = eng.version;
-    if (gpuPrefEl) {
-      gpuPrefEl.textContent = hw.high_perf_gpu_registered
-        ? "Windows GPU: High Performance (auto-set)"
-        : "Windows GPU: Standard";
-    }
-
-    const playGpu = $("#play-hw-gpu");
-    const playCpu = $("#play-hw-cpu");
-    const playRam = $("#play-hw-ram");
-    const playDisp = $("#play-hw-display");
-    if (playGpu) {
-      const text = `${hw.gpu_name || "Unknown GPU"} (${vramGb} GB)`;
-      playGpu.textContent = text;
-      playGpu.title = text;
-    }
-    if (playCpu) {
-      const cpuClean = (hw.cpu_name || "Unknown CPU").replace(/\s+Processor$/i, "");
-      const text = `${cpuClean} (${hw.cpu_physical_cores}C/${hw.cpu_logical_threads}T)`;
-      playCpu.textContent = text;
-      playCpu.title = text;
-    }
-    if (playRam) {
-      const text = `${ramGb} GB RAM`;
-      playRam.textContent = text;
-      playRam.title = text;
-    }
-    if (playDisp) {
-      const text = `${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`;
-      playDisp.textContent = text;
-      playDisp.title = text;
-    }
+        : `${vramGb} GB VRAM (${hw.gpu_tier || "auto"} tier)`
+    );
+    setText("#hw-cpu-name", hw.cpu_name || "Unknown CPU");
+    setText("#hw-cpu-sub", `${hw.cpu_physical_cores} cores / ${hw.cpu_logical_threads} threads`);
+    setText("#hw-ram-display", `${ramGb} GB System RAM`);
+    setText("#hw-display-sub", `${hw.monitor_width}x${hw.monitor_height} @ ${hw.monitor_hz} Hz`);
+    setText("#hw-engine-name", eng.version);
+    setText(
+      "#hw-gpu-pref",
+      hw.high_perf_gpu_registered
+        ? "Windows GPU preference: High Performance"
+        : "Windows GPU preference: Standard"
+    );
   }
 
   function updateDirtyIndicator() {
@@ -450,21 +564,22 @@
     const isDirty = JSON.stringify(state.config) !== state.savedSnapshot;
     const badge = $("#unsaved-indicator");
     const saveBtn = $("#btn-save");
-    badge.hidden = !isDirty;
-    saveBtn.classList.toggle("is-dirty", isDirty);
-    $("#btn-save-label").textContent = isDirty ? "Save Changes" : "Save Config";
+    const label = $("#btn-save-label");
+    if (badge) badge.hidden = !isDirty;
+    if (saveBtn) saveBtn.classList.toggle("is-dirty", isDirty);
+    if (label) label.textContent = isDirty ? "Save Changes" : "Save Config";
   }
 
   function renderReadout() {
     if (!state.config) return;
     const cfg = state.config;
     const { consoleLabel, dims, scaleLabel, rtLabel, fgLabel } = formatActiveMode(cfg);
-    $("#readout-console").textContent = consoleLabel;
-    $("#readout-res").textContent = dims;
     const activePreset = state.presets.find((p) => p.key === cfg.preset);
     const heroTitle = $("#hero-title");
     if (heroTitle) {
-      heroTitle.textContent = activePreset ? activePreset.title : `${consoleLabel} · ${dims}`;
+      heroTitle.textContent = activePreset
+        ? `${consoleLabel} · ${activePreset.title}`
+        : `${consoleLabel} · ${dims}`;
     }
     const summaryEl = $("#readout-summary");
     if (summaryEl) {
@@ -476,19 +591,82 @@
         summaryEl.textContent = "";
       }
     }
-    $("#spec-scale").textContent = scaleLabel;
-    const specRt = $("#spec-rt");
-    if (specRt) specRt.textContent = rtLabel;
-    $("#spec-fg").textContent = fgLabel;
-    $("#spec-fps").textContent = `${cfg.fps_cap} FPS`;
+    const setText = (sel, text) => {
+      const el = $(sel);
+      if (el) el.textContent = text;
+    };
+    setText("#spec-scale", scaleLabel);
+    setText("#spec-rt", rtLabel);
+    setText("#spec-fg", fgLabel);
+    setText("#spec-fps", `${cfg.fps_cap} FPS`);
+
+    // Sync the 4 Play Quick Controls
+    const qRt = $("#quick-rt");
+    const qRtSub = $("#quick-rt-sub");
+    if (qRt) qRt.checked = cfg.rt_mode !== "off";
+    if (qRtSub) qRtSub.textContent = cfg.rt_mode === "off" ? "Off (Experimental)" : "Full Hardware RT";
+
+    const qFg = $("#quick-fg");
+    const qFgSub = $("#quick-fg-sub");
+    if (cfg.frame_gen_mode && cfg.frame_gen_mode !== "off") {
+      state.lastActiveFgMode = cfg.frame_gen_mode;
+    }
+    if (qFg) qFg.checked = cfg.frame_gen_mode !== "off";
+    if (qFgSub) qFgSub.textContent = fgLabel;
+
+    const qCull = $("#quick-cull");
+    const qCullSub = $("#quick-cull-sub");
+    if (qCull) qCull.checked = Boolean(cfg.adaptive_city_cull);
+    if (qCullSub) qCullSub.textContent = cfg.adaptive_city_cull ? "On (Dynamic dense-city LOD)" : "Off (Native fixed LOD)";
+
+    const qOverlay = $("#quick-overlay");
+    const qOverlaySub = $("#quick-overlay-sub");
+    if (qOverlay) qOverlay.checked = cfg.perf_overlay_mode !== "off";
+    if (qOverlaySub) {
+      qOverlaySub.textContent =
+        cfg.perf_overlay_mode === "off"
+          ? "Hidden (F9 toggles in-game)"
+          : cfg.perf_overlay_mode === "compact"
+            ? "Compact FPS bar"
+            : "Full F9 telemetry";
+    }
+  }
+
+  function updateAccordionBadges() {
+    if (!state.config) return;
+    const rageCount = RAGE_FIELDS.filter(
+      (k) => state.config[k] && state.config[k] !== "default"
+    ).length;
+    const rageBadge = $("#rage-active-badge");
+    if (rageBadge) {
+      rageBadge.hidden = rageCount === 0;
+      rageBadge.textContent = `${rageCount} override${rageCount === 1 ? "" : "s"}`;
+    }
+
+    const customLines = String(state.config.custom_env || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#") && !l.startsWith(";") && l.includes("=")).length;
+    const extraCount = String(state.config.extra_switches || "")
+      .split(/[;\r\n]+/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#") && l.includes("=")).length;
+    const totalEnv = customLines + extraCount;
+    const envBadge = $("#custom-env-badge");
+    if (envBadge) {
+      envBadge.hidden = totalEnv === 0;
+      envBadge.textContent = `${totalEnv} active`;
+    }
   }
 
   function renderPresets() {
     const container = $("#preset-list");
+    if (!container) return;
     container.innerHTML = "";
     const filtered = state.presets.filter((p) => {
       if (state.presetFilter === "all") return true;
       if (state.presetFilter === "recommended") return p.fit === "recommended";
+      if (state.presetFilter === "ps5-pro") return p.console_tag === "PS5 Pro";
       if (state.presetFilter === "series-x") return p.console_tag === "Series X";
       if (state.presetFilter === "series-s") return p.console_tag === "Series S";
       return true;
@@ -510,7 +688,6 @@
       btn.setAttribute("role", "radio");
       btn.setAttribute("aria-checked", active ? "true" : "false");
       btn.dataset.preset = p.key;
-      btn.dataset.fit = p.fit || "good";
 
       const top = document.createElement("div");
       top.className = "preset-row-top";
@@ -550,25 +727,6 @@
       }
 
       btn.addEventListener("click", () => applyPreset(p.key));
-      btn.addEventListener("keydown", (e) => {
-        const items = $$(".preset-item", container);
-        const curIdx = items.indexOf(btn);
-        if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-          e.preventDefault();
-          const next = items[(curIdx + 1) % items.length];
-          if (next) {
-            next.focus();
-            next.click();
-          }
-        } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-          e.preventDefault();
-          const prev = items[(curIdx - 1 + items.length) % items.length];
-          if (prev) {
-            prev.focus();
-            prev.click();
-          }
-        }
-      });
       container.appendChild(btn);
     });
   }
@@ -582,9 +740,9 @@
     const alertBody = $("#readiness-alert-body");
 
     if (!Array.isArray(state.health) || state.health.length === 0) {
-      list.innerHTML = '<div class="state-placeholder">Unable to inspect environment files. Click Re-Check Files to retry.</div>';
-      pill.dataset.state = "warn";
-      pillText.textContent = "Check unavailable";
+      if (list) list.innerHTML = '<div class="state-placeholder">Unable to inspect environment files. Click Re-Check Files to retry.</div>';
+      if (pill) pill.dataset.state = "warn";
+      if (pillText) pillText.textContent = "Check unavailable";
       return;
     }
 
@@ -593,14 +751,16 @@
     const okCount = total - missing.length;
 
     if (missing.length === 0) {
-      pill.dataset.state = "ok";
-      pillText.textContent = `${okCount}/${total} checks ready`;
-      tabCount.hidden = true;
+      if (pill) pill.dataset.state = "ok";
+      if (pillText) pillText.textContent = `${okCount}/${total} OK`;
+      if (tabCount) tabCount.hidden = true;
     } else {
-      pill.dataset.state = "warn";
-      pillText.textContent = `${missing.length} ${missing.length === 1 ? "issue" : "issues"} found`;
-      tabCount.hidden = false;
-      tabCount.textContent = String(missing.length);
+      if (pill) pill.dataset.state = "warn";
+      if (pillText) pillText.textContent = `${missing.length} issue${missing.length === 1 ? "" : "s"}`;
+      if (tabCount) {
+        tabCount.hidden = false;
+        tabCount.textContent = String(missing.length);
+      }
     }
 
     const critical = missing.filter(
@@ -609,13 +769,16 @@
         m.name === "Title executable" ||
         m.name === "DXR shader replacements"
     );
-    if (critical.length > 0) {
-      alertBox.hidden = false;
-      alertBody.textContent = `Missing: ${critical.map((c) => c.name).join(", ")}.`;
-    } else {
-      alertBox.hidden = true;
+    if (alertBox && alertBody) {
+      if (critical.length > 0) {
+        alertBox.hidden = false;
+        alertBody.textContent = `Missing: ${critical.map((c) => c.name).join(", ")}.`;
+      } else {
+        alertBox.hidden = true;
+      }
     }
 
+    if (!list) return;
     list.innerHTML = "";
     state.health.forEach((h) => {
       const row = document.createElement("div");
@@ -640,7 +803,7 @@
 
   function renderCommandPreview() {
     const el = $("#command-preview");
-    el.textContent = state.commandPreview || "Command preview unavailable.";
+    if (el) el.textContent = state.commandPreview || "Command preview unavailable.";
   }
 
   function renderVramFit() {
@@ -661,21 +824,15 @@
     const obsPill = $("#vram-observed-pill");
     if (obsPill) {
       const obs = fit.observed_vram;
-      if (
-        obs &&
-        typeof obs.peak_used_gb === "number" &&
-        typeof obs.median_budget_gb === "number" &&
-        obs.median_budget_gb > 0
-      ) {
+      if (obs && typeof obs.peak_used_gb === "number" && typeof obs.median_budget_gb === "number" && obs.median_budget_gb > 0) {
         obsPill.hidden = false;
         obsPill.dataset.pressure = obs.pressure_seen ? "warn" : "ok";
-        obsPill.textContent = `Last Run: ${obs.peak_used_gb.toFixed(1)} / ${obs.median_budget_gb.toFixed(1)} GB peak`;
+        obsPill.textContent = `Last Run: ${obs.peak_used_gb.toFixed(1)} / ${obs.median_budget_gb.toFixed(1)} GB`;
         obsPill.title = obs.pressure_seen
           ? `Observed on ${obs.gpu} (${obs.windows} windows, memory pressure seen)`
-          : `Observed on ${obs.gpu} (${obs.windows} windows, no memory pressure)`;
+          : `Observed on ${obs.gpu} (${obs.windows} windows, steady residency)`;
       } else {
         obsPill.hidden = true;
-        obsPill.textContent = "";
       }
     }
     const usage = $("#vram-fit-usage");
@@ -689,9 +846,7 @@
       trimBtn.hidden = !fit.can_trim || Boolean(state.lastTrimUndo);
       trimBtn.title = fit.trim_summary || "";
     }
-    if (undoBtn) {
-      undoBtn.hidden = !state.lastTrimUndo;
-    }
+    if (undoBtn) undoBtn.hidden = !state.lastTrimUndo;
 
     const scale = Math.max(fit.estimated_gb || 1, fit.total_vram_gb || 1);
     const pct = (gb) => Math.max(0, Math.min(100, (100 * gb) / scale));
@@ -830,15 +985,12 @@
       row.append(badge, name, detail);
 
       if (chk.fix_label) {
-        const wrap = document.createElement("div");
-        wrap.className = "pc-fix-wrap";
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn-subtle btn-compact";
         btn.textContent = chk.fix_label;
         btn.addEventListener("click", () => applyPcSetupFix(chk.id, btn));
-        wrap.appendChild(btn);
-        row.appendChild(wrap);
+        row.appendChild(btn);
       }
 
       list.appendChild(row);
@@ -861,7 +1013,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = "Re-Check PC Setup";
+        btn.textContent = "Re-Check Setup";
       }
     }
   }
@@ -919,6 +1071,39 @@
     showToast("Restored settings from before VRAM trim.", "info");
   }
 
+  function resetSection(sectionKey) {
+    if (!state.config || !state.defaults) return;
+    const fields = SECTION_RESET_FIELDS[sectionKey];
+    if (!fields) return;
+    let changed = 0;
+    fields.forEach((f) => {
+      if (Object.prototype.hasOwnProperty.call(state.defaults, f)) {
+        if (state.config[f] !== state.defaults[f]) {
+          state.config[f] = state.defaults[f];
+          changed++;
+        }
+      }
+    });
+    if (changed === 0) {
+      showToast("Section is already at defaults.", "info");
+      return;
+    }
+    if (["display", "world", "fg"].includes(sectionKey)) {
+      state.config.preset = "custom";
+    }
+    state.lastTrimUndo = null;
+    syncFormFromConfig();
+    scheduleCommandRefresh();
+    const titles = {
+      display: "Display",
+      world: "World",
+      fg: "Frame Gen",
+      tuning: "Engine",
+      paths: "System",
+    };
+    showToast(`Reset ${titles[sectionKey] || sectionKey} settings to defaults (${changed} changed). Save to apply.`, "ok");
+  }
+
   function syncFormFromConfig() {
     const cfg = state.config;
     if (!cfg) return;
@@ -935,42 +1120,32 @@
       input.checked = Boolean(cfg[input.dataset.field]);
     });
 
-    const engineId = resolvedEngineId();
     const rtHint = $("#rt-mode-hint");
     if (rtHint) {
-      if (cfg.rt_mode === "off") {
-        rtHint.textContent = "Experimental: disabling RT can cause crashes or missing interior lighting. Use Full RT for stable play.";
-      } else {
-        rtHint.textContent = "Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).";
-      }
+      rtHint.textContent =
+        cfg.rt_mode === "off"
+          ? "Experimental: disabling RT can cause crashes or missing interior lighting."
+          : "Full console-exact Hardware RT (RTGI, reflections, and ray-traced shadows).";
     }
 
     const gfxHint = $("#graphics-preset-hint");
     if (gfxHint) {
-      if (cfg.graphics_preset === "default_lod") {
-        gfxHint.textContent = "Console Default quality with trimmed LOD only: keeps all shadows, RT, water, volumetrics, textures, and BVH untouched while lowering object/grass LOD (0.75x), small object culling (2), and distant vehicle LOD.";
-      } else if (cfg.graphics_preset === "cpu_boost") {
-        gfxHint.textContent = "Cuts heavy LODs, tessellation, water/hair simulation, BVH, and RT shadow cost while keeping textures and core lighting sharp.";
-      } else if (cfg.graphics_preset === "uq_smooth") {
-        gfxHint.textContent = "Tuned for FSR 4 Ultra Quality (0.77x) + Full Textures: cuts volumetrics, soft/screen-space shadows, SSRO, water reflections, and CPU LOD/BVH work.";
-      } else if (cfg.graphics_preset === "uq_balanced") {
-        gfxHint.textContent = "Midpoint between UQ Smooth and UQ High: Full textures, High sun shadows & BVH, water SSR, damage models, SSRO 2, and 0.75x LOD with Medium local/soft shadows, volumetrics, and water.";
-      } else if (cfg.graphics_preset === "uq_high") {
-        gfxHint.textContent = "Closest to Series X Default with lighter CPU and GPU load: keeps Full textures, High BVH, console Custom water and volumetrics, High shadows, mirrors, decals, and SSR while trimming LOD (0.75x), tessellation, hair, and water simulation.";
-      } else if (cfg.graphics_preset === "low") {
-        gfxHint.textContent = "Maximum GPU & CPU headroom: lowers shadows, volumetrics, water reflections (256x128), GI, and LOD distances.";
-      } else if (cfg.graphics_preset === "medium") {
-        gfxHint.textContent = "Balanced visuals and performance: medium shadows, volumetrics, water (512x256), and 0.75x LOD scale.";
-      } else if (cfg.graphics_preset === "high") {
-        gfxHint.textContent = "High fidelity within console limits: full LOD scale, high shadows, volumetrics, and 1024x512 water reflections.";
-      } else if (cfg.graphics_preset === "ultra") {
-        gfxHint.textContent = "Maximum internal quality tiers across shadows, GI, reflections, trees, and water.";
-      } else {
-        gfxHint.textContent = "Console defaults (no overrides written to [untested]).";
-      }
+      const hints = {
+        default_lod: "Console default quality with trimmed LOD only (0.75x object/grass LOD, small cull 2).",
+        cpu_boost: "Cuts heavy LODs, tessellation, water/hair simulation, BVH, and RT shadow cost.",
+        uq_smooth: "Tuned for FSR 4 Ultra Quality (0.77x) + Full Textures with reduced volumetrics and shadows.",
+        uq_balanced: "Balanced midpoint: Full textures, High sun shadows & BVH, Medium volumetrics and water.",
+        uq_high: "Closest to console default with lighter CPU/GPU load on LOD, tessellation, and hair.",
+        low: "Maximum GPU & CPU headroom across shadows, volumetrics, water, GI, and LOD.",
+        medium: "Balanced visuals and performance: medium shadows, volumetrics, water, and 0.75x LOD.",
+        high: "High fidelity within console limits: full LOD, high shadows, volumetrics, and water.",
+        ultra: "Maximum internal quality tiers across shadows, GI, reflections, trees, and water.",
+      };
+      gfxHint.textContent =
+        hints[cfg.graphics_preset] || "Console defaults (no overrides written to [untested]).";
     }
 
-    $$("input[data-field]:not(.switch-input), select[data-field]").forEach((el) => {
+    $$("input[data-field]:not(.switch-input), select[data-field], textarea[data-field]").forEach((el) => {
       const val = cfg[el.dataset.field];
       if (val !== undefined && val !== null) {
         el.value = String(val);
@@ -982,7 +1157,6 @@
     const dstorageCacheRange = $("#range-dstorage-cache-gb");
     if (dstorageCacheRange) dstorageCacheRange.value = String(cfg.dstorage_cache_gb || 0);
 
-    // First-person FOV slider + Game Default reset button
     const fpFovRange = $("#range-fp-fov");
     const fpFovBtn = $("#btn-fp-fov-default");
     const fpFovReadout = $("#fp-fov-readout");
@@ -1002,8 +1176,8 @@
       btn.setAttribute("aria-pressed", Number(btn.dataset.fps) === Number(cfg.fps_cap) ? "true" : "false");
     });
 
-    const isSeriesS = cfg.console === "series-s";
-    $("#resolution-hint").hidden = !isSeriesS;
+    const resHint = $("#resolution-hint");
+    if (resHint) resHint.hidden = cfg.console !== "series-s";
 
     const lowVramForPro = Boolean(
       state.hardware && state.hardware.gpu_vram_mb > 0 && state.hardware.gpu_vram_mb < 11776
@@ -1013,21 +1187,20 @@
       proBtn.title = lowVramForPro ? "Needs 12 GB VRAM" : "Series X + PS5 Pro detail overrides";
     }
     const proHint = $("#ps5-pro-vram-hint");
-    if (proHint) {
-      proHint.hidden = !(lowVramForPro && cfg.console === "ps5-pro");
-    }
+    if (proHint) proHint.hidden = !(lowVramForPro && cfg.console === "ps5-pro");
 
     const fgActive = cfg.frame_gen_mode !== "off";
     const upscalerFgHint = $("#upscaler-fg-hint");
-    if (upscalerFgHint) {
-      upscalerFgHint.hidden = !(fgActive && cfg.upscaler === "off");
-    }
+    if (upscalerFgHint) upscalerFgHint.hidden = !(fgActive && cfg.upscaler === "off");
+
     const fsrSub = $("#fsr-subsettings");
     const upscalerActive = cfg.upscaler === "dlss" || cfg.upscaler === "fsr" || cfg.upscaler === "xess";
-    fsrSub.classList.toggle("is-sub-disabled", !upscalerActive);
-    $$("button, select", fsrSub).forEach((el) => {
-      el.disabled = !upscalerActive;
-    });
+    if (fsrSub) {
+      fsrSub.classList.toggle("is-sub-disabled", !upscalerActive);
+      $$("button, select", fsrSub).forEach((el) => {
+        el.disabled = !upscalerActive;
+      });
+    }
     const rowFsrVer = $("#row-fsr-version");
     if (rowFsrVer) {
       const fsrVerEnabled = cfg.upscaler === "fsr";
@@ -1045,14 +1218,13 @@
       });
     }
 
-    // Gate NVIDIA RTX-only controls cleanly on AMD/Intel GPUs.
     const isNvidia = Boolean(state.hardware && state.hardware.gpu_vendor === "nvidia");
     const nvNotice = $("#nvidia-rtx-notice");
     if (nvNotice) nvNotice.hidden = isNvidia;
     $$('[data-nvidia-only="true"]').forEach((row) => {
       const nrSubLock = row.id === "row-nr-scale" && !cfg.neural_rendering;
       const fwSubLock =
-        (row.id === "row-frame-warp-reach" || row.querySelector("#toggle-frame-warp-fg")) &&
+        (row.id === "row-frame-warp-reach" || Boolean(row.querySelector("#toggle-frame-warp-fg"))) &&
         !cfg.frame_warp;
       const locked = !isNvidia || nrSubLock || fwSubLock;
       row.classList.toggle("is-row-disabled", locked);
@@ -1066,8 +1238,7 @@
       btn.disabled = titleScaleDisabled;
     });
 
-    const multBtns = $$("#group-fg-mult .seg-btn");
-    multBtns.forEach((btn) => {
+    $$("#group-fg-mult .seg-btn").forEach((btn) => {
       const m = Number(btn.dataset.value);
       btn.disabled =
         !fgActive ||
@@ -1077,12 +1248,13 @@
 
     const anrSub = $("#anr-subsettings");
     const anrActive = cfg.frame_gen_mode === "anr";
-    anrSub.classList.toggle("is-sub-disabled", !anrActive);
-    $$("select, input", anrSub).forEach((el) => {
-      el.disabled = !anrActive;
-    });
+    if (anrSub) {
+      anrSub.classList.toggle("is-sub-disabled", !anrActive);
+      $$("select, input", anrSub).forEach((el) => {
+        el.disabled = !anrActive;
+      });
+    }
 
-    // DualSense native controls disabled when SDL backend is selected
     const dsIsSdl = cfg.ds_input === "sdl";
     const dsSdlHint = $("#ds-sdl-hint");
     if (dsSdlHint) dsSdlHint.hidden = !dsIsSdl;
@@ -1099,8 +1271,7 @@
     if (rowDsStrength) rowDsStrength.classList.toggle("is-row-disabled", dsIsSdl || !cfg.ds_triggers);
     if (rowDsLightbar) rowDsLightbar.classList.toggle("is-row-disabled", dsIsSdl);
 
-    // Dynamically enable/disable rows and buttons gated to specific engines without overriding
-    // NVIDIA-only or parent sub-section locks.
+    const engineId = resolvedEngineId();
     $$(".setting-row[data-engine-only]").forEach((row) => {
       const allowed = String(row.dataset.engineOnly || "")
         .split(",")
@@ -1121,36 +1292,22 @@
         }
       });
     });
-    $$(".seg-btn[data-engine-only]").forEach((btn) => {
-      const allowed = String(btn.dataset.engineOnly || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const locked = allowed.length > 0 && !allowed.includes(engineId);
-      const parentLocked = Boolean(
-        btn.closest(".is-sub-disabled") ||
-          btn.closest(".is-row-disabled") ||
-          btn.closest(".is-engine-locked")
-      );
-      btn.disabled = locked || parentLocked;
-      btn.title = locked
-        ? `Available when ${allowed.map((id) => engineMeta(id).name).join(" or ")} is selected`
-        : "";
-    });
 
-    // Show Fallback v3.6.0 / v3.5.9 buttons whenever their binaries are present (or currently selected)
     const fallbackBtn = $("#btn-engine-fallback");
-    if (fallbackBtn) {
-      fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
-    }
+    if (fallbackBtn) fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
     const fallback359Btn = $("#btn-engine-fallback-359");
-    if (fallback359Btn) {
-      fallback359Btn.hidden = !state.fallback359Available && engineId !== "fallback_359";
+    if (fallback359Btn) fallback359Btn.hidden = !state.fallback359Available && engineId !== "fallback_359";
+
+    const toggleModsMaster = $("#toggle-mods-master");
+    if (toggleModsMaster) {
+      toggleModsMaster.checked = !cfg.disable_native_mods;
     }
 
     renderHardware();
     renderReadout();
     renderPresets();
+    renderMods();
+    updateAccordionBadges();
     updateDirtyIndicator();
   }
 
@@ -1164,10 +1321,10 @@
     const warmBtn = $("#btn-prewarm");
     const warmLabel = $("#btn-prewarm-label");
 
-    badge.dataset.state = nextState;
+    if (badge) badge.dataset.state = nextState;
 
     if (nextState === "stopping") {
-      badgeText.textContent = "Stopping";
+      if (badgeText) badgeText.textContent = "Stopping";
       launchBtn.classList.add("is-running");
       launchBtn.disabled = true;
       launchLabel.textContent = "Stopping...";
@@ -1175,7 +1332,7 @@
       warmBtn.disabled = true;
       warmLabel.textContent = "Pre-Warm Shaders";
     } else if (nextState === "running") {
-      badgeText.textContent = "Running";
+      if (badgeText) badgeText.textContent = "Running";
       launchBtn.classList.add("is-running");
       launchBtn.disabled = state.busy;
       launchLabel.textContent = "Stop Runtime";
@@ -1183,7 +1340,7 @@
       warmBtn.disabled = true;
       warmLabel.textContent = "Pre-Warm Shaders";
     } else if (nextState === "warming") {
-      badgeText.textContent = "Pre-Warming";
+      if (badgeText) badgeText.textContent = "Pre-Warming";
       launchBtn.classList.add("is-running");
       launchBtn.disabled = state.busy;
       launchLabel.textContent = "Stop Pre-Warm";
@@ -1191,7 +1348,7 @@
       warmBtn.disabled = true;
       warmLabel.textContent = "Warming Shaders...";
     } else {
-      badgeText.textContent = "Ready";
+      if (badgeText) badgeText.textContent = "Ready";
       launchBtn.classList.remove("is-running");
       launchBtn.disabled = state.busy;
       launchLabel.textContent = "Play";
@@ -1229,15 +1386,6 @@
         }
         if (res && res.active_engine) {
           state.activeEngine = res.active_engine;
-          const engineId = resolvedEngineId();
-          const fallbackBtn = $("#btn-engine-fallback");
-          if (fallbackBtn) {
-            fallbackBtn.hidden = !state.fallbackAvailable && engineId !== "fallback";
-          }
-          const fallback359Btn = $("#btn-engine-fallback-359");
-          if (fallback359Btn) {
-            fallback359Btn.hidden = !state.fallback359Available && engineId !== "fallback_359";
-          }
           renderHardware();
         }
         if (res && res.vram_fit) {
@@ -1255,91 +1403,32 @@
   }
 
   const PRESET_NEUTRAL_FIELDS = new Set([
-    "engine_mode",
-    "game_exe",
-    "anr_dir",
-    "fsr_dir",
-    "dlss_dir",
-    "xess_dir",
-    "display_mode",
-    "tearing",
-    "vsync",
-    "hdr",
-    "hdr_peak_brightness",
-    "hdr_black_level",
-    "hdr_brightness",
-    "hdr_paper_white",
-    "gamma",
-    "perf_alerts",
-    "taa",
-    "upscaler_sharpener",
-    "motion_blur",
-    "motion_blur_limit",
-    "motion_blur_scale",
-    "rain_fix",
-    "submit_ahead",
-    "defer_close",
-    "release_held",
-    "view_mirror",
-    "scoped_barriers",
-    "batch_detile",
-    "residency_priority",
-    "copy_slab_reuse",
-    "lighting_split",
-    "p11_split",
-    "instance_list_guard",
-    "async_close",
-    "dedicated_present_queue",
-    "cpu_cores",
-    "audio_mmcss",
-    "adaptive_mip_limits",
-    "dstorage_workers",
-    "dstorage_store_zlib",
-    "reflex_mode",
-    "sl_reflex_sleep",
-    "reflex_cpu_sleep",
-    "dlss_keep_sr",
-    "dlss_int8_fg",
-    "frame_catch_up",
-    "pingpong_exchange",
-    "ray_reconstruction_opt_out",
-    "frame_warp_reach",
-    "frame_warp_with_fg",
-    "ultrawide",
-    "perf_overlay",
-    "perf_overlay_mode",
-    "panel_scale",
-    "panel_position",
-    "menu_scale",
-    "overlay_opacity",
-    "overlay_theme",
-    "hide_pipeline_banner",
-    "game_language",
-    "first_person",
-    "first_person_fov",
-    "depth_of_field",
-    "vignette",
-    "aim_vignette",
-    "dark_edges",
-    "heat_haze",
-    "prepare_mode",
-    "weather_fix",
-    "gpu_crash_diagnostics",
-    "disable_native_mods",
-    "ds_input",
-    "ds_triggers",
-    "ds_trigger_strength",
-    "ds_haptics",
-    "ds_lightbar",
-    "ultimate_edition",
-    "bonus_content_pack",
-    "skip_intro",
-    "controls_mode",
-    "left_stick_sensitivity",
-    "left_stick_curve",
-    "right_stick_sensitivity",
-    "right_stick_curve",
-    "extra_switches",
+    "engine_mode", "game_exe", "anr_dir", "fsr_dir", "dlss_dir", "xess_dir",
+    "display_mode", "tearing", "vsync", "hdr", "hdr_peak_brightness",
+    "hdr_black_level", "hdr_brightness", "hdr_paper_white", "gamma",
+    "perf_alerts", "taa", "upscaler_sharpener", "motion_blur",
+    "motion_blur_limit", "motion_blur_scale", "rain_fix", "submit_ahead",
+    "defer_close", "release_held", "view_mirror", "scoped_barriers",
+    "batch_detile", "residency_priority", "copy_slab_reuse", "lighting_split",
+    "p11_split", "instance_list_guard", "async_close", "dedicated_present_queue",
+    "cpu_cores", "audio_mmcss", "audio_async", "audio_buffer_ms", "audio_lock",
+    "adaptive_mip_limits", "adaptive_city_cull", "tex_drain_budget_ms",
+    "tex_drain_frame_budget_ms", "amd_geom_fast_fp", "amd_safe_hw_fp",
+    "rt_rehydrate_fast_trace", "pipeline_wait_ms", "keep_drawn_pipelines",
+    "keep_world_load", "wait_spin_us", "copy_memo", "dstorage_workers",
+    "dstorage_store_zlib", "reflex_mode", "sl_reflex_sleep", "reflex_cpu_sleep",
+    "dlss_keep_sr", "dlss_int8_fg", "frame_catch_up", "pingpong_exchange",
+    "ray_reconstruction_opt_out", "frame_warp_reach", "frame_warp_with_fg",
+    "ultrawide", "perf_overlay", "perf_overlay_mode", "panel_scale",
+    "panel_position", "menu_scale", "overlay_opacity", "overlay_theme",
+    "hide_pipeline_banner", "game_language", "first_person", "first_person_fov",
+    "depth_of_field", "vignette", "aim_vignette", "dark_edges", "heat_haze",
+    "prepare_mode", "weather_fix", "gpu_crash_diagnostics", "disable_native_mods",
+    "ds_input", "ds_triggers", "ds_trigger_strength", "ds_haptics", "ds_lightbar",
+    "ultimate_edition", "bonus_content_pack", "skip_intro", "controls_mode",
+    "left_stick_sensitivity", "left_stick_curve", "right_stick_sensitivity",
+    "right_stick_curve", "extra_switches", "custom_env",
+    "auto_check_updates", "auto_update", "update_repo", "mods_dir",
   ]);
 
   function mutateConfig(field, value) {
@@ -1389,7 +1478,7 @@
   function commitPendingInputs() {
     if (!state.config) return;
     numberBindings.forEach((commit) => commit(true));
-    $$('input[type="text"][data-field]').forEach((input) => {
+    $$('input[type="text"][data-field], textarea[data-field]').forEach((input) => {
       const field = input.dataset.field;
       if (field && state.config[field] !== input.value) {
         state.config[field] = input.value;
@@ -1449,7 +1538,7 @@
     if (!state.config) return;
     commitPendingInputs();
     const saveBtn = $("#btn-save");
-    saveBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
     try {
       const res = await rpc("save_config", { config: state.config });
       state.config = res.config;
@@ -1466,14 +1555,16 @@
     } catch (err) {
       showToast(err.message, "err");
     } finally {
-      saveBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
   async function refreshHealth() {
     const btn = $("#btn-recheck");
-    btn.disabled = true;
-    btn.textContent = "Checking...";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+    }
     try {
       const res = await rpc("check_health", { config: state.config });
       state.health = res.health || [];
@@ -1481,25 +1572,18 @@
         state.pcSetup = res.pc_setup;
         renderPcSetup();
       }
-      let engineAvailChanged = false;
-      if (typeof res.fallback_available === "boolean") {
-        state.fallbackAvailable = res.fallback_available;
-        engineAvailChanged = true;
-      }
-      if (typeof res.fallback_359_available === "boolean") {
-        state.fallback359Available = res.fallback_359_available;
-        engineAvailChanged = true;
-      }
-      if (engineAvailChanged) {
-        syncFormFromConfig();
-      }
+      if (typeof res.fallback_available === "boolean") state.fallbackAvailable = res.fallback_available;
+      if (typeof res.fallback_359_available === "boolean") state.fallback359Available = res.fallback_359_available;
+      syncFormFromConfig();
       renderHealth();
       showToast("Environment checks updated.", "ok");
     } catch (err) {
       showToast(err.message, "err");
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Re-Check Files";
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Re-Check Files";
+      }
     }
   }
 
@@ -1511,7 +1595,7 @@
         return;
       }
     } catch (_err) {
-      // Fall through to safe state refresh below
+      // Fallback
     }
     setRunnerState(state.runnerState === "stopping" ? "idle" : state.runnerState);
   }
@@ -1583,7 +1667,11 @@
       });
       if (res && res.path) {
         mutateConfig(field, res.path);
-        await refreshHealth();
+        if (field === "mods_dir") {
+          await refreshMods(true);
+        } else {
+          await refreshHealth();
+        }
       }
     } catch (err) {
       showToast(err.message, "err");
@@ -1593,12 +1681,492 @@
   function expandConsole(forceOpen = null) {
     const dock = $("#console-dock");
     const btn = $("#btn-toggle-console");
-    const body = $("#console-body");
+    if (!dock) return;
     const next = forceOpen === null ? dock.dataset.expanded !== "true" : Boolean(forceOpen);
     dock.dataset.expanded = next ? "true" : "false";
-    btn.setAttribute("aria-expanded", next ? "true" : "false");
-    if (body) body.hidden = !next;
+    if (btn) btn.setAttribute("aria-expanded", next ? "true" : "false");
   }
+
+  /* ==================== GitHub Updates ==================== */
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return "";
+    const mb = bytes / (1024 * 1024);
+    return `${mb.toFixed(1)} MB`;
+  }
+
+  function renderUpdateStatus(errorMsg = null) {
+    const info = state.updateInfo;
+    const badge = $("#update-status-badge");
+    const detail = $("#update-status-detail");
+    const notesBox = $("#update-notes-box");
+    const installBtn = $("#btn-install-update");
+    const banner = $("#update-banner");
+    const bannerTitle = $("#update-banner-title");
+    const bannerTag = $("#update-banner-tag");
+    const bannerBody = $("#update-banner-body");
+    const bannerInstall = $("#btn-banner-install-update");
+    const dockBtn = $("#dock-update-btn");
+
+    if (errorMsg) {
+      if (badge) {
+        badge.textContent = "Check Failed";
+        badge.className = "row-tag is-amd";
+      }
+      if (detail) detail.textContent = errorMsg;
+      if (notesBox) notesBox.hidden = true;
+      if (installBtn) installBtn.hidden = true;
+      if (banner) banner.hidden = true;
+      if (dockBtn) dockBtn.hidden = true;
+      return;
+    }
+
+    if (!info) {
+      if (badge) {
+        badge.textContent = `v${state.appVersion}`;
+        badge.className = "row-tag";
+      }
+      if (installBtn) installBtn.hidden = true;
+      if (banner) banner.hidden = true;
+      if (dockBtn) dockBtn.hidden = true;
+      return;
+    }
+
+    const sizeTag = info.asset_size ? ` (${formatBytes(info.asset_size)})` : "";
+    if (info.update_available) {
+      if (badge) {
+        badge.textContent = `${info.tag_name} available`;
+        badge.className = "row-tag is-v4";
+      }
+      if (detail) {
+        detail.textContent = info.download_url
+          ? `Installed v${info.current_version} -> latest ${info.tag_name} on github.com/${info.repo}. Package: ${info.asset_name}${sizeTag}.`
+          : `Installed v${info.current_version} -> latest ${info.tag_name} on github.com/${info.repo}. Open GitHub Releases to download.`;
+      }
+      if (notesBox) {
+        notesBox.hidden = !info.release_notes;
+        notesBox.textContent = info.release_notes || "";
+      }
+      if (installBtn) {
+        installBtn.hidden = !info.download_url;
+        installBtn.disabled = state.updateBusy;
+        installBtn.textContent = state.updateBusy ? "Downloading..." : `Install ${info.tag_name}`;
+      }
+      if (dockBtn) {
+        dockBtn.hidden = false;
+        dockBtn.textContent = `Update ${info.tag_name} ready`;
+      }
+      if (banner) {
+        banner.hidden = state.updateDismissedTag === info.tag_name;
+        if (bannerTitle) bannerTitle.textContent = `PROJECT LEONI ${info.tag_name} available`;
+        if (bannerTag) bannerTag.textContent = `v${info.current_version} -> ${info.tag_name}`;
+        if (bannerBody) {
+          const firstLine = (info.release_notes || "").split(/\r?\n/).find((l) => l.trim()) || `New release published on github.com/${info.repo}.`;
+          bannerBody.textContent = firstLine.replace(/^#+\s*/, "");
+        }
+        if (bannerInstall) {
+          bannerInstall.hidden = !info.download_url;
+          bannerInstall.disabled = state.updateBusy;
+          bannerInstall.textContent = state.updateBusy ? "Downloading..." : "Update Now";
+        }
+      }
+    } else {
+      if (badge) {
+        badge.textContent = `Up to date (v${info.current_version})`;
+        badge.className = "row-tag is-v4";
+      }
+      if (detail) {
+        detail.textContent = `You are running v${info.current_version}. Latest published release on github.com/${info.repo} is ${info.tag_name}.`;
+      }
+      if (notesBox) notesBox.hidden = true;
+      if (installBtn) installBtn.hidden = true;
+      if (banner) banner.hidden = true;
+      if (dockBtn) dockBtn.hidden = true;
+    }
+  }
+
+  async function checkForUpdates(silent = false) {
+    if (state.updateBusy) return;
+    const btn = $("#btn-check-updates");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+    }
+    try {
+      const repo = (state.config && state.config.update_repo) || "L30N1-STUDIO/PROJECT-LEONI";
+      const info = await rpc("check_updates", { repo });
+      state.updateInfo = info;
+      renderUpdateStatus();
+      if (info.update_available) {
+        appendLog(`Updater: New release ${info.tag_name} found on github.com/${info.repo}.`);
+        if (!silent) showToast(`Update available: ${info.tag_name}`, "ok");
+        if (silent && state.config && state.config.auto_update && info.download_url) {
+          appendLog(`Updater: Auto-Install is enabled; starting ${info.tag_name} download...`);
+          await installUpdate();
+        }
+      } else if (!silent) {
+        showToast(`PROJECT LEONI v${info.current_version} is up to date.`, "ok");
+      }
+    } catch (err) {
+      renderUpdateStatus(err.message);
+      if (!silent) showToast(err.message, "err");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Check for Updates";
+      }
+    }
+  }
+
+  async function installUpdate() {
+    const info = state.updateInfo;
+    if (!info || !info.download_url || state.updateBusy) return;
+    state.updateBusy = true;
+    renderUpdateStatus();
+    expandConsole(true);
+    try {
+      const res = await rpc("install_update", {
+        download_url: info.download_url,
+        asset_name: info.asset_name,
+        asset_size: info.asset_size,
+      });
+      showToast((res && res.message) || "Update installer launched.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+      appendLog(`Updater error: ${err.message}`);
+    } finally {
+      state.updateBusy = false;
+      renderUpdateStatus();
+    }
+  }
+
+  function openReleasesPage() {
+    const repo = (state.config && state.config.update_repo) || "L30N1-STUDIO/PROJECT-LEONI";
+    const url = (state.updateInfo && state.updateInfo.html_url) || `https://github.com/${repo}/releases`;
+    rpc("open_url", { url }).catch((e) => showToast(e.message, "err"));
+  }
+
+  /* ==================== Native Mods Manager ==================== */
+
+  function formatModSize(bytes) {
+    if (!bytes || bytes <= 0) return "0 KB";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function renderMods() {
+    const list = $("#mods-list");
+    const summary = $("#mods-summary-line");
+    const navBadge = $("#mods-active-count");
+    const data = state.modsData;
+    const modsEnabled = state.config ? !state.config.disable_native_mods : true;
+
+    if (!data) {
+      if (navBadge) navBadge.hidden = true;
+      return;
+    }
+
+    if (navBadge) {
+      const showCount = modsEnabled && data.active_count > 0;
+      navBadge.hidden = !showCount;
+      navBadge.textContent = String(data.active_count);
+    }
+
+    if (summary) {
+      if (!modsEnabled) {
+        summary.textContent = `Paused (Native mods disabled) · ${data.total_count} installed`;
+      } else if (data.has_asi_host) {
+        summary.textContent = `${data.active_count} active / ${data.total_count} installed · ViceHook ASI host detected`;
+      } else {
+        summary.textContent = `${data.active_count} active / ${data.total_count} installed`;
+      }
+    }
+
+    if (!list) return;
+    list.innerHTML = "";
+    const items = Array.isArray(data.mods) ? data.mods : [];
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "state-placeholder";
+      empty.textContent =
+        "No .dll or .asi mods installed yet. Click Add Mod (.dll, .asi, or .zip) or place files into your mods directory.";
+      list.appendChild(empty);
+      return;
+    }
+
+    items.forEach((mod) => {
+      const row = document.createElement("div");
+      row.className = `mod-row${!mod.enabled || !modsEnabled ? " is-disabled" : ""}`;
+
+      const info = document.createElement("div");
+      info.className = "mod-info";
+
+      const titleLine = document.createElement("div");
+      titleLine.className = "mod-title-line";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "mod-name";
+      nameEl.textContent = mod.name;
+      titleLine.appendChild(nameEl);
+
+      const kindTag = document.createElement("span");
+      kindTag.className = `row-tag${mod.kind === "host" ? " is-v4" : ""}`;
+      kindTag.textContent =
+        mod.kind === "host" ? "ASI HOST" : mod.kind === "asi" ? "ASI" : "DLL";
+      titleLine.appendChild(kindTag);
+
+      if (mod.has_config) {
+        const cfgTag = document.createElement("span");
+        cfgTag.className = "row-tag";
+        cfgTag.textContent = "CONFIG";
+        titleLine.appendChild(cfgTag);
+      }
+      if (!mod.enabled) {
+        const offTag = document.createElement("span");
+        offTag.className = "row-tag";
+        offTag.textContent = "DISABLED";
+        titleLine.appendChild(offTag);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "mod-meta";
+      const parts = [mod.file_name, formatModSize(mod.size_bytes), mod.source];
+      if (mod.managed_by_host && mod.enabled) {
+        parts.push("loaded by ViceHook");
+      }
+      meta.textContent = parts.join(" · ");
+
+      info.append(titleLine, meta);
+
+      const actions = document.createElement("div");
+      actions.className = "mod-actions";
+
+      const swLabel = document.createElement("label");
+      swLabel.className = "switch";
+      const swInput = document.createElement("input");
+      swInput.type = "checkbox";
+      swInput.className = "switch-input";
+      swInput.checked = Boolean(mod.enabled);
+      swInput.setAttribute("aria-label", `Toggle ${mod.name}`);
+      swInput.addEventListener("change", () => toggleModItem(mod.path, swInput.checked));
+      const swTrack = document.createElement("span");
+      swTrack.className = "switch-track";
+      swTrack.setAttribute("aria-hidden", "true");
+      swLabel.append(swInput, swTrack);
+
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "btn-subtle btn-compact btn-danger-subtle";
+      rmBtn.textContent = "Remove";
+      let confirmTimer = null;
+      rmBtn.addEventListener("click", () => {
+        if (rmBtn.dataset.armed === "true") {
+          clearTimeout(confirmTimer);
+          removeModItem(mod.path, mod.name);
+        } else {
+          rmBtn.dataset.armed = "true";
+          rmBtn.classList.add("is-confirm");
+          rmBtn.textContent = "Confirm?";
+          confirmTimer = setTimeout(() => {
+            rmBtn.dataset.armed = "false";
+            rmBtn.classList.remove("is-confirm");
+            rmBtn.textContent = "Remove";
+          }, 3000);
+        }
+      });
+
+      actions.append(swLabel, rmBtn);
+      row.append(info, actions);
+      list.appendChild(row);
+    });
+  }
+
+  async function refreshMods(silent = false) {
+    try {
+      const res = await rpc("list_mods", { config: state.config });
+      state.modsData = res;
+      renderMods();
+      if (!silent) showToast(`Scanned mods folder (${res.total_count} found).`, "ok");
+    } catch (err) {
+      if (!silent) showToast(err.message, "err");
+    }
+  }
+
+  async function toggleModItem(modPath, enabled) {
+    try {
+      const res = await rpc("toggle_mod", {
+        path: modPath,
+        enabled,
+        config: state.config,
+      });
+      state.modsData = res;
+      renderMods();
+      showToast(enabled ? "Mod enabled." : "Mod disabled.", "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+      await refreshMods(true);
+    }
+  }
+
+  async function removeModItem(modPath, name) {
+    try {
+      const res = await rpc("remove_mod", {
+        path: modPath,
+        config: state.config,
+      });
+      state.modsData = res;
+      renderMods();
+      showToast(`Removed ${name}.`, "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function addModFiles() {
+    try {
+      const res = await rpc("add_mods", { config: state.config });
+      if (res && res.mods) {
+        state.modsData = res.mods;
+        renderMods();
+      }
+      if (res && res.installed > 0) {
+        showToast(`Installed ${res.installed} mod file${res.installed === 1 ? "" : "s"}.`, "ok");
+      }
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  /* ==================== Command Search (Ctrl+K) ==================== */
+
+  function buildSearchIndex() {
+    const tabNames = {
+      play: "Play",
+      display: "Display",
+      world: "World",
+      fg: "Frame Gen",
+      tuning: "Engine",
+      mods: "Mods",
+      paths: "System",
+    };
+    const items = [];
+    $$(".tab-panel").forEach((panel) => {
+      const tabKey = panel.id.replace(/^panel-/, "");
+      const tabLabel = tabNames[tabKey] || tabKey;
+      $$(".setting-row", panel).forEach((row) => {
+        const labelEl = $(".row-label", row);
+        const descEl = $(".row-desc", row);
+        const title = labelEl ? labelEl.textContent.trim() : "";
+        if (!title) return;
+        const desc = descEl ? descEl.textContent.trim() : "";
+        const control = row.querySelector("[data-field]");
+        const field = control ? control.dataset.field : row.dataset.searchKey || "";
+        const envKey = row.dataset.env || "";
+        const haystack = `${title} ${desc} ${field} ${envKey} ${tabLabel}`.toLowerCase();
+        items.push({ title, desc, field, envKey, tabKey, tabLabel, row, haystack });
+      });
+    });
+    state.searchIndex = items;
+  }
+
+  function openCommandSearch() {
+    const modal = $("#cmd-modal");
+    const input = $("#cmd-input");
+    if (!modal || !input) return;
+    if (state.searchIndex.length === 0) buildSearchIndex();
+    modal.hidden = false;
+    input.value = "";
+    state.searchSelectedIdx = 0;
+    renderSearchResults("");
+    requestAnimationFrame(() => input.focus());
+  }
+
+  function closeCommandSearch() {
+    const modal = $("#cmd-modal");
+    if (modal) modal.hidden = true;
+  }
+
+  function getFilteredSearch(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return state.searchIndex.slice(0, 24);
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const matches = state.searchIndex
+      .filter((item) => tokens.every((t) => item.haystack.includes(t)))
+      .map((item) => {
+        const titleLow = item.title.toLowerCase();
+        const keyLow = `${item.field} ${item.envKey}`.toLowerCase();
+        let rank = 3;
+        if (titleLow.startsWith(q)) rank = 0;
+        else if (tokens.every((t) => titleLow.includes(t))) rank = 1;
+        else if (tokens.every((t) => keyLow.includes(t))) rank = 2;
+        return { item, rank };
+      })
+      .sort((a, b) => a.rank - b.rank)
+      .map((entry) => entry.item);
+    return matches.slice(0, 32);
+  }
+
+  function renderSearchResults(query) {
+    const container = $("#cmd-results");
+    if (!container) return;
+    const matches = getFilteredSearch(query);
+    if (state.searchSelectedIdx >= matches.length) {
+      state.searchSelectedIdx = Math.max(0, matches.length - 1);
+    }
+    container.innerHTML = "";
+    if (matches.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "state-placeholder";
+      empty.style.padding = "18px 12px";
+      empty.textContent = "No matching settings found.";
+      container.appendChild(empty);
+      return;
+    }
+    matches.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cmd-item${idx === state.searchSelectedIdx ? " is-selected" : ""}`;
+      btn.innerHTML = `
+        <div class="cmd-item-main">
+          <div class="cmd-item-title"></div>
+          <div class="cmd-item-desc"></div>
+        </div>
+        <div class="cmd-item-meta">
+          <span class="cmd-item-tab"></span>
+          <span class="cmd-item-key"></span>
+        </div>
+      `;
+      $(".cmd-item-title", btn).textContent = item.title;
+      $(".cmd-item-desc", btn).textContent = item.desc;
+      $(".cmd-item-tab", btn).textContent = item.tabLabel;
+      $(".cmd-item-key", btn).textContent = item.envKey || item.field;
+      btn.addEventListener("mouseenter", () => {
+        state.searchSelectedIdx = idx;
+        $$(".cmd-item", container).forEach((el, i) =>
+          el.classList.toggle("is-selected", i === idx)
+        );
+      });
+      btn.addEventListener("click", () => jumpToSearchItem(item));
+      container.appendChild(btn);
+    });
+  }
+
+  function jumpToSearchItem(item) {
+    closeCommandSearch();
+    selectTab(item.tabKey);
+    const parentDetails = item.row.closest("details");
+    if (parentDetails) parentDetails.open = true;
+    requestAnimationFrame(() => {
+      item.row.scrollIntoView({ behavior: "smooth", block: "center" });
+      $$(".is-search-highlight").forEach((el) => el.classList.remove("is-search-highlight"));
+      item.row.classList.add("is-search-highlight");
+      const focusable = item.row.querySelector("input, select, button, textarea");
+      if (focusable && !focusable.disabled) focusable.focus({ preventScroll: true });
+      setTimeout(() => item.row.classList.remove("is-search-highlight"), 1800);
+    });
+  }
+
+  /* ==================== Event Bindings ==================== */
 
   function bindEvents() {
     const tabs = $$(".tab-btn");
@@ -1621,54 +2189,49 @@
       });
     });
 
+    $$("[data-reset-section]").forEach((btn) => {
+      btn.addEventListener("click", () => resetSection(btn.dataset.resetSection));
+    });
+
+    // Play 4 live Quick Controls
+    const qRt = $("#quick-rt");
+    if (qRt) {
+      qRt.addEventListener("change", () => {
+        mutateConfig("rt_mode", qRt.checked ? "on" : "off");
+      });
+    }
+    const qFg = $("#quick-fg");
+    if (qFg) {
+      qFg.addEventListener("change", () => {
+        if (qFg.checked) {
+          const fallbackMode =
+            state.hardware && state.hardware.gpu_vendor === "nvidia" ? "dlss" : "anr";
+          mutateConfig("frame_gen_mode", state.lastActiveFgMode || fallbackMode);
+        } else {
+          mutateConfig("frame_gen_mode", "off");
+        }
+      });
+    }
+    const qCull = $("#quick-cull");
+    if (qCull) {
+      qCull.addEventListener("change", () => {
+        mutateConfig("adaptive_city_cull", qCull.checked);
+      });
+    }
+    const qOverlay = $("#quick-overlay");
+    if (qOverlay) {
+      qOverlay.addEventListener("change", () => {
+        mutateConfig("perf_overlay_mode", qOverlay.checked ? "full" : "off");
+      });
+    }
+
     $$(".filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.presetFilter = btn.dataset.filter;
-        $$(".filter-btn").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        $$(".filter-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+        );
         renderPresets();
-      });
-    });
-
-    $$('[data-upscaler-picker="true"]').forEach((group) => {
-      const btns = $$(".seg-btn", group);
-      btns.forEach((btn, idx) => {
-        btn.addEventListener("click", () => {
-          if (btn.disabled || btn.dataset.locked === "true" || !state.config) return;
-          const choice = btn.dataset.upscalerChoice;
-          state.config.preset = "custom";
-          if (choice === "off") {
-            state.config.upscaler = "off";
-          } else if (choice === "dlss") {
-            state.config.upscaler = "dlss";
-          } else if (choice === "xess") {
-            state.config.upscaler = "xess";
-          } else if (choice === "fsr3") {
-            state.config.upscaler = "fsr";
-            state.config.fsr_version = "3";
-          } else {
-            state.config.upscaler = "fsr";
-            state.config.fsr_version = "4";
-          }
-          syncFormFromConfig();
-          scheduleCommandRefresh();
-        });
-        btn.addEventListener("keydown", (e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-            e.preventDefault();
-            const next = btns[(idx + 1) % btns.length];
-            if (!next.disabled) {
-              next.focus();
-              next.click();
-            }
-          } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-            e.preventDefault();
-            const prev = btns[(idx - 1 + btns.length) % btns.length];
-            if (!prev.disabled) {
-              prev.focus();
-              prev.click();
-            }
-          }
-        });
       });
     });
 
@@ -1678,7 +2241,7 @@
       const btns = $$(".seg-btn", group);
       btns.forEach((btn, idx) => {
         btn.addEventListener("click", () => {
-          if (btn.disabled || btn.dataset.locked === "true") return;
+          if (btn.disabled) return;
           const val = isInt ? Number(btn.dataset.value) : btn.dataset.value;
           mutateConfig(field, val);
         });
@@ -1693,7 +2256,7 @@
           e.preventDefault();
           for (let offset = 1; offset <= btns.length; offset++) {
             const candidate = btns[(idx + step * offset + btns.length) % btns.length];
-            if (!candidate.disabled && candidate.dataset.locked !== "true") {
+            if (!candidate.disabled) {
               candidate.focus();
               candidate.click();
               break;
@@ -1705,25 +2268,22 @@
 
     $$(".switch-input[data-field]").forEach((input) => {
       input.addEventListener("change", () => {
-        if (input.disabled || input.dataset.locked === "true") return;
+        if (input.disabled) return;
         mutateConfig(input.dataset.field, input.checked);
       });
     });
 
     $$("select[data-field]").forEach((sel) => {
-      sel.addEventListener("change", () => {
-        mutateConfig(sel.dataset.field, sel.value);
-      });
+      sel.addEventListener("change", () => mutateConfig(sel.dataset.field, sel.value));
     });
 
-    $$('input[type="text"][data-field]').forEach((input) => {
-      input.addEventListener("input", () => {
-        mutateConfig(input.dataset.field, input.value);
-      });
+    $$('input[type="text"][data-field], textarea[data-field]').forEach((input) => {
+      input.addEventListener("input", () => mutateConfig(input.dataset.field, input.value));
     });
 
     const bindNumber = (inputId, rangeId, field, min, max) => {
       const num = $(inputId);
+      if (!num) return;
       const range = rangeId ? $(rangeId) : null;
       const commit = (clampEmpty) => {
         if (!state.config) return;
@@ -1738,13 +2298,9 @@
           return;
         }
         const clamped = Math.max(min, Math.min(max, raw));
-        if (clampEmpty) {
-          num.value = String(clamped);
-        }
+        if (clampEmpty) num.value = String(clamped);
         if (range) range.value = String(clamped);
-        if (state.config[field] !== clamped) {
-          mutateConfig(field, clamped);
-        }
+        if (state.config[field] !== clamped) mutateConfig(field, clamped);
       };
       numberBindings.push(commit);
       num.addEventListener("input", () => commit(false));
@@ -1764,6 +2320,9 @@
     bindNumber("#input-kept-mips", null, "kept_mips_mb", 0, 8192);
     bindNumber("#input-stream-budget", null, "stream_budget_mb", 0, 14336);
     bindNumber("#input-card-budget", null, "card_budget_mb", 0, 24576);
+    bindNumber("#input-audio-buffer-ms", null, "audio_buffer_ms", 0, 500);
+    bindNumber("#input-pipeline-wait-ms", null, "pipeline_wait_ms", 0, 50);
+    bindNumber("#input-wait-spin-us", null, "wait_spin_us", 0, 200);
 
     const trimBtn = $("#btn-trim-vram");
     if (trimBtn) trimBtn.addEventListener("click", trimVramFit);
@@ -1778,19 +2337,18 @@
     const fpFovDefaultBtn = $("#btn-fp-fov-default");
     if (fpFovRange) {
       fpFovRange.addEventListener("input", () => {
-        mutateConfig("first_person_fov", String(Math.min(120, Math.max(70, Math.round(Number(fpFovRange.value))))));
+        mutateConfig(
+          "first_person_fov",
+          String(Math.min(120, Math.max(70, Math.round(Number(fpFovRange.value)))))
+        );
       });
     }
     if (fpFovDefaultBtn) {
-      fpFovDefaultBtn.addEventListener("click", () => {
-        mutateConfig("first_person_fov", "default");
-      });
+      fpFovDefaultBtn.addEventListener("click", () => mutateConfig("first_person_fov", "default"));
     }
 
     $$(".chip-btn[data-fps]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        mutateConfig("fps_cap", Number(btn.dataset.fps));
-      });
+      btn.addEventListener("click", () => mutateConfig("fps_cap", Number(btn.dataset.fps)));
     });
 
     $$("[data-browse]").forEach((btn) => {
@@ -1803,16 +2361,59 @@
     if (autoOptBtn) autoOptBtn.addEventListener("click", autoOptimizePc);
     const autoOptEngBtn = $("#btn-auto-optimize-engine");
     if (autoOptEngBtn) autoOptEngBtn.addEventListener("click", autoOptimizePc);
-    const openSettingsBtn = $("#btn-open-settings");
-    if (openSettingsBtn) {
-      openSettingsBtn.addEventListener("click", () => selectTab("display", true));
-    }
     $("#btn-save").addEventListener("click", saveConfig);
     $("#btn-recheck").addEventListener("click", refreshHealth);
     $("#health-summary-btn").addEventListener("click", () => selectTab("paths", true));
     $("#btn-fix-paths").addEventListener("click", () => selectTab("paths", true));
-    $("#btn-open-logs").addEventListener("click", () => rpc("open_logs").catch((e) => showToast(e.message, "err")));
-    $("#btn-open-saves").addEventListener("click", () => rpc("open_saves").catch((e) => showToast(e.message, "err")));
+    $("#btn-open-logs").addEventListener("click", () =>
+      rpc("open_logs").catch((e) => showToast(e.message, "err"))
+    );
+    $("#btn-open-saves").addEventListener("click", () =>
+      rpc("open_saves").catch((e) => showToast(e.message, "err"))
+    );
+
+    const checkUpdBtn = $("#btn-check-updates");
+    if (checkUpdBtn) checkUpdBtn.addEventListener("click", () => checkForUpdates(false));
+    const installUpdBtn = $("#btn-install-update");
+    if (installUpdBtn) installUpdBtn.addEventListener("click", installUpdate);
+    const openRelBtn = $("#btn-open-releases");
+    if (openRelBtn) openRelBtn.addEventListener("click", openReleasesPage);
+    const bannerInstallBtn = $("#btn-banner-install-update");
+    if (bannerInstallBtn) bannerInstallBtn.addEventListener("click", installUpdate);
+    const bannerNotesBtn = $("#btn-banner-release-notes");
+    if (bannerNotesBtn) bannerNotesBtn.addEventListener("click", openReleasesPage);
+    const dismissUpdBtn = $("#btn-dismiss-update");
+    if (dismissUpdBtn) {
+      dismissUpdBtn.addEventListener("click", () => {
+        if (state.updateInfo) state.updateDismissedTag = state.updateInfo.tag_name;
+        renderUpdateStatus();
+      });
+    }
+    const dockUpdBtn = $("#dock-update-btn");
+    if (dockUpdBtn) {
+      dockUpdBtn.addEventListener("click", () => {
+        selectTab("paths", true);
+        const sec = $("#section-updates");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+
+    const toggleModsMaster = $("#toggle-mods-master");
+    if (toggleModsMaster) {
+      toggleModsMaster.addEventListener("change", () => {
+        mutateConfig("disable_native_mods", !toggleModsMaster.checked);
+      });
+    }
+    const btnAddMods = $("#btn-add-mods");
+    if (btnAddMods) btnAddMods.addEventListener("click", addModFiles);
+    const btnOpenMods = $("#btn-open-mods");
+    if (btnOpenMods) {
+      btnOpenMods.addEventListener("click", () =>
+        rpc("open_mods", { config: state.config }).catch((e) => showToast(e.message, "err"))
+      );
+    }
+    const btnRefreshMods = $("#btn-refresh-mods");
+    if (btnRefreshMods) btnRefreshMods.addEventListener("click", () => refreshMods(false));
 
     $("#btn-copy-cmd").addEventListener("click", async () => {
       const text = $("#command-preview").textContent || "";
@@ -1820,11 +2421,12 @@
         await navigator.clipboard.writeText(text);
         showToast("Launch command copied.", "ok");
       } catch (_err) {
-        showToast("Clipboard unavailable in this context.", "err");
+        showToast("Clipboard unavailable.", "err");
       }
     });
 
     $("#btn-toggle-console").addEventListener("click", () => expandConsole());
+    $("#btn-close-console").addEventListener("click", () => expandConsole(false));
     $("#btn-clear-logs").addEventListener("click", () => {
       state.logs = [];
       renderLogs();
@@ -1838,16 +2440,68 @@
         await navigator.clipboard.writeText(state.logs.join("\n"));
         showToast("Runtime logs copied.", "ok");
       } catch (_err) {
-        showToast("Clipboard unavailable in this context.", "err");
+        showToast("Clipboard unavailable.", "err");
       }
     });
 
+    // Command Search bindings
+    const openSearchBtn = $("#btn-open-search");
+    if (openSearchBtn) openSearchBtn.addEventListener("click", openCommandSearch);
+    const cmdModal = $("#cmd-modal");
+    const cmdInput = $("#cmd-input");
+    if (cmdModal) {
+      cmdModal.addEventListener("click", (e) => {
+        if (e.target === cmdModal) closeCommandSearch();
+      });
+    }
+    if (cmdInput) {
+      cmdInput.addEventListener("input", () => {
+        state.searchSelectedIdx = 0;
+        renderSearchResults(cmdInput.value);
+      });
+      cmdInput.addEventListener("keydown", (e) => {
+        const matches = getFilteredSearch(cmdInput.value);
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (matches.length > 0) {
+            state.searchSelectedIdx = (state.searchSelectedIdx + 1) % matches.length;
+            renderSearchResults(cmdInput.value);
+            const active = $("#cmd-results .is-selected");
+            if (active) active.scrollIntoView({ block: "nearest" });
+          }
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (matches.length > 0) {
+            state.searchSelectedIdx = (state.searchSelectedIdx - 1 + matches.length) % matches.length;
+            renderSearchResults(cmdInput.value);
+            const active = $("#cmd-results .is-selected");
+            if (active) active.scrollIntoView({ block: "nearest" });
+          }
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const chosen = matches[state.searchSelectedIdx];
+          if (chosen) jumpToSearchItem(chosen);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closeCommandSearch();
+        }
+      });
+    }
+
     document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const modal = $("#cmd-modal");
+        if (modal && !modal.hidden) closeCommandSearch();
+        else openCommandSearch();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         saveConfig();
       } else if (e.key === "Escape") {
-        if ($("#console-dock").dataset.expanded === "true") {
+        const modal = $("#cmd-modal");
+        if (modal && !modal.hidden) {
+          closeCommandSearch();
+        } else if ($("#console-dock").dataset.expanded === "true") {
           expandConsole(false);
         }
       }
@@ -1856,9 +2510,12 @@
 
   async function init() {
     bindEvents();
+    buildSearchIndex();
     try {
       const data = await rpc("init");
+      state.appVersion = data.app_version || "4.0.0";
       state.config = data.config;
+      state.defaults = data.defaults || null;
       state.hardware = data.hardware || null;
       state.activeEngine = data.active_engine || null;
       state.fallbackAvailable = Boolean(data.fallback_available);
@@ -1869,6 +2526,7 @@
       state.vramFit = data.vram_fit || null;
       state.pcSetup = data.pc_setup || [];
       state.lastCrash = data.last_crash || null;
+      state.modsData = data.mods || null;
       state.commandPreview = data.command_preview || "";
       syncFormFromConfig();
       renderVramFit();
@@ -1876,19 +2534,21 @@
       renderPcSetup();
       renderHealth();
       renderCommandPreview();
+      renderUpdateStatus();
       setRunnerState(data.runner_state || "idle");
+      if (state.config && state.config.auto_check_updates) {
+        setTimeout(() => checkForUpdates(true), 600);
+      }
     } catch (err) {
       const summaryEl = $("#readout-summary");
       if (summaryEl) {
         summaryEl.hidden = false;
         summaryEl.textContent = "Failed to load PROJECT LEONI configuration.";
       }
-      ["#play-hw-gpu", "#play-hw-cpu", "#play-hw-ram", "#play-hw-display"].forEach((sel) => {
-        const el = $(sel);
-        if (el) el.textContent = "Unavailable";
-      });
-      $("#preset-list").innerHTML = `<div class="state-placeholder">Error loading presets: ${err.message}</div>`;
-      $("#health-table").innerHTML = `<div class="state-placeholder">Error verifying environment: ${err.message}</div>`;
+      const presetList = $("#preset-list");
+      if (presetList) presetList.innerHTML = `<div class="state-placeholder">Error loading presets: ${err.message}</div>`;
+      const healthTable = $("#health-table");
+      if (healthTable) healthTable.innerHTML = `<div class="state-placeholder">Error verifying environment: ${err.message}</div>`;
       showToast(`Startup error: ${err.message}`, "err");
     }
   }

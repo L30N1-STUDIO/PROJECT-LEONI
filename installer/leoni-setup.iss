@@ -9,7 +9,7 @@
 ;   /DOutputDir="path\to\output"
 
 #ifndef AppVersion
-  #define AppVersion "3.7.1"
+  #define AppVersion "4.0.0"
 #endif
 
 #ifndef AppTitle
@@ -21,7 +21,7 @@
 #endif
 
 #ifndef OutputBaseName
-  #define OutputBaseName "PROJECT-LEONI-v3.7.1-Setup"
+  #define OutputBaseName "PROJECT-LEONI-v4.0.0-Setup"
 #endif
 
 #ifndef OutputDir

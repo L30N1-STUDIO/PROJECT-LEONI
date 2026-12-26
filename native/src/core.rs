@@ -119,6 +119,14 @@ pub const STICK_SENSITIVITIES: &[&str] = &[
     "175%", "200%",
 ];
 pub const STICK_CURVES: &[&str] = &["linear", "quadratic"];
+pub const TEX_DRAIN_BUDGET_VALUES: &[&str] = &["auto", "0", "0.5", "1.0", "1.5", "2.0", "3.0", "4.0"];
+pub const TEX_DRAIN_FRAME_BUDGET_VALUES: &[&str] = &["auto", "0", "1.0", "2.0", "3.0", "4.0", "6.0", "8.0"];
+pub const TRI_AUTO_ON_OFF: &[&str] = &["auto", "on", "off"];
+pub const RAGE_QUALITY_CHOICES: &[&str] = &["default", "low", "medium", "high", "ultra"];
+pub const RAGE_SWITCH_CHOICES: &[&str] = &["default", "off", "on"];
+pub const RAGE_SS_SHADOW_CHOICES: &[&str] = &["default", "0", "1", "2", "3"];
+pub const RAGE_LOD_CHOICES: &[&str] = &["default", "0.25", "0.5", "0.75", "1", "1.5", "2", "4"];
+pub const RAGE_CULL_CHOICES: &[&str] = &["default", "0", "0.5", "1", "2", "4"];
 
 fn default_schema_version() -> u32 {
     CONFIG_SCHEMA_VERSION
@@ -192,6 +200,10 @@ fn default_leoni() -> String {
     "leoni".to_string()
 }
 
+fn default_update_repo() -> String {
+    crate::updater::DEFAULT_UPDATE_REPO.to_string()
+}
+
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -210,6 +222,8 @@ pub struct LeoniConfig {
     pub dlss_dir: String,
     #[serde(default)]
     pub xess_dir: String,
+    #[serde(default)]
+    pub mods_dir: String,
     pub console: String,
     pub resolution: String,
     pub upscaler: String,
@@ -430,6 +444,89 @@ pub struct LeoniConfig {
     pub right_stick_curve: String,
     pub skip_intro: bool,
     pub extra_switches: String,
+    // Auto-update settings (GitHub Releases)
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
+    #[serde(default)]
+    pub auto_update: bool,
+    #[serde(default = "default_update_repo")]
+    pub update_repo: String,
+    // v4.0.0 engine performance & audio tuning knobs
+    #[serde(default)]
+    pub adaptive_city_cull: bool,
+    #[serde(default = "default_auto")]
+    pub tex_drain_budget_ms: String,
+    #[serde(default = "default_auto")]
+    pub tex_drain_frame_budget_ms: String,
+    #[serde(default = "default_auto")]
+    pub amd_geom_fast_fp: String,
+    #[serde(default = "default_auto")]
+    pub amd_safe_hw_fp: String,
+    #[serde(default = "default_auto")]
+    pub rt_rehydrate_fast_trace: String,
+    #[serde(default = "default_auto")]
+    pub audio_async: String,
+    #[serde(default)]
+    pub audio_buffer_ms: u32,
+    #[serde(default)]
+    pub custom_env: String,
+    // Curated RAGE [untested] graphics & RT overrides ("default" inherits preset/console)
+    #[serde(default = "default_str_default")]
+    pub rage_rt_directional_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_rt_local_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_rt_lod_light_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_rt_dynamic_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_bvh_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_directional_shadow_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_local_shadow_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_shadow_soft_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_shadow_grass_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_shadow_long_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_shadow_particle_shadows: String,
+    #[serde(default = "default_str_default")]
+    pub rage_directional_screen_space_shadow_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_global_illumination_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_lighting_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_reflection_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_mirror_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_volumetrics_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_water_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_water_reflection_ssr: String,
+    #[serde(default = "default_str_default")]
+    pub rage_lod_scale: String,
+    #[serde(default = "default_str_default")]
+    pub rage_grass_lod: String,
+    #[serde(default = "default_str_default")]
+    pub rage_small_cull_threshold: String,
+    #[serde(default = "default_str_default")]
+    pub rage_tree_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_tessellation: String,
+    #[serde(default = "default_str_default")]
+    pub rage_particle_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_decal_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_hair_simulation_quality: String,
+    #[serde(default = "default_str_default")]
+    pub rage_vrs_enabled: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -471,6 +568,7 @@ pub struct LeoniPaths {
     pub default_fsr_dir: PathBuf,
     pub default_dlss_dir: PathBuf,
     pub default_xess_dir: PathBuf,
+    pub default_mods_dir: PathBuf,
     pub default_game_exe: PathBuf,
     pub config_path: PathBuf,
     pub leoni_home: PathBuf,
@@ -547,6 +645,7 @@ impl LeoniPaths {
         let default_fsr_dir = bin_dir.join("fsr");
         let default_dlss_dir = bin_dir.join("dlss");
         let default_xess_dir = bin_dir.join("xess");
+        let default_mods_dir = root.join("mods");
         let default_game_exe = find_default_game_exe(&root);
         let config_path = root.join("leoni-config.json");
         let local_app_data = env::var("LOCALAPPDATA").unwrap_or_default();
@@ -590,6 +689,7 @@ impl LeoniPaths {
             default_fsr_dir,
             default_dlss_dir,
             default_xess_dir,
+            default_mods_dir,
             default_game_exe,
             config_path,
             leoni_home,
@@ -807,6 +907,96 @@ pub fn evaluate_presets_for_hardware(hw: &HardwareProfile) -> Vec<EvaluatedPrese
             fg_tag: "ANR 2X".to_string(),
             summary: format!(
                 "Full 1920x1080 {up_name} Native AA (zero downscaling) feeding native ANR V.B20 2X neural frame generation."
+            ),
+        },
+        Spec {
+            key: "ps5-pro-1080-sharp",
+            title: "PS5 Pro 1080p Ultra Quality",
+            console_tag: "PS5 Pro",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.77x {up_name} UQ"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "PS5 Pro detail tier at 1080p with {up_name} Ultra Quality, Full Hardware RT, denser foliage, and full textures."
+            ),
+        },
+        Spec {
+            key: "ps5-pro-1080-fluid-fg",
+            title: "PS5 Pro 1080p Fluid + FG 2X",
+            console_tag: "PS5 Pro",
+            res_w: 1920,
+            res_h: 1080,
+            is_ultrawide: false,
+            min_tier: DeviceTier::Mid,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.77x {up_name} UQ"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "PS5 Pro detail tier at 1080p with {up_name} Ultra Quality and {fg_2x_name} for high-refresh smoothness."
+            ),
+        },
+        Spec {
+            key: "ps5-pro-1440-sharp",
+            title: "PS5 Pro 1440p QHD Quality",
+            console_tag: "PS5 Pro",
+            res_w: 2560,
+            res_h: 1440,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::High,
+            uses_fg: false,
+            fg_mult: 1,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 1440p"),
+            fg_tag: "FG Off".to_string(),
+            summary: format!(
+                "PS5 Pro detail tier at 2560x1440 with {up_name} Quality upscaling and Full Hardware RT for 16 GB+ GPUs."
+            ),
+        },
+        Spec {
+            key: "ps5-pro-1440-fluid-fg",
+            title: "PS5 Pro 1440p Fluid + FG 2X",
+            console_tag: "PS5 Pro",
+            res_w: 2560,
+            res_h: 1440,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::Flagship,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.67x {up_name} 1440p"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "PS5 Pro detail tier at 1440p QHD paired with {up_name} Quality and {fg_2x_name} for 16 GB+ GPUs."
+            ),
+        },
+        Spec {
+            key: "ps5-pro-4k-upscaled",
+            title: "PS5 Pro 4K UHD + FG 2X",
+            console_tag: "PS5 Pro",
+            res_w: 3840,
+            res_h: 2160,
+            is_ultrawide: false,
+            min_tier: DeviceTier::High,
+            ideal_min_tier: DeviceTier::Flagship,
+            uses_fg: true,
+            fg_mult: 2,
+            is_native: false,
+            scale_tag: format!("0.58x {up_name} 4K"),
+            fg_tag: fg_2x_name.to_string(),
+            summary: format!(
+                "PS5 Pro detail tier at 3840x2160 4K with {up_name} Balanced upscaling and {fg_2x_name} for flagship GPUs."
             ),
         },
         Spec {
@@ -1147,6 +1337,7 @@ impl LeoniConfig {
             fsr_dir: paths.default_fsr_dir.to_string_lossy().into_owned(),
             dlss_dir: paths.default_dlss_dir.to_string_lossy().into_owned(),
             xess_dir: paths.default_xess_dir.to_string_lossy().into_owned(),
+            mods_dir: paths.default_mods_dir.to_string_lossy().into_owned(),
             console: "series-x".to_string(),
             resolution: "1920x1080".to_string(),
             upscaler: "off".to_string(),
@@ -1272,6 +1463,46 @@ impl LeoniConfig {
             right_stick_curve: "linear".to_string(),
             skip_intro: true,
             extra_switches: String::new(),
+            auto_check_updates: true,
+            auto_update: false,
+            update_repo: crate::updater::DEFAULT_UPDATE_REPO.to_string(),
+            adaptive_city_cull: false,
+            tex_drain_budget_ms: "auto".to_string(),
+            tex_drain_frame_budget_ms: "auto".to_string(),
+            amd_geom_fast_fp: "auto".to_string(),
+            amd_safe_hw_fp: "auto".to_string(),
+            rt_rehydrate_fast_trace: "auto".to_string(),
+            audio_async: "auto".to_string(),
+            audio_buffer_ms: 0,
+            custom_env: String::new(),
+            rage_rt_directional_shadows: "default".to_string(),
+            rage_rt_local_shadows: "default".to_string(),
+            rage_rt_lod_light_shadows: "default".to_string(),
+            rage_rt_dynamic_shadows: "default".to_string(),
+            rage_bvh_quality: "default".to_string(),
+            rage_directional_shadow_quality: "default".to_string(),
+            rage_local_shadow_quality: "default".to_string(),
+            rage_shadow_soft_shadows: "default".to_string(),
+            rage_shadow_grass_shadows: "default".to_string(),
+            rage_shadow_long_shadows: "default".to_string(),
+            rage_shadow_particle_shadows: "default".to_string(),
+            rage_directional_screen_space_shadow_quality: "default".to_string(),
+            rage_global_illumination_quality: "default".to_string(),
+            rage_lighting_quality: "default".to_string(),
+            rage_reflection_quality: "default".to_string(),
+            rage_mirror_quality: "default".to_string(),
+            rage_volumetrics_quality: "default".to_string(),
+            rage_water_quality: "default".to_string(),
+            rage_water_reflection_ssr: "default".to_string(),
+            rage_lod_scale: "default".to_string(),
+            rage_grass_lod: "default".to_string(),
+            rage_small_cull_threshold: "default".to_string(),
+            rage_tree_quality: "default".to_string(),
+            rage_tessellation: "default".to_string(),
+            rage_particle_quality: "default".to_string(),
+            rage_decal_quality: "default".to_string(),
+            rage_hair_simulation_quality: "default".to_string(),
+            rage_vrs_enabled: "default".to_string(),
         }
     }
 
@@ -1519,7 +1750,79 @@ impl LeoniConfig {
         if self.xess_dir.is_empty() {
             self.xess_dir = def.xess_dir;
         }
+        self.mods_dir = self.mods_dir.trim().to_string();
+        if self.mods_dir.is_empty() {
+            self.mods_dir = def.mods_dir;
+        }
         self.extra_switches = self.extra_switches.trim().to_string();
+        self.update_repo = crate::updater::normalize_repo(&self.update_repo);
+        if !TEX_DRAIN_BUDGET_VALUES.contains(&self.tex_drain_budget_ms.as_str()) {
+            self.tex_drain_budget_ms = def.tex_drain_budget_ms;
+        }
+        if !TEX_DRAIN_FRAME_BUDGET_VALUES.contains(&self.tex_drain_frame_budget_ms.as_str()) {
+            self.tex_drain_frame_budget_ms = def.tex_drain_frame_budget_ms;
+        }
+        for tri in [
+            &mut self.amd_geom_fast_fp,
+            &mut self.amd_safe_hw_fp,
+            &mut self.rt_rehydrate_fast_trace,
+            &mut self.audio_async,
+        ] {
+            if !TRI_AUTO_ON_OFF.contains(&tri.as_str()) {
+                *tri = "auto".to_string();
+            }
+        }
+        if self.audio_buffer_ms != 0 {
+            self.audio_buffer_ms = self.audio_buffer_ms.clamp(20, 500);
+        }
+        self.custom_env = self.custom_env.trim().to_string();
+        for q in [
+            &mut self.rage_rt_directional_shadows,
+            &mut self.rage_rt_local_shadows,
+            &mut self.rage_bvh_quality,
+            &mut self.rage_directional_shadow_quality,
+            &mut self.rage_local_shadow_quality,
+            &mut self.rage_shadow_soft_shadows,
+            &mut self.rage_shadow_grass_shadows,
+            &mut self.rage_global_illumination_quality,
+            &mut self.rage_lighting_quality,
+            &mut self.rage_reflection_quality,
+            &mut self.rage_mirror_quality,
+            &mut self.rage_volumetrics_quality,
+            &mut self.rage_water_quality,
+            &mut self.rage_tree_quality,
+            &mut self.rage_tessellation,
+            &mut self.rage_particle_quality,
+            &mut self.rage_decal_quality,
+            &mut self.rage_hair_simulation_quality,
+        ] {
+            if !RAGE_QUALITY_CHOICES.contains(&q.as_str()) {
+                *q = "default".to_string();
+            }
+        }
+        for sw in [
+            &mut self.rage_rt_lod_light_shadows,
+            &mut self.rage_rt_dynamic_shadows,
+            &mut self.rage_shadow_long_shadows,
+            &mut self.rage_shadow_particle_shadows,
+            &mut self.rage_water_reflection_ssr,
+            &mut self.rage_vrs_enabled,
+        ] {
+            if !RAGE_SWITCH_CHOICES.contains(&sw.as_str()) {
+                *sw = "default".to_string();
+            }
+        }
+        if !RAGE_SS_SHADOW_CHOICES.contains(&self.rage_directional_screen_space_shadow_quality.as_str()) {
+            self.rage_directional_screen_space_shadow_quality = "default".to_string();
+        }
+        for lod in [&mut self.rage_lod_scale, &mut self.rage_grass_lod] {
+            if !RAGE_LOD_CHOICES.contains(&lod.as_str()) {
+                *lod = "default".to_string();
+            }
+        }
+        if !RAGE_CULL_CHOICES.contains(&self.rage_small_cull_threshold.as_str()) {
+            self.rage_small_cull_threshold = "default".to_string();
+        }
         self
     }
 
@@ -1570,6 +1873,7 @@ impl LeoniConfig {
         get_str("fsr_dir", &mut cfg.fsr_dir);
         get_str("dlss_dir", &mut cfg.dlss_dir);
         get_str("xess_dir", &mut cfg.xess_dir);
+        get_str("mods_dir", &mut cfg.mods_dir);
         get_str("console", &mut cfg.console);
         get_str("resolution", &mut cfg.resolution);
         get_str("upscaler", &mut cfg.upscaler);
@@ -1703,6 +2007,46 @@ impl LeoniConfig {
         get_str("right_stick_curve", &mut cfg.right_stick_curve);
         get_bool("skip_intro", &mut cfg.skip_intro);
         get_str("extra_switches", &mut cfg.extra_switches);
+        get_bool("auto_check_updates", &mut cfg.auto_check_updates);
+        get_bool("auto_update", &mut cfg.auto_update);
+        get_str("update_repo", &mut cfg.update_repo);
+        get_bool("adaptive_city_cull", &mut cfg.adaptive_city_cull);
+        get_str("tex_drain_budget_ms", &mut cfg.tex_drain_budget_ms);
+        get_str("tex_drain_frame_budget_ms", &mut cfg.tex_drain_frame_budget_ms);
+        get_str("amd_geom_fast_fp", &mut cfg.amd_geom_fast_fp);
+        get_str("amd_safe_hw_fp", &mut cfg.amd_safe_hw_fp);
+        get_str("rt_rehydrate_fast_trace", &mut cfg.rt_rehydrate_fast_trace);
+        get_str("audio_async", &mut cfg.audio_async);
+        get_u32("audio_buffer_ms", &mut cfg.audio_buffer_ms);
+        get_str("custom_env", &mut cfg.custom_env);
+        get_str("rage_rt_directional_shadows", &mut cfg.rage_rt_directional_shadows);
+        get_str("rage_rt_local_shadows", &mut cfg.rage_rt_local_shadows);
+        get_str("rage_rt_lod_light_shadows", &mut cfg.rage_rt_lod_light_shadows);
+        get_str("rage_rt_dynamic_shadows", &mut cfg.rage_rt_dynamic_shadows);
+        get_str("rage_bvh_quality", &mut cfg.rage_bvh_quality);
+        get_str("rage_directional_shadow_quality", &mut cfg.rage_directional_shadow_quality);
+        get_str("rage_local_shadow_quality", &mut cfg.rage_local_shadow_quality);
+        get_str("rage_shadow_soft_shadows", &mut cfg.rage_shadow_soft_shadows);
+        get_str("rage_shadow_grass_shadows", &mut cfg.rage_shadow_grass_shadows);
+        get_str("rage_shadow_long_shadows", &mut cfg.rage_shadow_long_shadows);
+        get_str("rage_shadow_particle_shadows", &mut cfg.rage_shadow_particle_shadows);
+        get_str("rage_directional_screen_space_shadow_quality", &mut cfg.rage_directional_screen_space_shadow_quality);
+        get_str("rage_global_illumination_quality", &mut cfg.rage_global_illumination_quality);
+        get_str("rage_lighting_quality", &mut cfg.rage_lighting_quality);
+        get_str("rage_reflection_quality", &mut cfg.rage_reflection_quality);
+        get_str("rage_mirror_quality", &mut cfg.rage_mirror_quality);
+        get_str("rage_volumetrics_quality", &mut cfg.rage_volumetrics_quality);
+        get_str("rage_water_quality", &mut cfg.rage_water_quality);
+        get_str("rage_water_reflection_ssr", &mut cfg.rage_water_reflection_ssr);
+        get_str("rage_lod_scale", &mut cfg.rage_lod_scale);
+        get_str("rage_grass_lod", &mut cfg.rage_grass_lod);
+        get_str("rage_small_cull_threshold", &mut cfg.rage_small_cull_threshold);
+        get_str("rage_tree_quality", &mut cfg.rage_tree_quality);
+        get_str("rage_tessellation", &mut cfg.rage_tessellation);
+        get_str("rage_particle_quality", &mut cfg.rage_particle_quality);
+        get_str("rage_decal_quality", &mut cfg.rage_decal_quality);
+        get_str("rage_hair_simulation_quality", &mut cfg.rage_hair_simulation_quality);
+        get_str("rage_vrs_enabled", &mut cfg.rage_vrs_enabled);
 
         cfg.normalize(paths)
     }
@@ -2079,6 +2423,65 @@ impl LeoniConfig {
                 c.fg_multiplier = 2;
                 c.fps_cap = 120;
             }
+            "ps5-pro-1080-sharp"
+            | "ps5-pro-1080-fluid-fg"
+            | "ps5-pro-1440-sharp"
+            | "ps5-pro-1440-fluid-fg"
+            | "ps5-pro-4k-upscaled" => {
+                reset_tuning(&mut c);
+                c.preset = preset_key.to_string();
+                c.console = "ps5-pro".to_string();
+                c.ultrawide = false;
+                c.upscaler = best_upscaler.to_string();
+                c.scaling_mode = "1/1".to_string();
+                c.fsr_version = best_fsr_ver.to_string();
+                c.graphics_preset = "default".to_string();
+                c.sharpening = "0.2".to_string();
+                c.ray_reconstruction_opt_out = false;
+                if hw.supports_dlss_sr() {
+                    c.ray_reconstruction = true;
+                    if c.reflex_mode == "default" {
+                        c.reflex_mode = "boost".to_string();
+                    }
+                }
+                match preset_key {
+                    "ps5-pro-1080-sharp" => {
+                        c.resolution = "1920x1080".to_string();
+                        c.upscaler_mode = "ultra quality".to_string();
+                        c.frame_gen_mode = "off".to_string();
+                        c.fg_multiplier = 2;
+                        c.fps_cap = 120;
+                    }
+                    "ps5-pro-1080-fluid-fg" => {
+                        c.resolution = "1920x1080".to_string();
+                        c.upscaler_mode = "ultra quality".to_string();
+                        c.frame_gen_mode = best_fg.to_string();
+                        c.fg_multiplier = 2;
+                        c.fps_cap = 120;
+                    }
+                    "ps5-pro-1440-sharp" => {
+                        c.resolution = "2560x1440".to_string();
+                        c.upscaler_mode = "quality".to_string();
+                        c.frame_gen_mode = "off".to_string();
+                        c.fg_multiplier = 2;
+                        c.fps_cap = 120;
+                    }
+                    "ps5-pro-1440-fluid-fg" => {
+                        c.resolution = "2560x1440".to_string();
+                        c.upscaler_mode = "quality".to_string();
+                        c.frame_gen_mode = best_fg.to_string();
+                        c.fg_multiplier = 2;
+                        c.fps_cap = 120;
+                    }
+                    _ => {
+                        c.resolution = "3840x2160".to_string();
+                        c.upscaler_mode = "balanced".to_string();
+                        c.frame_gen_mode = best_fg.to_string();
+                        c.fg_multiplier = 2;
+                        c.fps_cap = 120;
+                    }
+                }
+            }
             "series-x-1080-anr3x" => {
                 reset_tuning(&mut c);
                 c.preset = preset_key.to_string();
@@ -2412,6 +2815,27 @@ pub fn parse_extra_switches(text: &str) -> Vec<(String, String)> {
     out
 }
 
+pub fn parse_custom_env(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with(';') {
+            continue;
+        }
+        if let Some((k, v)) = trimmed.split_once('=') {
+            let key = k.trim();
+            let val = v.trim();
+            if !key.is_empty()
+                && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && !key.as_bytes()[0].is_ascii_digit()
+            {
+                out.push((key.to_string(), val.to_string()));
+            }
+        }
+    }
+    out
+}
+
 pub fn build_env_vars(
     cfg: &LeoniConfig,
     paths: &LeoniPaths,
@@ -2436,7 +2860,7 @@ pub fn build_env_vars(
     if emit_res {
         set("LEONI_RESOLUTION", format!("{res_w}x{res_h}"));
     }
-    // Unified v3.7.1 accepts frame_rate = 120 directly in settings.ini; only pass env for 90/144/240.
+    // Unified v4.0.0 accepts frame_rate = 120 directly in settings.ini; only pass env for 90/144/240.
     // Fallbacks v3.6.0 / v3.5.9 still need LEONI_FRAME_RATE=120.
     let emit_fps_env = if engine == ActiveEngine::Unified {
         c.fps_cap > 60 && c.fps_cap != 120
@@ -2478,7 +2902,7 @@ pub fn build_env_vars(
         set("LEONI_PROCESS_PRIORITY", c.process_priority.clone());
     }
 
-    // Shared flags supported by LEONI Unified v3.7.1, Fallback v3.6.0, and Fallback v3.5.9
+    // Shared flags supported by LEONI Unified v4.0.0, Fallback v3.6.0, and Fallback v3.5.9
     if c.fsr_version != "auto" {
         set("LEONI_FSR_VERSION", c.fsr_version.clone());
     }
@@ -2506,7 +2930,7 @@ pub fn build_env_vars(
     if !c.p11_split {
         set("LEONI_P11_SPLIT", "0".to_string());
     }
-    // v3.5+ runtime switches (supported by Unified v3.7.1, Fallback v3.6.0, and Fallback v3.5.9)
+    // v3.5+ runtime switches (supported by Unified v4.0.0, Fallback v3.6.0, and Fallback v3.5.9)
     if !c.copy_slab_reuse {
         set("LEONI_COPY_SLAB_REUSE", "0".to_string());
     }
@@ -2623,6 +3047,8 @@ pub fn build_env_vars(
     }
     if c.disable_native_mods {
         set("LEONI_NO_MODS", "1".to_string());
+    } else if !c.mods_dir.is_empty() {
+        set("LEONI_MODS_DIR", c.mods_dir.clone());
     }
     if !c.ds_triggers {
         set("LEONI_DS_TRIGGERS", "0".to_string());
@@ -2718,7 +3144,47 @@ pub fn build_env_vars(
         _ => {}
     }
 
+    // v4.0.0 engine optimization & audio switches
+    if c.adaptive_city_cull {
+        set("LEONI_ADAPTIVE_CITY_CULL", "1".to_string());
+    }
+    if c.tex_drain_budget_ms != "auto" {
+        set("LEONI_TEX_DRAIN_BUDGET_MS", c.tex_drain_budget_ms.clone());
+    }
+    if c.tex_drain_frame_budget_ms != "auto" {
+        set(
+            "LEONI_TEX_DRAIN_FRAME_BUDGET_MS",
+            c.tex_drain_frame_budget_ms.clone(),
+        );
+    }
+    match c.amd_geom_fast_fp.as_str() {
+        "on" => set("LEONI_AMD_GEOM_FAST_FP", "1".to_string()),
+        "off" => set("LEONI_AMD_GEOM_FAST_FP", "0".to_string()),
+        _ => {}
+    }
+    match c.amd_safe_hw_fp.as_str() {
+        "on" => set("LEONI_AMD_SAFE_HW_FP", "1".to_string()),
+        "off" => set("LEONI_AMD_SAFE_HW_FP", "0".to_string()),
+        _ => {}
+    }
+    match c.rt_rehydrate_fast_trace.as_str() {
+        "on" => set("LEONI_RT_REHYDRATE_FAST_TRACE", "1".to_string()),
+        "off" => set("LEONI_RT_REHYDRATE_FAST_TRACE", "0".to_string()),
+        _ => {}
+    }
+    match c.audio_async.as_str() {
+        "on" => set("LEONI_AUDIO_ASYNC", "1".to_string()),
+        "off" => set("LEONI_AUDIO_ASYNC", "0".to_string()),
+        _ => {}
+    }
+    if c.audio_buffer_ms > 0 {
+        set("LEONI_AUDIO_BUFFER_MS", c.audio_buffer_ms.to_string());
+    }
+
     for (k, v) in parse_extra_switches(&c.extra_switches) {
+        set(&k, v);
+    }
+    for (k, v) in parse_custom_env(&c.custom_env) {
         set(&k, v);
     }
 
@@ -3656,6 +4122,34 @@ pub fn sync_settings_ini(
         "ped_prop_max_texture_quality",
         "vehicle_max_texture_quality",
         "weapon_max_texture_quality",
+        // Curated RAGE [untested] keys managed by World -> Advanced RAGE Overrides
+        "rt_directional_shadows",
+        "rt_local_shadows",
+        "rt_lod_light_shadows",
+        "rt_dynamic_shadows",
+        "bvh_quality",
+        "directional_shadow_quality",
+        "local_shadow_quality",
+        "shadow_soft_shadows",
+        "shadow_grass_shadows",
+        "shadow_long_shadows",
+        "shadow_particle_shadows",
+        "directional_screen_space_shadow_quality",
+        "global_illumination_quality",
+        "lighting_quality",
+        "reflection_quality",
+        "mirror_quality",
+        "volumetrics_quality",
+        "water_quality",
+        "water_reflection_ssr",
+        "grass_lod",
+        "small_cull_threshold",
+        "tree_quality",
+        "tessellation",
+        "particle_quality",
+        "decal_quality",
+        "hair_simulation_quality",
+        "vrs_enabled",
     ]);
     remove_ini_keys(&mut lines, "untested", &managed_keys);
     let active_untested = if c.graphics_preset != "default" {
@@ -3667,6 +4161,46 @@ pub fn sync_settings_ini(
     };
     for &(k, v) in active_untested {
         upsert_ini_key(&mut lines, "untested", k, v);
+    }
+
+    // Apply per-knob RAGE [untested] overrides on top of the active preset when != "default".
+    let rage_overrides: [(&str, &str); 28] = [
+        ("rt_directional_shadows", &c.rage_rt_directional_shadows),
+        ("rt_local_shadows", &c.rage_rt_local_shadows),
+        ("rt_lod_light_shadows", &c.rage_rt_lod_light_shadows),
+        ("rt_dynamic_shadows", &c.rage_rt_dynamic_shadows),
+        ("bvh_quality", &c.rage_bvh_quality),
+        ("directional_shadow_quality", &c.rage_directional_shadow_quality),
+        ("local_shadow_quality", &c.rage_local_shadow_quality),
+        ("shadow_soft_shadows", &c.rage_shadow_soft_shadows),
+        ("shadow_grass_shadows", &c.rage_shadow_grass_shadows),
+        ("shadow_long_shadows", &c.rage_shadow_long_shadows),
+        ("shadow_particle_shadows", &c.rage_shadow_particle_shadows),
+        (
+            "directional_screen_space_shadow_quality",
+            &c.rage_directional_screen_space_shadow_quality,
+        ),
+        ("global_illumination_quality", &c.rage_global_illumination_quality),
+        ("lighting_quality", &c.rage_lighting_quality),
+        ("reflection_quality", &c.rage_reflection_quality),
+        ("mirror_quality", &c.rage_mirror_quality),
+        ("volumetrics_quality", &c.rage_volumetrics_quality),
+        ("water_quality", &c.rage_water_quality),
+        ("water_reflection_ssr", &c.rage_water_reflection_ssr),
+        ("lod_scale", &c.rage_lod_scale),
+        ("grass_lod", &c.rage_grass_lod),
+        ("small_cull_threshold", &c.rage_small_cull_threshold),
+        ("tree_quality", &c.rage_tree_quality),
+        ("tessellation", &c.rage_tessellation),
+        ("particle_quality", &c.rage_particle_quality),
+        ("decal_quality", &c.rage_decal_quality),
+        ("hair_simulation_quality", &c.rage_hair_simulation_quality),
+        ("vrs_enabled", &c.rage_vrs_enabled),
+    ];
+    for (k, v) in rage_overrides {
+        if v != "default" {
+            upsert_ini_key(&mut lines, "untested", k, v);
+        }
     }
 
     let mut out = lines.join("\n");
@@ -3867,10 +4401,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v3.7.1 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
+            name: "Runtime binaries (Unified v4.0.0 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v3.7.1: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
+                "Unified v4.0.0: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -4680,7 +5214,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v3.7.1 (based on vodka v0.8.1) adds PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v4.0.0 (based on vodka v0.8.1) adds extreme CPU draw/descriptor pipeline tuning, PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -6047,6 +6581,81 @@ mod tests {
                 "invalid case #{idx} must be rejected"
             );
         }
+
+        let _ = fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn v400_engine_knobs_custom_env_and_rage_untested_overrides_work_cleanly() {
+        let td = temp_dir("v400_knobs");
+        let paths = LeoniPaths::from_root(td.clone());
+        let hw = mock_amd_hw();
+
+        let mut cfg = LeoniConfig::defaults(&paths);
+        // Default state emits none of the opt-in v4.0.0 overrides.
+        let def_env: BTreeMap<String, String> =
+            build_env_vars(&cfg, &paths, &hw).into_iter().collect();
+        assert!(!def_env.contains_key("LEONI_ADAPTIVE_CITY_CULL"));
+        assert!(!def_env.contains_key("LEONI_TEX_DRAIN_BUDGET_MS"));
+        assert!(!def_env.contains_key("LEONI_AMD_GEOM_FAST_FP"));
+        assert!(!def_env.contains_key("LEONI_AUDIO_BUFFER_MS"));
+
+        // Enable v4.0.0 knobs + multiline custom_env with comments and invalid keys filtered out.
+        cfg.adaptive_city_cull = true;
+        cfg.tex_drain_budget_ms = "1.0".to_string();
+        cfg.tex_drain_frame_budget_ms = "2.0".to_string();
+        cfg.amd_geom_fast_fp = "off".to_string();
+        cfg.amd_safe_hw_fp = "on".to_string();
+        cfg.rt_rehydrate_fast_trace = "off".to_string();
+        cfg.audio_async = "off".to_string();
+        cfg.audio_buffer_ms = 120;
+        cfg.custom_env = "# comment\nLARP_CUSTOM_TEST=42\n9BAD=ignore\nLEONI_CUSTOM_FLAG = yes\n".to_string();
+
+        let env: BTreeMap<String, String> =
+            build_env_vars(&cfg, &paths, &hw).into_iter().collect();
+        assert_eq!(env.get("LEONI_ADAPTIVE_CITY_CULL").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_TEX_DRAIN_BUDGET_MS").map(String::as_str), Some("1.0"));
+        assert_eq!(env.get("LEONI_TEX_DRAIN_FRAME_BUDGET_MS").map(String::as_str), Some("2.0"));
+        assert_eq!(env.get("LEONI_AMD_GEOM_FAST_FP").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_AMD_SAFE_HW_FP").map(String::as_str), Some("1"));
+        assert_eq!(env.get("LEONI_RT_REHYDRATE_FAST_TRACE").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_AUDIO_ASYNC").map(String::as_str), Some("0"));
+        assert_eq!(env.get("LEONI_AUDIO_BUFFER_MS").map(String::as_str), Some("120"));
+        assert_eq!(env.get("LARP_CUSTOM_TEST").map(String::as_str), Some("42"));
+        assert_eq!(env.get("LEONI_CUSTOM_FLAG").map(String::as_str), Some("yes"));
+        assert!(!env.contains_key("9BAD"));
+
+        // Verify curated RAGE [untested] overrides compose on top of preset and clear when returned to default.
+        let ini_path = td.join("settings.ini");
+
+        cfg.graphics_preset = "default_lod".to_string();
+        cfg.rage_lod_scale = "0.5".to_string();
+        cfg.rage_bvh_quality = "medium".to_string();
+        cfg.rage_vrs_enabled = "on".to_string();
+        sync_settings_ini(&cfg, &paths, &hw, Some(&ini_path)).unwrap();
+        let text = fs::read_to_string(&ini_path).unwrap();
+        assert!(text.contains("lod_scale = 0.5"), "override must beat preset:\n{text}");
+        assert!(text.contains("bvh_quality = medium"), "missing bvh_quality:\n{text}");
+        assert!(text.contains("vrs_enabled = on"), "missing vrs_enabled:\n{text}");
+
+        // Resetting back to default removes stale RAGE override keys cleanly.
+        cfg.graphics_preset = "default".to_string();
+        cfg.rage_lod_scale = "default".to_string();
+        cfg.rage_bvh_quality = "default".to_string();
+        cfg.rage_vrs_enabled = "default".to_string();
+        sync_settings_ini(&cfg, &paths, &hw, Some(&ini_path)).unwrap();
+        let clean = fs::read_to_string(&ini_path).unwrap();
+        assert!(!clean.contains("bvh_quality ="), "stale key remained:\n{clean}");
+        assert!(!clean.contains("vrs_enabled ="), "stale key remained:\n{clean}");
+
+        // Verify PS5 Pro presets are evaluated and apply ps5-pro console cleanly.
+        let presets = evaluate_presets_for_hardware(&hw);
+        assert!(presets.iter().any(|p| p.key == "ps5-pro-1080-sharp" && p.console_tag == "PS5 Pro"));
+        assert!(presets.iter().any(|p| p.key == "ps5-pro-1080-fluid-fg" && p.fit == "recommended"));
+        let applied = cfg.apply_preset_for("ps5-pro-1080-fluid-fg", &hw, &paths);
+        assert_eq!(applied.console, "ps5-pro");
+        assert_eq!(applied.resolution, "1920x1080");
+        assert_eq!(applied.frame_gen_mode, "anr");
 
         let _ = fs::remove_dir_all(&td);
     }
