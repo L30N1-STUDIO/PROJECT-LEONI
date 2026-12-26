@@ -1,11 +1,11 @@
-; PROJECT LEONI v3.7.1 - Inno Setup 6 Installer Script
+; PROJECT LEONI v4.0.0 - Inno Setup 6 Installer Script
 ; Build default (Clean Public) installer:
 ;   ISCC.exe installer\leoni-setup.iss
 ;
 ; Optional overrides:
 ;   /DLauncherExe="path\to\LEONI.exe"
 ;   /DAppTitle="PROJECT LEONI"
-;   /DOutputBaseName="PROJECT-LEONI-v3.7.1-Setup"
+;   /DOutputBaseName="PROJECT-LEONI-v4.0.0-Setup"
 ;   /DOutputDir="path\to\output"
 
 #ifndef AppVersion
@@ -60,13 +60,16 @@ WizardStyle=modern dynamic
 WizardStyle=modern
 #endif
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Dirs]
+Name: "{app}\mods"
 
 [Files]
 Source: "{#LauncherExe}"; DestDir: "{app}"; DestName: "LEONI.exe"; Flags: ignoreversion
