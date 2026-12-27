@@ -122,6 +122,7 @@ pub const STICK_CURVES: &[&str] = &["linear", "quadratic"];
 pub const TEX_DRAIN_BUDGET_VALUES: &[&str] = &["auto", "0", "0.5", "1.0", "1.5", "2.0", "3.0", "4.0"];
 pub const TEX_DRAIN_FRAME_BUDGET_VALUES: &[&str] = &["auto", "0", "1.0", "2.0", "3.0", "4.0", "6.0", "8.0"];
 pub const TRI_AUTO_ON_OFF: &[&str] = &["auto", "on", "off"];
+pub const ADAPTIVE_CULL_MODES: &[&str] = &["off", "subtle", "balanced", "aggressive"];
 pub const RAGE_QUALITY_CHOICES: &[&str] = &["default", "low", "medium", "high", "ultra"];
 pub const RAGE_SWITCH_CHOICES: &[&str] = &["default", "off", "on"];
 pub const RAGE_SS_SHADOW_CHOICES: &[&str] = &["default", "0", "1", "2", "3"];
@@ -454,6 +455,8 @@ pub struct LeoniConfig {
     // v4.0.0 engine performance & audio tuning knobs
     #[serde(default)]
     pub adaptive_city_cull: bool,
+    #[serde(default = "default_off")]
+    pub adaptive_city_cull_mode: String,
     #[serde(default = "default_auto")]
     pub tex_drain_budget_ms: String,
     #[serde(default = "default_auto")]
@@ -1467,6 +1470,7 @@ impl LeoniConfig {
             auto_update: false,
             update_repo: crate::updater::DEFAULT_UPDATE_REPO.to_string(),
             adaptive_city_cull: false,
+            adaptive_city_cull_mode: "off".to_string(),
             tex_drain_budget_ms: "auto".to_string(),
             tex_drain_frame_budget_ms: "auto".to_string(),
             amd_geom_fast_fp: "auto".to_string(),
@@ -1756,6 +1760,14 @@ impl LeoniConfig {
         }
         self.extra_switches = self.extra_switches.trim().to_string();
         self.update_repo = crate::updater::normalize_repo(&self.update_repo);
+        if !ADAPTIVE_CULL_MODES.contains(&self.adaptive_city_cull_mode.as_str()) {
+            self.adaptive_city_cull_mode = if self.adaptive_city_cull {
+                "balanced".to_string()
+            } else {
+                "off".to_string()
+            };
+        }
+        self.adaptive_city_cull = self.adaptive_city_cull_mode != "off";
         if !TEX_DRAIN_BUDGET_VALUES.contains(&self.tex_drain_budget_ms.as_str()) {
             self.tex_drain_budget_ms = def.tex_drain_budget_ms;
         }
@@ -2011,6 +2023,15 @@ impl LeoniConfig {
         get_bool("auto_update", &mut cfg.auto_update);
         get_str("update_repo", &mut cfg.update_repo);
         get_bool("adaptive_city_cull", &mut cfg.adaptive_city_cull);
+        if obj.get("adaptive_city_cull_mode").and_then(Value::as_str).is_some() {
+            get_str("adaptive_city_cull_mode", &mut cfg.adaptive_city_cull_mode);
+        } else if obj.get("adaptive_city_cull").and_then(Value::as_bool).is_some() {
+            cfg.adaptive_city_cull_mode = if cfg.adaptive_city_cull {
+                "balanced".to_string()
+            } else {
+                "off".to_string()
+            };
+        }
         get_str("tex_drain_budget_ms", &mut cfg.tex_drain_budget_ms);
         get_str("tex_drain_frame_budget_ms", &mut cfg.tex_drain_frame_budget_ms);
         get_str("amd_geom_fast_fp", &mut cfg.amd_geom_fast_fp);
@@ -3145,9 +3166,7 @@ pub fn build_env_vars(
     }
 
     // v4.0.0 engine optimization & audio switches
-    if c.adaptive_city_cull {
-        set("LEONI_ADAPTIVE_CITY_CULL", "1".to_string());
-    }
+    // Note: `adaptive_city_cull` syncs via settings.ini so F10 stays live & editable mid-game.
     if c.tex_drain_budget_ms != "auto" {
         set("LEONI_TEX_DRAIN_BUDGET_MS", c.tex_drain_budget_ms.clone());
     }
@@ -4076,6 +4095,7 @@ pub fn sync_settings_ini(
         upsert_ini_key(&mut lines, "picture", "first_person_fov", &c.first_person_fov);
     }
     upsert_ini_key(&mut lines, "picture", "draw_scale", &c.draw_scale);
+    upsert_ini_key(&mut lines, "picture", "adaptive_city_cull", &c.adaptive_city_cull_mode);
     upsert_ini_key(&mut lines, "picture", "crowd_density", &c.crowd_density);
     upsert_ini_key(&mut lines, "picture", "traffic_density", &c.traffic_density);
     upsert_ini_key(&mut lines, "picture", "depth_of_field", switch_str(c.depth_of_field));
@@ -4401,10 +4421,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v4.0.0 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
+            name: "Runtime binaries (Unified v4.0.1 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v4.0.0: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
+                "Unified v4.0.1: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -5214,7 +5234,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v4.0.0 (based on vodka v0.8.1) adds extreme CPU draw/descriptor pipeline tuning, PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v4.0.1 (based on vodka v0.8.1) adds Adaptive City Cull v2, extreme CPU draw/descriptor pipeline tuning, PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -6602,6 +6622,7 @@ mod tests {
 
         // Enable v4.0.0 knobs + multiline custom_env with comments and invalid keys filtered out.
         cfg.adaptive_city_cull = true;
+        cfg.adaptive_city_cull_mode = "balanced".to_string();
         cfg.tex_drain_budget_ms = "1.0".to_string();
         cfg.tex_drain_frame_budget_ms = "2.0".to_string();
         cfg.amd_geom_fast_fp = "off".to_string();
@@ -6613,7 +6634,8 @@ mod tests {
 
         let env: BTreeMap<String, String> =
             build_env_vars(&cfg, &paths, &hw).into_iter().collect();
-        assert_eq!(env.get("LEONI_ADAPTIVE_CITY_CULL").map(String::as_str), Some("1"));
+        // adaptive_city_cull syncs via settings.ini so F10 stays unlocked.
+        assert!(!env.contains_key("LEONI_ADAPTIVE_CITY_CULL"));
         assert_eq!(env.get("LEONI_TEX_DRAIN_BUDGET_MS").map(String::as_str), Some("1.0"));
         assert_eq!(env.get("LEONI_TEX_DRAIN_FRAME_BUDGET_MS").map(String::as_str), Some("2.0"));
         assert_eq!(env.get("LEONI_AMD_GEOM_FAST_FP").map(String::as_str), Some("0"));
@@ -6634,6 +6656,7 @@ mod tests {
         cfg.rage_vrs_enabled = "on".to_string();
         sync_settings_ini(&cfg, &paths, &hw, Some(&ini_path)).unwrap();
         let text = fs::read_to_string(&ini_path).unwrap();
+        assert!(text.contains("adaptive_city_cull = balanced"), "missing adaptive_city_cull:\n{text}");
         assert!(text.contains("lod_scale = 0.5"), "override must beat preset:\n{text}");
         assert!(text.contains("bvh_quality = medium"), "missing bvh_quality:\n{text}");
         assert!(text.contains("vrs_enabled = on"), "missing vrs_enabled:\n{text}");

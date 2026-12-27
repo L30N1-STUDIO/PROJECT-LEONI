@@ -22,9 +22,10 @@
     logs: [],
     busy: false,
     lastActiveFgMode: "anr",
+    lastActiveCullMode: "balanced",
     searchIndex: [],
     searchSelectedIdx: 0,
-    appVersion: "4.0.0",
+    appVersion: "4.0.1",
     updateInfo: null,
     updateBusy: false,
     updateDismissedTag: "",
@@ -144,6 +145,7 @@
     tuning: [
       "engine_mode",
       "adaptive_city_cull",
+      "adaptive_city_cull_mode",
       "subrender_workers",
       "cpu_cores",
       "defer_lists",
@@ -274,7 +276,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v4.0.0",
+      version: "LEONI Unified v4.0.1",
       binary: "leoni-unified.exe",
     };
   }
@@ -616,8 +618,18 @@
 
     const qCull = $("#quick-cull");
     const qCullSub = $("#quick-cull-sub");
-    if (qCull) qCull.checked = Boolean(cfg.adaptive_city_cull);
-    if (qCullSub) qCullSub.textContent = cfg.adaptive_city_cull ? "On (Dynamic dense-city LOD)" : "Off (Native fixed LOD)";
+    const cullMode = cfg.adaptive_city_cull_mode || (cfg.adaptive_city_cull ? "balanced" : "off");
+    if (cullMode !== "off") state.lastActiveCullMode = cullMode;
+    if (qCull) qCull.checked = cullMode !== "off";
+    if (qCullSub) {
+      const cullLabels = {
+        off: "Off (Native fixed LOD)",
+        subtle: "Subtle (Props & vehicle LOD)",
+        balanced: "Balanced (Auto LOD + light density)",
+        aggressive: "Aggressive (Max downtown CPU rescue)",
+      };
+      qCullSub.textContent = cullLabels[cullMode] || "Off (Native fixed LOD)";
+    }
 
     const qOverlay = $("#quick-overlay");
     const qOverlaySub = $("#quick-overlay-sub");
@@ -1412,7 +1424,7 @@
     "batch_detile", "residency_priority", "copy_slab_reuse", "lighting_split",
     "p11_split", "instance_list_guard", "async_close", "dedicated_present_queue",
     "cpu_cores", "audio_mmcss", "audio_async", "audio_buffer_ms", "audio_lock",
-    "adaptive_mip_limits", "adaptive_city_cull", "tex_drain_budget_ms",
+    "adaptive_mip_limits", "adaptive_city_cull", "adaptive_city_cull_mode", "tex_drain_budget_ms",
     "tex_drain_frame_budget_ms", "amd_geom_fast_fp", "amd_safe_hw_fp",
     "rt_rehydrate_fast_trace", "pipeline_wait_ms", "keep_drawn_pipelines",
     "keep_world_load", "wait_spin_us", "copy_memo", "dstorage_workers",
@@ -1440,6 +1452,9 @@
     state.config[field] = value;
     if (field === "perf_overlay_mode") {
       state.config.perf_overlay = value !== "off";
+    } else if (field === "adaptive_city_cull_mode") {
+      state.config.adaptive_city_cull = value !== "off";
+      if (value !== "off") state.lastActiveCullMode = value;
     } else if (field === "dlss_int8_fg" && value === true) {
       state.config.use_mfg_unlocker = false;
     } else if (field === "use_mfg_unlocker" && value === true) {
@@ -2215,7 +2230,7 @@
     const qCull = $("#quick-cull");
     if (qCull) {
       qCull.addEventListener("change", () => {
-        mutateConfig("adaptive_city_cull", qCull.checked);
+        mutateConfig("adaptive_city_cull_mode", qCull.checked ? (state.lastActiveCullMode || "balanced") : "off");
       });
     }
     const qOverlay = $("#quick-overlay");
@@ -2513,7 +2528,7 @@
     buildSearchIndex();
     try {
       const data = await rpc("init");
-      state.appVersion = data.app_version || "4.0.0";
+      state.appVersion = data.app_version || "4.0.1";
       state.config = data.config;
       state.defaults = data.defaults || null;
       state.hardware = data.hardware || null;
