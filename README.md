@@ -50,7 +50,7 @@ Version 4.0.1 builds on the v4.0.0 **Extreme Engine CPU & Memory Overhaul** (`vo
 | Runtime | Binary | Shader Replacement Pack | Purpose |
 | :--- | :--- | :--- | :--- |
 | **LEONI Unified v4.0.1** *(Auto default)* | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | Primary Fat LTO `x86-64-v3` runtime for AMD Radeon, NVIDIA GeForce, and Intel Arc with the full v4.0.x CPU, memory, RT, Adaptive City Cull v2, audio, and overlay stack. |
-| **LEONI Fallback v3.6.0** | `bin/leoni-fallback.exe` | `bin/shader-replace-fallback/` | Verified v3.6.0 PGO fallback engine for stability troubleshooting or A/B benchmarking. |
+| **LEONI Fallback v3.7.1** | `bin/leoni-fallback.exe` | `bin/shader-replace-fallback/` | Verified pre-extreme v3.7.1 (`vodka v0.8.1` base) fallback engine for stability troubleshooting or A/B benchmarking. |
 | **LEONI Fallback v3.5.9** | `bin/leoni-fallback-359.exe` | `bin/shader-replace-fallback-359/` | Verified v3.5.9 PGO fallback engine with Wave 6 CPU/streaming optimizations and lock-free card memory. |
 
 ### Core Engine Engineering Upgrades (v4.0.0 - v4.0.1)
@@ -81,7 +81,7 @@ Version 4.0.1 builds on the v4.0.0 **Extreme Engine CPU & Memory Overhaul** (`vo
 > **Shader Cache Compatibility Note:**
 > - **Upgrading from `v4.0.0`**: Zero shader recompilation required (`v4.0.1` keeps all shaders and pipeline keys identical to `v4.0.0`).
 > - **Upgrading from `v3.7.x`**: Your warm pipeline manifests and caches are preserved; only shaders touched by updated replacement DXIL files or changed shader FP flags perform a brief incremental refresh.
-> - **Upgrading from `v3.5.9` or `v3.6.0`**: First launch performs a one-time cache rebuild (about 4 to 5 minutes, or run **Pre-Warm Shaders** from Play). Subsequent launches reuse the warm cache with zero shader misses.
+> - **Upgrading from `v3.5.9`, `v3.6.0`, or `v3.7.1`**: First launch performs a one-time cache rebuild (or run **Pre-Warm Shaders** from Play). Subsequent launches reuse the warm cache with zero shader misses.
 
 ---
 
@@ -89,16 +89,16 @@ Version 4.0.1 builds on the v4.0.0 **Extreme Engine CPU & Memory Overhaul** (`vo
 
 Dense downtown city scenes can push over 8,000 to 11,000 draw calls per frame, bottlenecking the title's own CPU submission thread even when your GPU has headroom. **Adaptive City Cull v2** runs a lock-free closed-loop controller driven by QPC inter-present frame timing (`ema_ms`) and per-frame draw counts (`ema_draws`) with hysteresis and sustained dwell guards so cutscenes and interiors never false-trigger:
 
-- **Zero Effect Outside Dense Cities**: When draw calls or frame times stay healthy (Tier 0), all graphics and population settings automatically restore to your exact preset or console baseline (`o.written().or(o.title)`), including **PS5 Pro** baselines.
-- **Hitch-Free Tier Stepping**: Smooth 1-tier step-up and step-down transitions with cooldowns and orthogonal population throttling (if you already lowered manual Crowd/Traffic density below `85%`, the adaptive population multiplier stays out of your way).
+- **Zero Effect Outside Dense Cities**: When draw calls or frame times stay healthy (Tier 0), all graphics and population settings automatically restore to your exact preset or `draw_scale`-adjusted console baseline (`o.written()` or `scaled_default`), including **PS5 Pro** baselines and custom `draw_scale` values (such as `60%`).
+- **Hitch-Free Tier Stepping & Fast-React Guard**: Smooth 1-tier step-up and step-down transitions with cooldowns, a **550 ms Fast-React High-Draw Guard** when frames spike above `8,500` draws and `32 ms`, and orthogonal population throttling (if you already lowered manual Crowd/Traffic density below `85%`, the adaptive population multiplier stays out of your way).
 - **Live Controls Everywhere**: Switch freely between `Off`, `Subtle`, `Balanced`, and `Aggressive` from the launcher (**Play** Quick Controls or **Engine** tab), in `settings.ini` (`[picture] adaptive_city_cull`), or live in-game under **F10 -> World -> Detail -> Adaptive city cull**.
 
 | Mode | Max Tier | Trigger Threshold (Frame Time + Draws) | What It Adjusts in Dense City | Recommended Use |
 | :--- | :---: | :--- | :--- | :--- |
 | **Off** *(Default)* | 0 | Disabled | Fixed native/preset LOD and population at all times. | Pure visual fidelity or native engine benchmarking. |
 | **Subtle** | Tier 2 | `> 31 ms` + `> 5,800` draws | Gentle distant small-object culling (`small_cull` up to `2.0`), slight `grass_lod` (`0.75`) and `lod_scale` (`0.88`). Never trims vehicles, crowd, or RT shadows. | Almost invisible visual change; smooths mild city dips. |
-| **Balanced** | Tier 3 | `> 28 ms` + `> 4,800` draws | Progressive `small_cull` (`1.5 -> 3.5`), `grass_lod` (`0.80 -> 0.50`), `lod_scale` (`0.90 -> 0.68`), mild distant vehicle LOD/HD trim, and light `0.90x -> 0.80x` spawn throttling in heavy downtown traffic. | Best daily-driver balance of FPS stability and visual fidelity. |
-| **Aggressive** | Tier 4 | `> 25 ms` + `> 4,200` draws | Faster step-up through Tier 4 (`small_cull` `4.0`, `grass_lod` `0.40`, `lod_scale` `0.58`), disables distant `rt_lod_light_shadows` and `shadow_grass_shadows` under heavy load, and trims downtown spawn density down to `0.60x`. | Maximum 1%/p10 stability in dense downtown or with Frame Generation 2X. |
+| **Balanced** | Tier 3 | `> 28 ms` + `> 4,800` draws | Progressive `small_cull` (`1.5 -> 3.5`), `grass_lod` (`0.80 -> 0.50`), `lod_scale` (`0.90 -> 0.68`), mild distant vehicle LOD/HD trim, Tier 3 CPU trims (`shadow_long_shadows`, `particle_quality`, `decal_quality`), and light `0.90x -> 0.80x` spawn throttling in heavy downtown traffic. | Best daily-driver balance of FPS stability and visual fidelity. |
+| **Aggressive** | Tier 4 | `> 25 ms` + `> 4,200` draws | Faster step-up through Tier 4 (`small_cull` `4.0`, `grass_lod` `0.40`, `lod_scale` `0.58`), Tier 3-4 CPU trims (`shadow_long_shadows`, `shadow_particle_shadows`, `particle_quality`, `decal_quality`, `tree_quality`), disables distant `rt_lod_light_shadows` and `shadow_grass_shadows` under heavy load, and trims downtown spawn density down to `0.60x`. | Maximum 1%/p10 stability in dense downtown or with Frame Generation 2X. |
 
 ---
 
@@ -193,7 +193,7 @@ All user saves, shader caches, session logs, and WebView2 profiles live under `%
 - **Latency & Frame Pacing**: AMD Anti-Lag 2, NVIDIA Reflex (`Default`, `Off`, `On`, `Boost`), Streamline Reflex Sleep, Reflex CPU Sleep Policy, Reflex 2 Frame Warp + Reach (`1.0°` to `4.0°`) + With FG, Even Frame Pacing, Frame Catch-Up.
 
 #### 5. `Engine` *(with Auto-Optimize & Reset Engine)*
-- **Runtime & CPU Scheduling**: Runtime Engine selector (`Auto`, `Unified v4.0.1`, `Fallback 3.6`, `Fallback 3.5.9`), Adaptive City Cull (`Off`, `Subtle`, `Balanced`, `Aggressive`), Subrender Workers (`Auto`, `5` to `8`), CPU Core Affinity (`Auto`, `Fast`, `Single CCD`, `Primary`, `Title`, `Unrestricted`), Deferred Command Lists (`Auto`, `0`, `1`), Submit Ahead, Async Command List Close, Deferred Close Folding, Process Priority.
+- **Runtime & CPU Scheduling**: Runtime Engine selector (`Auto`, `Unified v4.0.1`, `Fallback 3.7.1`, `Fallback 3.5.9`), Adaptive City Cull (`Off`, `Subtle`, `Balanced`, `Aggressive`), Subrender Workers (`Auto`, `5` to `8`), CPU Core Affinity (`Auto`, `Fast`, `Single CCD`, `Primary`, `Title`, `Unrestricted`), Deferred Command Lists (`Auto`, `0`, `1`), Submit Ahead, Async Command List Close, Deferred Close Folding, Process Priority.
 - **Memory, Textures & DirectStorage**: Texture Detail (`Full`, `-1 Level`, `-2 Levels`), Texture Mip Bias (`Auto`, `-2.0` to `+1.0`), Kept Mips Cache (`MB`), Streaming Budget (`--stream-budget`), Card VRAM Budget Override (`--card-budget`), DirectStorage Staging Pool (`32` to `1024 MB`), DirectStorage RAM Cache (`0` to `64 GB`), DirectStorage Zlib Store, DirectStorage Workers (`0` to `16`), Texture Drain Pass Budget (`LEONI_TEX_DRAIN_BUDGET_MS`), Texture Drain Frame Budget (`LEONI_TEX_DRAIN_FRAME_BUDGET_MS`).
 - **Audio Engine**: Async Audio Decode & DSP (`LEONI_AUDIO_ASYNC`), Audio Lead Buffer (`LEONI_AUDIO_BUFFER_MS`), Audio MMCSS Priority, Audio Thread Lock.
 - **Controller & DualSense**: Controls Mode (`Auto`, `Mouse & KB`, `Gamepad Only`), Left/Right Stick Sensitivity (`25%` to `200%`) & Curve (`Linear`, `Quadratic`), DualSense Backend (`Auto`, `Native HID`, `SDL`), Adaptive Triggers + Strength, Haptics, Lightbar color.
@@ -336,7 +336,7 @@ All `LEONI_*` variables are aliased to `LARP_*` at engine startup and can also b
 - **Mod Conflict or Startup Crash After Adding a Plugin**:
   - Open **Mods**, toggle **Enable Native Mods** off to confirm the base runtime boots cleanly, then toggle individual `.dll`/`.asi` plugins back on one by one.
 - **A/B Stability Comparison**:
-  - Switch **Runtime Engine** in **Engine** to **Fallback 3.6** or **Fallback 3.5.9** without losing your settings or saves.
+  - Switch **Runtime Engine** in **Engine** to **Fallback 3.7.1** or **Fallback 3.5.9** without losing your settings or saves.
 - **Restoring Defaults**:
   - Use the per-tab **Reset** button (`Reset Display`, `Reset World`, `Reset Frame Gen`, `Reset Engine`, `Reset System`) to reset a single category without wiping your other preferences.
 
@@ -360,10 +360,10 @@ LEONI/
 ├── anr/                              # ANR V.B20 neural frame generation runtime & programs
 ├── bin/
 │   ├── leoni-unified.exe             # LEONI Unified v4.0.1 engine (Auto default: all GPUs)
-│   ├── leoni-fallback.exe            # LEONI Fallback v3.6.0 PGO engine
+│   ├── leoni-fallback.exe            # LEONI Fallback v3.7.1 engine (pre-extreme v0.8.1 base)
 │   ├── leoni-fallback-359.exe        # LEONI Fallback v3.5.9 PGO engine
-│   ├── shader-replace-unified/       # DXIL replacement pack (Unified v4.0.0)
-│   ├── shader-replace-fallback/      # DXIL replacements (Fallback v3.6.0)
+│   ├── shader-replace-unified/       # DXIL replacement pack (Unified v4.0.1)
+│   ├── shader-replace-fallback/      # DXIL replacements (Fallback v3.7.1)
 │   ├── shader-replace-fallback-359/  # DXIL replacements (Fallback v3.5.9)
 │   ├── D3D12/                        # DirectX 12 Agility SDK
 │   ├── fsr/                          # AMD FidelityFX SDK (FSR 4.1.2 / 3.1.6 / FG)
@@ -410,7 +410,7 @@ To package `PROJECT-LEONI-v4.0.1-Setup.exe` with **Inno Setup 6**:
 
 ### Credits
 - **LEONI Unified Engine (`bin/leoni-unified.exe`)**: Unified Xbox Series PC runtime built on the upstream `skuza-oss/vodka` (`v0.8.1`) compatibility engine, extended with PROJECT LEONI v4.0.0 extreme CPU draw/descriptor/tablefill optimizations, live RT BLAS compaction, race-free 3-way split lighting, Fat LTO, runtime-gated AMD/NVIDIA/Intel optimizations, modern F9 HUD, right-docked F10 Quick Settings, and async Opus/DSP audio.
-- **Bundled Fallbacks (`bin/leoni-fallback.exe` v3.6.0 & `bin/leoni-fallback-359.exe` v3.5.9)**: Verified fallback runtimes selectable in the **Engine** tab for stability or A/B comparison.
+- **Bundled Fallbacks (`bin/leoni-fallback.exe` v3.7.1 & `bin/leoni-fallback-359.exe` v3.5.9)**: Verified fallback runtimes selectable in the **Engine** tab for stability or A/B comparison.
 - **ANR V.B20 (`anr/`)**: Neural frame generation runtime powering multi-frame interpolation (2X to 6X).
 - **DirectX 12 Agility SDK, AMD FidelityFX SDK, NVIDIA DLSS SDK, and Intel XeSS SDK**: Hardware rendering, upscaling, and frame generation backends.
 

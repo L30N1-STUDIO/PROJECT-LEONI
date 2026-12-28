@@ -238,7 +238,8 @@
     }
     if (
       [
-        "fallback", "fallback_360", "fallback-360", "fallback360", "v360", "v3.6.0",
+        "fallback", "fallback_371", "fallback-371", "fallback371", "v371", "v3.7.1",
+        "3.7.1", "371", "fallback_360", "fallback-360", "fallback360", "v360", "v3.6.0",
         "3.6.0", "360", "amd", "legacy", "legacy-amd", "legacy_amd",
       ].includes(mode)
     ) {
@@ -268,8 +269,8 @@
     if (id === "fallback" || id === "amd") {
       return {
         id: "fallback",
-        name: "LEONI Fallback v3.6.0",
-        version: "LEONI Fallback v3.6.0",
+        name: "LEONI Fallback v3.7.1",
+        version: "LEONI Fallback v3.7.1",
         binary: "leoni-fallback.exe",
       };
     }

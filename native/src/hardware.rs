@@ -27,6 +27,13 @@ pub enum ActiveEngine {
     #[serde(alias = "nvidia")]
     Unified,
     #[serde(
+        alias = "fallback_371",
+        alias = "fallback-371",
+        alias = "fallback371",
+        alias = "v371",
+        alias = "v3.7.1",
+        alias = "3.7.1",
+        alias = "371",
         alias = "fallback_360",
         alias = "fallback-360",
         alias = "fallback360",
@@ -92,7 +99,7 @@ impl ActiveEngine {
     pub fn display_name(self) -> &'static str {
         match self {
             Self::Unified => "LEONI Unified",
-            Self::Fallback => "LEONI Fallback v3.6.0",
+            Self::Fallback => "LEONI Fallback v3.7.1",
             Self::Fallback359 => "LEONI Fallback v3.5.9",
         }
     }
@@ -100,7 +107,7 @@ impl ActiveEngine {
     pub fn version_label(self) -> &'static str {
         match self {
             Self::Unified => "LEONI Unified v4.0.1",
-            Self::Fallback => "LEONI Fallback v3.6.0",
+            Self::Fallback => "LEONI Fallback v3.7.1",
             Self::Fallback359 => "LEONI Fallback v3.5.9",
         }
     }
@@ -321,7 +328,8 @@ pub fn resolve_engine(engine_mode: &str, hw: &HardwareProfile) -> ActiveEngine {
         | "fallback_344" | "fallback-344" | "fallback344" | "v344" | "v3.4.4" | "3.4.4" | "344" => {
             ActiveEngine::Fallback359
         }
-        "fallback" | "fallback_360" | "fallback-360" | "fallback360" | "v360" | "v3.6.0"
+        "fallback" | "fallback_371" | "fallback-371" | "fallback371" | "v371" | "v3.7.1"
+        | "3.7.1" | "371" | "fallback_360" | "fallback-360" | "fallback360" | "v360" | "v3.6.0"
         | "3.6.0" | "360" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
             ActiveEngine::Fallback
         }
@@ -1475,6 +1483,13 @@ mod tests {
 
         for alias in [
             "fallback",
+            "fallback_371",
+            "fallback-371",
+            "fallback371",
+            "v371",
+            "v3.7.1",
+            "3.7.1",
+            "371",
             "fallback_360",
             "fallback-360",
             "fallback360",
@@ -1497,8 +1512,8 @@ mod tests {
             assert_eq!(deserialized, ActiveEngine::Fallback);
         }
         assert_eq!(ActiveEngine::Fallback.as_str(), "fallback");
-        assert_eq!(ActiveEngine::Fallback.display_name(), "LEONI Fallback v3.6.0");
-        assert_eq!(ActiveEngine::Fallback.version_label(), "LEONI Fallback v3.6.0");
+        assert_eq!(ActiveEngine::Fallback.display_name(), "LEONI Fallback v3.7.1");
+        assert_eq!(ActiveEngine::Fallback.version_label(), "LEONI Fallback v3.7.1");
         assert_eq!(ActiveEngine::Fallback.binary_name(), "leoni-fallback.exe");
         assert_eq!(ActiveEngine::Fallback.shader_replace_dirname(), "shader-replace-fallback");
 

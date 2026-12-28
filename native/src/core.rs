@@ -1523,8 +1523,9 @@ impl LeoniConfig {
             | "fallback344" | "v344" | "v3.4.4" | "3.4.4" | "344" => {
                 self.engine_mode = "fallback_359".to_string();
             }
-            "fallback" | "fallback_360" | "fallback-360" | "fallback360" | "v360" | "v3.6.0"
-            | "3.6.0" | "360" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
+            "fallback" | "fallback_371" | "fallback-371" | "fallback371" | "v371" | "v3.7.1"
+            | "3.7.1" | "371" | "fallback_360" | "fallback-360" | "fallback360" | "v360"
+            | "v3.6.0" | "3.6.0" | "360" | "amd" | "legacy" | "legacy-amd" | "legacy_amd" => {
                 self.engine_mode = "fallback".to_string();
             }
             "auto" => self.engine_mode = "auto".to_string(),
@@ -2881,9 +2882,10 @@ pub fn build_env_vars(
     if emit_res {
         set("LEONI_RESOLUTION", format!("{res_w}x{res_h}"));
     }
-    // Unified v4.0.0 accepts frame_rate = 120 directly in settings.ini; only pass env for 90/144/240.
-    // Fallbacks v3.6.0 / v3.5.9 still need LEONI_FRAME_RATE=120.
-    let emit_fps_env = if engine == ActiveEngine::Unified {
+    // Unified v4.0.1 and Fallback v3.7.1 (vodka v0.8.1) accept frame_rate = 120 directly in settings.ini;
+    // only pass env for 90/144/240. Fallback v3.5.9 (v0.7.7) still needs LEONI_FRAME_RATE=120.
+    let is_v08_engine = matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback);
+    let emit_fps_env = if is_v08_engine {
         c.fps_cap > 60 && c.fps_cap != 120
     } else {
         c.fps_cap > 60
@@ -2965,7 +2967,7 @@ pub fn build_env_vars(
     if !c.dstorage_store_zlib {
         set("LEONI_DSTORAGE_STORE_ZLIB", "0".to_string());
     }
-    if engine == ActiveEngine::Unified {
+    if is_v08_engine {
         if c.frame_catch_up {
             set("LEONI_FRAME_CATCH_UP", "1".to_string());
         }
@@ -3016,7 +3018,7 @@ pub fn build_env_vars(
         if !c.frame_warp_with_fg {
             set("LEONI_FRAME_WARP_WITH_FG", "0".to_string());
         }
-        if engine == ActiveEngine::Unified {
+        if is_v08_engine {
             match c.sl_reflex_sleep.as_str() {
                 "on" => set("LEONI_SL_REFLEX_SLEEP", "1".to_string()),
                 "off" => set("LEONI_SL_REFLEX_SLEEP", "0".to_string()),
@@ -3263,8 +3265,9 @@ pub fn build_prewarm_command(
         .to_string_lossy()
         .into_owned();
     let mut cmd = vec![exe, "prepare-shaders".to_string(), game_dir];
-    // Fallback v3.6.0 / v3.5.9 cores (v0.7.7) do not accept --console on prepare-shaders.
-    if engine == ActiveEngine::Unified {
+    // Fallback v3.5.9 core (v0.7.7) does not accept --console on prepare-shaders;
+    // Unified v4.0.1 and Fallback v3.7.1 (v0.8.1) both accept --console.
+    if matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback) {
         cmd.push("--console".to_string());
         cmd.push(runtime_console_arg(&c.console).to_string());
     }
@@ -3964,18 +3967,19 @@ pub fn sync_settings_ini(
     // `resolution` is launch-only (`LEONI_RESOLUTION`); remove any legacy key from settings.ini
     // so the engine never logs a spurious startup warning.
     remove_ini_keys(&mut lines, "picture", &["resolution", "sync_interval"]);
-    // Unified v3.7.1 accepts 20/30/40/60/120 directly in settings.ini;
-    // fallbacks v3.6.0 / v3.5.9 accept 20/30/40/60 and take 120 via LEONI_FRAME_RATE.
+    // Unified v4.0.1 and Fallback v3.7.1 (v0.8.1) accept 20/30/40/60/120 directly in settings.ini;
+    // Fallback v3.5.9 (v0.7.7) accepts 20/30/40/60 and takes 120 via LEONI_FRAME_RATE.
+    let is_v08_engine = matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback);
     let ini_frame_rate = match c.fps_cap {
         20 => "20",
         30 => "30",
         40 => "40",
         60 => "60",
-        120 if engine == ActiveEngine::Unified => "120",
+        120 if is_v08_engine => "120",
         _ => "default",
     };
 
-    let ini_sharpener = if engine != ActiveEngine::Unified && c.upscaler_sharpener == "nis" {
+    let ini_sharpener = if !is_v08_engine && c.upscaler_sharpener == "nis" {
         "rcas"
     } else {
         c.upscaler_sharpener.as_str()
@@ -4052,12 +4056,12 @@ pub fn sync_settings_ini(
     upsert_ini_key(&mut lines, "picture", "vignette", switch_str(c.vignette));
     upsert_ini_key(&mut lines, "picture", "display_mode", &c.display_mode);
     upsert_ini_key(&mut lines, "picture", "panel_scale", &c.panel_scale);
-    if engine == ActiveEngine::Unified {
+    if is_v08_engine {
         upsert_ini_key(&mut lines, "picture", "panel_position", &c.panel_position);
         upsert_ini_key(&mut lines, "picture", "menu_scale", &c.menu_scale);
         upsert_ini_key(&mut lines, "picture", "overlay_opacity", &c.overlay_opacity);
     } else {
-        // Fallbacks v3.6.0 / v3.5.9 predate v0.8.0 overlay panel settings.
+        // Fallback v3.5.9 predates v0.8.0 overlay panel settings.
         remove_ini_keys(
             &mut lines,
             "picture",
@@ -4095,7 +4099,11 @@ pub fn sync_settings_ini(
         upsert_ini_key(&mut lines, "picture", "first_person_fov", &c.first_person_fov);
     }
     upsert_ini_key(&mut lines, "picture", "draw_scale", &c.draw_scale);
-    upsert_ini_key(&mut lines, "picture", "adaptive_city_cull", &c.adaptive_city_cull_mode);
+    if engine == ActiveEngine::Unified {
+        upsert_ini_key(&mut lines, "picture", "adaptive_city_cull", &c.adaptive_city_cull_mode);
+    } else {
+        remove_ini_keys(&mut lines, "picture", &["adaptive_city_cull"]);
+    }
     upsert_ini_key(&mut lines, "picture", "crowd_density", &c.crowd_density);
     upsert_ini_key(&mut lines, "picture", "traffic_density", &c.traffic_density);
     upsert_ini_key(&mut lines, "picture", "depth_of_field", switch_str(c.depth_of_field));
@@ -4421,10 +4429,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v4.0.1 + Fallbacks v3.6.0 / v3.5.9)".to_string(),
+            name: "Runtime binaries (Unified v4.0.1 + Fallbacks v3.7.1 / v3.5.9)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v4.0.1: {} ({}), Fallback v3.6.0: {}, Fallback v3.5.9: {}",
+                "Unified v4.0.1: {} ({}), Fallback v3.7.1: {}, Fallback v3.5.9: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -5461,7 +5469,7 @@ mod tests {
         assert_eq!(entry_cfg.upscaler, "dlss");
         assert_eq!(entry_cfg.upscaler_mode, "quality");
 
-        // 4. Manual override routes to LEONI Fallback v3.6.0 and v3.5.9 when explicitly requested
+        // 4. Manual override routes to LEONI Fallback v3.7.1 and v3.5.9 when explicitly requested
         let mut forced = amd_cfg.clone();
         forced.engine_mode = "fallback".to_string();
         assert_eq!(resolve_engine(&forced.engine_mode, &amd_hw), ActiveEngine::Fallback);
@@ -5469,9 +5477,16 @@ mod tests {
         let fallback_prewarm = build_prewarm_command(&forced, &paths, &amd_hw);
         assert_eq!(fallback_prewarm[1], "prepare-shaders");
         assert!(fallback_prewarm.contains(&"--prepare-mode".to_string()));
-        assert!(!fallback_prewarm.contains(&"--console".to_string()));
+        assert!(fallback_prewarm.contains(&"--console".to_string()));
         for fallback_alias in [
             "fallback",
+            "fallback_371",
+            "fallback-371",
+            "fallback371",
+            "v371",
+            "v3.7.1",
+            "3.7.1",
+            "371",
             "fallback_360",
             "fallback-360",
             "fallback360",
@@ -6332,7 +6347,10 @@ mod tests {
         let mut fb_cfg = cfg.clone();
         fb_cfg.engine_mode = "fallback".to_string();
         let prewarm_fb = build_prewarm_command(&fb_cfg, &paths, &nv_rtx);
-        assert!(!prewarm_fb.contains(&"--console".to_string()), "{prewarm_fb:?}");
+        assert!(
+            prewarm_fb.windows(2).any(|w| w == ["--console", "series-x"]),
+            "{prewarm_fb:?}"
+        );
         fb_cfg.engine_mode = "fallback_359".to_string();
         let prewarm_fb359 = build_prewarm_command(&fb_cfg, &paths, &nv_rtx);
         assert!(!prewarm_fb359.contains(&"--console".to_string()), "{prewarm_fb359:?}");
@@ -6495,15 +6513,16 @@ mod tests {
         assert_eq!(xss_env.get("LEONI_CONSOLE_LABEL").map(String::as_str), Some("XSS"));
         assert!(!xss_env.contains_key("LEONI_MNK"));
 
-        // On Fallback v3.6.0: 120 FPS emits LEONI_FRAME_RATE=120, NIS falls back to rcas,
+        // On Fallback v3.5.9 (v0.7.7): 120 FPS emits LEONI_FRAME_RATE=120, NIS falls back to rcas,
         // and v0.8.0-only switches are omitted.
         let mut fb = cfg.clone();
-        fb.engine_mode = "fallback".to_string();
+        fb.engine_mode = "fallback_359".to_string();
         sync_settings_ini(&fb, &paths, &nv_hw, Some(&settings_path)).unwrap();
         let fb_ini = fs::read_to_string(&settings_path).unwrap();
         assert!(fb_ini.contains("frame_rate = default"), "{fb_ini}");
         assert!(fb_ini.contains("upscaler_sharpener = rcas"), "{fb_ini}");
         assert!(!fb_ini.contains("panel_position ="), "{fb_ini}");
+        assert!(!fb_ini.contains("adaptive_city_cull ="), "{fb_ini}");
         let fb_env = env_map(&fb, &paths, &nv_hw);
         assert_eq!(fb_env.get("LEONI_FRAME_RATE").map(String::as_str), Some("120"));
         assert!(!fb_env.contains_key("LEONI_FRAME_CATCH_UP"));
@@ -6513,6 +6532,16 @@ mod tests {
         assert!(!fb_env.contains_key("LEONI_DLSS_INT8_FG"));
         assert!(!fb_env.contains_key("LEONI_MFG_UNLOCKER"));
         assert!(!fb_env.contains_key("LEONI_PINGPONG_EXCHANGE"));
+
+        // On Fallback v3.7.1 (v0.8.1): keeps 120 FPS INI, NIS, and v0.8.0 overlay keys, while omitting v4.0.1-only adaptive_city_cull.
+        let mut fb371 = cfg.clone();
+        fb371.engine_mode = "fallback".to_string();
+        sync_settings_ini(&fb371, &paths, &nv_hw, Some(&settings_path)).unwrap();
+        let fb371_ini = fs::read_to_string(&settings_path).unwrap();
+        assert!(fb371_ini.contains("frame_rate = 120"), "{fb371_ini}");
+        assert!(fb371_ini.contains("upscaler_sharpener = nis"), "{fb371_ini}");
+        assert!(fb371_ini.contains("panel_position ="), "{fb371_ini}");
+        assert!(!fb371_ini.contains("adaptive_city_cull ="), "{fb371_ini}");
 
         let _ = fs::remove_dir_all(&td);
     }
