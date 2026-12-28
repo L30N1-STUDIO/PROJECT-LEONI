@@ -25,7 +25,7 @@
     lastActiveCullMode: "balanced",
     searchIndex: [],
     searchSelectedIdx: 0,
-    appVersion: "4.0.1",
+    appVersion: "4.0.2",
     updateInfo: null,
     updateBusy: false,
     updateDismissedTag: "",
@@ -277,7 +277,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v4.0.1",
+      version: "LEONI Unified v4.0.2",
       binary: "leoni-unified.exe",
     };
   }
@@ -2529,7 +2529,7 @@
     buildSearchIndex();
     try {
       const data = await rpc("init");
-      state.appVersion = data.app_version || "4.0.1";
+      state.appVersion = data.app_version || "4.0.2";
       state.config = data.config;
       state.defaults = data.defaults || null;
       state.hardware = data.hardware || null;

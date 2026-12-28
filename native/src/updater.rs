@@ -150,7 +150,7 @@ fn fetch_github_release_json(repo: &str) -> Result<Value, String> {
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
 $headers = @{
-  'User-Agent' = 'PROJECT-LEONI-Launcher/4.0.1'
+  'User-Agent' = 'PROJECT-LEONI-Launcher/4.0.2'
   'Accept' = 'application/vnd.github+json'
 }
 try {
@@ -301,7 +301,7 @@ pub fn download_and_install_update(
     let dl_script = r#"
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
-$headers = @{ 'User-Agent' = 'PROJECT-LEONI-Launcher/4.0.1' }
+$headers = @{ 'User-Agent' = 'PROJECT-LEONI-Launcher/4.0.2' }
 Invoke-WebRequest -Uri $env:LEONI_UPD_URL -OutFile $env:LEONI_UPD_DEST -Headers $headers -TimeoutSec 300 -UseBasicParsing
 "#;
     let mut cmd = Command::new(powershell_exe());
@@ -425,6 +425,7 @@ mod tests {
     #[test]
     fn semver_comparison_and_repo_normalization_work_strictly() {
         assert!(is_newer_version("4.0.0", "4.0.1"));
+        assert!(is_newer_version("4.0.1", "4.0.2"));
         assert!(is_newer_version("4.0.0", "v4.1.0"));
         assert!(is_newer_version("3.7.1", "v4.0.0"));
         assert!(is_newer_version("4.0.0-beta.1", "4.0.0"));

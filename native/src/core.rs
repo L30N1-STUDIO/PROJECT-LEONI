@@ -2882,7 +2882,7 @@ pub fn build_env_vars(
     if emit_res {
         set("LEONI_RESOLUTION", format!("{res_w}x{res_h}"));
     }
-    // Unified v4.0.1 and Fallback v3.7.1 (vodka v0.8.1) accept frame_rate = 120 directly in settings.ini;
+    // Unified v4.0.2 and Fallback v3.7.1 (vodka v0.8.1) accept frame_rate = 120 directly in settings.ini;
     // only pass env for 90/144/240. Fallback v3.5.9 (v0.7.7) still needs LEONI_FRAME_RATE=120.
     let is_v08_engine = matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback);
     let emit_fps_env = if is_v08_engine {
@@ -3266,7 +3266,7 @@ pub fn build_prewarm_command(
         .into_owned();
     let mut cmd = vec![exe, "prepare-shaders".to_string(), game_dir];
     // Fallback v3.5.9 core (v0.7.7) does not accept --console on prepare-shaders;
-    // Unified v4.0.1 and Fallback v3.7.1 (v0.8.1) both accept --console.
+    // Unified v4.0.2 and Fallback v3.7.1 (v0.8.1) both accept --console.
     if matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback) {
         cmd.push("--console".to_string());
         cmd.push(runtime_console_arg(&c.console).to_string());
@@ -3967,7 +3967,7 @@ pub fn sync_settings_ini(
     // `resolution` is launch-only (`LEONI_RESOLUTION`); remove any legacy key from settings.ini
     // so the engine never logs a spurious startup warning.
     remove_ini_keys(&mut lines, "picture", &["resolution", "sync_interval"]);
-    // Unified v4.0.1 and Fallback v3.7.1 (v0.8.1) accept 20/30/40/60/120 directly in settings.ini;
+    // Unified v4.0.2 and Fallback v3.7.1 (v0.8.1) accept 20/30/40/60/120 directly in settings.ini;
     // Fallback v3.5.9 (v0.7.7) accepts 20/30/40/60 and takes 120 via LEONI_FRAME_RATE.
     let is_v08_engine = matches!(engine, ActiveEngine::Unified | ActiveEngine::Fallback);
     let ini_frame_rate = match c.fps_cap {
@@ -4429,10 +4429,10 @@ pub fn verify_environment(
             detail: format!("{} ({})", active_exe.display(), engine.version_label()),
         },
         HealthCheck {
-            name: "Runtime binaries (Unified v4.0.1 + Fallbacks v3.7.1 / v3.5.9)".to_string(),
+            name: "Runtime binaries (Unified v4.0.2 + Fallbacks v3.7.1 / v3.5.9)".to_string(),
             ok: paths.runtime_exe_for(ActiveEngine::Unified).is_file(),
             detail: format!(
-                "Unified v4.0.1: {} ({}), Fallback v3.7.1: {}, Fallback v3.5.9: {}",
+                "Unified v4.0.2: {} ({}), Fallback v3.7.1: {}, Fallback v3.5.9: {}",
                 if paths.runtime_exe_for(ActiveEngine::Unified).is_file() { "OK" } else { "Missing" },
                 paths
                     .runtime_exe_for(ActiveEngine::Unified)
@@ -5242,7 +5242,7 @@ pub fn analyze_last_crash(paths: &LeoniPaths, _hw: &HardwareProfile) -> Option<C
         (
             code.to_string(),
             "Last session ended with a GPU driver reset".to_string(),
-            "LEONI v4.0.1 (based on vodka v0.8.1) adds Adaptive City Cull v2, extreme CPU draw/descriptor pipeline tuning, PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
+            "LEONI v4.0.2 (based on vodka v0.8.1) adds Adaptive City Cull v2.1, extreme CPU draw/descriptor pipeline tuning, PS5 Pro detail, native 120 FPS INI pacing, calibrated VRAM budgeting, Windows DLL proxy isolation, race-free 3-way split lighting, dam-free texture streaming, and updated DLSS/Reflex/ANR safety switches. Make sure Windows MPO and AMD ULPS are disabled in System -> Windows PC Setup for steady driver stability.".to_string(),
             acts,
         )
     } else if upper.contains("C0000409") || upper.contains("80000003") {
@@ -6533,7 +6533,7 @@ mod tests {
         assert!(!fb_env.contains_key("LEONI_MFG_UNLOCKER"));
         assert!(!fb_env.contains_key("LEONI_PINGPONG_EXCHANGE"));
 
-        // On Fallback v3.7.1 (v0.8.1): keeps 120 FPS INI, NIS, and v0.8.0 overlay keys, while omitting v4.0.1-only adaptive_city_cull.
+        // On Fallback v3.7.1 (v0.8.1): keeps 120 FPS INI, NIS, and v0.8.0 overlay keys, while omitting v4.0.x-only adaptive_city_cull.
         let mut fb371 = cfg.clone();
         fb371.engine_mode = "fallback".to_string();
         sync_settings_ini(&fb371, &paths, &nv_hw, Some(&settings_path)).unwrap();
