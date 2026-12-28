@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/leoni-logo.png" width="96" height="96" alt="PROJECT LEONI v4.0.2">
+  <img src="assets/leoni-logo.png" width="96" height="96" alt="PROJECT LEONI v4.0.3">
 </p>
 
-<h1 align="center">PROJECT LEONI v4.0.2</h1>
+<h1 align="center">PROJECT LEONI v4.0.3</h1>
 
 <p align="center">
-  Native Windows desktop launcher, Mod Manager, GitHub Auto-Updater, Adaptive City Cull v2, and unified Xbox Series PC compatibility engine.
+  Native Windows desktop launcher, Saved Profiles manager, Mod Manager, GitHub Auto-Updater, Adaptive City Cull v2.1, and unified Xbox Series PC compatibility engine.
 </p>
 
 <p align="center">
@@ -19,18 +19,18 @@
   <a href="#troubleshooting--stability-guide">Troubleshooting</a>
 </p>
 
-PROJECT LEONI v4.0.2 combines a high-throughput DirectX 12 compatibility runtime (**LEONI Unified Engine v4.0.2**) with a dark minimalist native desktop launcher (`LEONI.exe`, built in Rust + WebView2). On startup, it inspects your GPU vendor, architecture, VRAM capacity, Resizable BAR / SAM state, CPU core/thread topology, system RAM / XMP speed, and monitor refresh rate via Win32 and DXGI APIs, then calibrates runtime routing, preset recommendations, VRAM budgets, and Windows stability checks for your machine.
+PROJECT LEONI v4.0.3 combines a high-throughput DirectX 12 compatibility runtime (**LEONI Unified Engine v4.0.3**) with a dark minimalist native desktop launcher (`LEONI.exe`, built in Rust + WebView2). On startup, it inspects your GPU vendor, architecture, VRAM capacity, Resizable BAR / SAM state, CPU core/thread topology, system RAM / XMP speed, and monitor refresh rate via Win32 and DXGI APIs, then calibrates runtime routing, preset recommendations, VRAM budgets, and Windows stability checks for your machine.
 
 ---
 
 ## Table of Contents
 
-1. [Unified Engine Architecture (v4.0.2)](#unified-engine-architecture-v402)
+1. [Unified Engine Architecture (v4.0.3)](#unified-engine-architecture-v403)
 2. [Adaptive City Cull v2](#adaptive-city-cull-v2)
 3. [GPU Vendor Capability Matrix](#gpu-vendor-capability-matrix)
 4. [System Requirements](#system-requirements)
 5. [Quick Start](#quick-start)
-6. [Desktop Launcher Guide (`LEONI.exe` v4.0.2)](#desktop-launcher-guide-leoniexe-v402)
+6. [Desktop Launcher Guide (`LEONI.exe` v4.0.3)](#desktop-launcher-guide-leoniexe-v403)
 7. [Hardware Presets & PS5 Pro Profiles](#hardware-presets--ps5-pro-profiles)
 8. [Native Mod Manager (`Mods` Tab)](#native-mod-manager-mods-tab)
 9. [GitHub Releases Check Update & Auto-Update](#github-releases-check-update--auto-update)
@@ -43,17 +43,17 @@ PROJECT LEONI v4.0.2 combines a high-throughput DirectX 12 compatibility runtime
 
 ---
 
-## Unified Engine Architecture (v4.0.2)
+## Unified Engine Architecture (v4.0.3)
 
-Version 4.0.2 builds on the v4.0.0 **Extreme Engine CPU & Memory Overhaul** (`vodka v0.8.1` unified engine base) with **Adaptive City Cull v2.1** (closed-loop 4-mode dense-city LOD/population controller with `draw_scale`-aware baselines, 550 ms Fast-React High-Draw Guard, and Tier 3-4 CPU trims synced live across `LEONI.exe`, `settings.ini`, and in-game `F10`) and an adaptive **F9 Compact Header** layout so badges such as `V4.0.2 PS5 PRO` never truncate, paired with two verified fallback runtimes selectable at any time in the **Engine** tab:
+Version 4.0.3 builds on the v4.0.x **Extreme Engine CPU & Memory Overhaul** (`vodka v0.8.1` unified engine base) with a dedicated **Saved Profiles** sidebar tab in `LEONI.exe` (1-click profile save/load/update/delete persisted under `%LOCALAPPDATA%\leoni\profiles\`), **Adaptive City Cull v2.1** (closed-loop 4-mode dense-city LOD/population controller with `draw_scale`-aware baselines, 550 ms Fast-React High-Draw Guard, and Tier 3-4 CPU trims synced live across `LEONI.exe`, `settings.ini`, and in-game `F10`), and an adaptive **F9 Compact Header** layout so badges such as `V4.0.3 PS5 PRO` never truncate, paired with two verified fallback runtimes selectable at any time in the **Engine** tab:
 
 | Runtime | Binary | Shader Replacement Pack | Purpose |
 | :--- | :--- | :--- | :--- |
-| **LEONI Unified v4.0.2** *(Auto default)* | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | Primary Fat LTO `x86-64-v3` runtime for AMD Radeon, NVIDIA GeForce, and Intel Arc with the full v4.0.x CPU, memory, RT, Adaptive City Cull v2.1, audio, and overlay stack. |
+| **LEONI Unified v4.0.3** *(Auto default)* | `bin/leoni-unified.exe` | `bin/shader-replace-unified/` | Primary Fat LTO `x86-64-v3` runtime for AMD Radeon, NVIDIA GeForce, and Intel Arc with the full v4.0.x CPU, memory, RT, Adaptive City Cull v2.1, audio, and overlay stack. |
 | **LEONI Fallback v3.7.1** | `bin/leoni-fallback.exe` | `bin/shader-replace-fallback/` | Verified pre-extreme v3.7.1 (`vodka v0.8.1` base) fallback engine for stability troubleshooting or A/B benchmarking. |
 | **LEONI Fallback v3.5.9** | `bin/leoni-fallback-359.exe` | `bin/shader-replace-fallback-359/` | Verified v3.5.9 PGO fallback engine with Wave 6 CPU/streaming optimizations and lock-free card memory. |
 
-### Core Engine Engineering Upgrades (v4.0.0 - v4.0.2)
+### Core Engine Engineering Upgrades (v4.0.0 - v4.0.3)
 
 - **Draw, Descriptor & Tablefill Hot-Path Redesign**:
   - Direct `NonNull<Translated>` lookups and `LastBind` + change-detecting `root_dirty` / `transient_bounds` fast paths eliminate redundant descriptor validation and ~2.8 KiB/draw stack `memcpy`/`memset`/`memcmp` work.
@@ -74,12 +74,12 @@ Version 4.0.2 builds on the v4.0.0 **Extreme Engine CPU & Memory Overhaul** (`vo
 - **Adaptive City Cull v2 (Live 4-Mode Closed-Loop Controller)**:
   - Upgraded from a single binary env flag into a 4-mode closed-loop controller (`Off`, `Subtle`, `Balanced`, `Aggressive`) selectable live in-game via **F10 -> World -> Detail -> Adaptive city cull**, in `settings.ini` (`adaptive_city_cull`), or in the launcher **Play** Quick Controls and **Engine** tab. See [Adaptive City Cull v2](#adaptive-city-cull-v2) below for full tier details.
 - **Adaptive F9 Compact Header Sizing**:
-  - Automatically steps down header typography cleanly on `280 px` Compact overlays so wide console tags such as `V4.0.2 PS5 PRO` render completely without ellipsis (`PS...`).
+  - Automatically steps down header typography cleanly on `280 px` Compact overlays so wide console tags such as `V4.0.3 PS5 PRO` render completely without ellipsis (`PS...`).
 - **Dedicated Async Audio Pipeline**:
   - Runs Opus decode and DSP convolution on background threads (`LEONI_AUDIO_ASYNC`, default On) with tunable ring buffer lead time (`LEONI_AUDIO_BUFFER_MS`, default 60 ms) and optional Windows MMCSS priority (`LEONI_AUDIO_MMCSS`).
 
 > **Shader Cache Compatibility Note:**
-> - **Upgrading from `v4.0.0` or `v4.0.1`**: Zero shader recompilation required (`v4.0.2` keeps all shaders and pipeline keys identical to `v4.0.0` and `v4.0.1`).
+> - **Upgrading from `v4.0.0`, `v4.0.1`, or `v4.0.2`**: Zero shader recompilation required (`v4.0.3` keeps all shaders and pipeline keys identical to `v4.0.0` through `v4.0.2`).
 > - **Upgrading from `v3.7.x`**: Your warm pipeline manifests and caches are preserved; only shaders touched by updated replacement DXIL files or changed shader FP flags perform a brief incremental refresh.
 > - **Upgrading from `v3.5.9`, `v3.6.0`, or `v3.7.1`**: First launch performs a one-time cache rebuild (or run **Pre-Warm Shaders** from Play). Subsequent launches reuse the warm cache with zero shader misses.
 
@@ -126,7 +126,7 @@ Dense downtown city scenes can push over 8,000 to 11,000 draw calls per frame, b
 
 ### Option A: Windows Installer (Recommended)
 
-1. Download **`PROJECT-LEONI-v4.0.2-Setup.exe`** from [GitHub Releases](https://github.com/L30N1-STUDIO/PROJECT-LEONI/releases) and run it.
+1. Download **`PROJECT-LEONI-v4.0.3-Setup.exe`** from [GitHub Releases](https://github.com/L30N1-STUDIO/PROJECT-LEONI/releases) and run it.
    - If Windows SmartScreen warns about an unsigned binary, click **More info -> Run anyway**.
    - Installs per-user into `%LOCALAPPDATA%\Programs\PROJECT LEONI` (no administrator rights needed), creates the `mods` directory, adds Start Menu / Desktop shortcuts, and preserves saves and configs on upgrades or uninstall.
 2. Open **PROJECT LEONI** from the Start Menu or Desktop.
@@ -142,9 +142,9 @@ All user saves, shader caches, session logs, and WebView2 profiles live under `%
 
 ---
 
-## Desktop Launcher Guide (`LEONI.exe` v4.0.2)
+## Desktop Launcher Guide (`LEONI.exe` v4.0.3)
 
-`LEONI.exe` v4.0.2 features a Dark Minimalist Obsidian interface (`#090B0E` canvas, `#0C0F14` rail, `#11151C` surface, 1px hairline dividers, `#12D6A0` emerald-cyan focal accents) organized into **7 dedicated sections** plus a global **Command Search (`Ctrl+K`)** palette and collapsible **Runtime Console** dock.
+`LEONI.exe` v4.0.3 features a Dark Minimalist Obsidian interface (`#090B0E` canvas, `#0C0F14` rail, `#11151C` surface, 1px hairline dividers, `#12D6A0` emerald-cyan focal accents) organized into **8 dedicated sections** plus a global **Command Search (`Ctrl+K`)** palette and collapsible **Runtime Console** dock.
 
 ### Launcher Keyboard Shortcuts
 
@@ -169,14 +169,19 @@ All user saves, shader caches, session logs, and WebView2 profiles live under `%
 - **Hardware Presets**: Filterable across `All`, `Recommended`, `PS5 Pro`, `Series X`, and `Series S`.
 - **Automatic Update & Crash Advisories**: Only shown when a newer GitHub release is available or when the previous session ended abnormally (e.g. DXGI device reset with 1-click PC Setup / DRED triage).
 
-#### 2. `Display` *(with Reset Display)*
+#### 2. `Profiles` *(Saved Configuration Profiles)*
+- **1-Click Profile Switching**: Save unlimited named configurations (such as *Series X Clean*, *60 FPS Native Test*, or *PS5 Pro Showcase*) under `%LOCALAPPDATA%\leoni\profiles\`, with live active detection (`ACTIVE` badge + sidebar count pill) and automatic specs summaries.
+- **Safe Machine Path Preservation**: Loading any profile instantly applies and syncs all display, console, RT, Frame Gen, Adaptive City Cull, engine, audio, and controller settings to `leoni-config.json`, `settings.ini`, `nr_fg.ini`, and `menu_style.ini`, while preserving your machine-local `game_exe`, SDK directories, `mods_dir`, and updater preferences.
+- **Inline Update & Safe Delete**: Overwrite any existing profile with current settings in 1 click (`Update`), delete safely with two-click inline confirmation (`Delete -> Confirm`), or click `Open Folder` to inspect/share `.json` profile files.
+
+#### 3. `Display` *(with Reset Display)*
 - **Profile & Output**: Console Profile (`Series X`, `Series S`, `PS5 Pro`), Output Resolution (`Auto` plus 11 exact 16:9 / 16:10 / 21:9 sizes from `1280x720` to `3840x2400`), Display Mode (`Borderless` / `Windowed`), Ultrawide Aspect Patch, Frame-Rate Cap (`20`, `30`, `40`, `60`, `90`, `120`, `144`, `240`), Allow Tearing (VRR), V-Sync.
 - **Upscaling & Anti-Aliasing**: Upscaler (`Title TAAU`, `AMD FSR`, `NVIDIA DLSS`, `Intel XeSS`), Title Render Scale (`1/1` to `2/3`), Quality Mode (`Native AA` / `Ultra Quality 0.77x` / `Quality 0.67x` / `Balanced 0.58x` / `Performance 0.50x` / `Ultra Performance 0.33x`), FSR Generation (`Auto`, `FSR 4`, `FSR 3.1`), Sharpening (`Off` to `1.0`), Sharpening Filter (`RCAS`, `NIS`, `CAS`), Title TAA (`Default`, `0`, `1`, `2`), Ray Tracing Mode, Graphics Quality Preset (`Console Default`, `Default LOD`, `CPU Boost`, `UQ Smooth`, `UQ Balanced`, `UQ High`, `Low`, `Medium`, `High`, `Ultra`).
 - **HDR & Tone Mapping**: HDR10 toggle, Peak Brightness (`400` to `4000` nits), Black Level (`0` to `100`), HDR Brightness (`0` to `100`), HDR HUD Paper White (`80` to `500` nits), SDR Gamma (`0` to `30`).
 - **NVIDIA RTX Features** *(automatically gated on non-NVIDIA GPUs)*: DLSS Ray Reconstruction, Neural Rendering (DLSS 5) + Scale, DLSS Model Preset (`A` to `M`), DLSS INT8 Quantization, DLSS Keep Super Resolution.
 - **Overlay & Interface**: F9 Performance Overlay mode (`Full`, `Compact`, `Off`), Overlay Size (`75%` to `200%`), Corner anchor, F10 Menu Scale (`75%` to `115%`), Overlay Opacity (`40%` to `100%`), Accent Theme (`LEONI Classic`, `Obsidian`, `Ember`, `Vice`, `Ocean`, `Leonida`, `Paper`), Perf Alerts (`F11`), Hide Pipeline Compile Banner, Skip Intro Logos (`-skipToIIS`), Game Language (14 locales).
 
-#### 3. `World` *(with Reset World)*
+#### 4. `World` *(with Reset World)*
 - **Camera & World Density**: First-Person View (`F7`), First-Person FOV slider (`70°` to `120°` + Default reset), Draw Distance Scale (`20%` to `150%`), Crowd Density (`0%` to `150%`), Traffic Density (`0%` to `150%`).
 - **Post-Processing & Atmosphere**: Motion Blur (mode, limit, scale), Depth of Field, Corner Vignette, Aim & Speed Vignette, Dark Screen Edges, Heat Haze, Rain Fix.
 - **Content Entitlements**: Ultimate Edition & Bonus Content Pack (`LEONI_OWNED`).
@@ -186,23 +191,23 @@ All user saves, shader caches, session logs, and WebView2 profiles live under `%
   - *Lighting, Reflections & Water (7)*: `global_illumination_quality`, `lighting_quality`, `reflection_quality`, `mirror_quality`, `volumetrics_quality`, `water_quality`, `water_reflection_ssr`.
   - *Geometry, LOD & Shading (9)*: `lod_scale`, `grass_lod`, `small_cull_threshold`, `tree_quality`, `tessellation`, `particle_quality`, `decal_quality`, `hair_simulation_quality`, `vrs_enabled`.
 
-#### 4. `Frame Gen` *(with Reset Frame Gen)*
+#### 5. `Frame Gen` *(with Reset Frame Gen)*
 - **Frame Generator**: Mode (`Off`, `ANR V.B20`, `AMD FSR`, `DLSS FG`, `XeSS FG`) and Frame Multiplier (`2X` to `6X`, constrained automatically per backend).
 - **ANR V.B20 Sub-Settings**: Kernel Path (`Auto`, `Packed fp16`, `DP4A Int8`, `Portable SPIR-V`, `Cooperative Matrix`) and Scene-Cut Protection (`scene_cut=1` in `nr_fg.ini`).
 - **NVIDIA Frame Gen** *(RTX-gated)*: DLSS FG Unlocker (RTX 20/30/40) and DLSS INT8 FG (strictly mutually exclusive to prevent NGX double-hooks).
 - **Latency & Frame Pacing**: AMD Anti-Lag 2, NVIDIA Reflex (`Default`, `Off`, `On`, `Boost`), Streamline Reflex Sleep, Reflex CPU Sleep Policy, Reflex 2 Frame Warp + Reach (`1.0°` to `4.0°`) + With FG, Even Frame Pacing, Frame Catch-Up.
 
-#### 5. `Engine` *(with Auto-Optimize & Reset Engine)*
-- **Runtime & CPU Scheduling**: Runtime Engine selector (`Auto`, `Unified v4.0.2`, `Fallback 3.7.1`, `Fallback 3.5.9`), Adaptive City Cull (`Off`, `Subtle`, `Balanced`, `Aggressive`), Subrender Workers (`Auto`, `5` to `8`), CPU Core Affinity (`Auto`, `Fast`, `Single CCD`, `Primary`, `Title`, `Unrestricted`), Deferred Command Lists (`Auto`, `0`, `1`), Submit Ahead, Async Command List Close, Deferred Close Folding, Process Priority.
+#### 6. `Engine` *(with Auto-Optimize & Reset Engine)*
+- **Runtime & CPU Scheduling**: Runtime Engine selector (`Auto`, `Unified v4.0.3`, `Fallback 3.7.1`, `Fallback 3.5.9`), Adaptive City Cull (`Off`, `Subtle`, `Balanced`, `Aggressive`), Subrender Workers (`Auto`, `5` to `8`), CPU Core Affinity (`Auto`, `Fast`, `Single CCD`, `Primary`, `Title`, `Unrestricted`), Deferred Command Lists (`Auto`, `0`, `1`), Submit Ahead, Async Command List Close, Deferred Close Folding, Process Priority.
 - **Memory, Textures & DirectStorage**: Texture Detail (`Full`, `-1 Level`, `-2 Levels`), Texture Mip Bias (`Auto`, `-2.0` to `+1.0`), Kept Mips Cache (`MB`), Streaming Budget (`--stream-budget`), Card VRAM Budget Override (`--card-budget`), DirectStorage Staging Pool (`32` to `1024 MB`), DirectStorage RAM Cache (`0` to `64 GB`), DirectStorage Zlib Store, DirectStorage Workers (`0` to `16`), Texture Drain Pass Budget (`LEONI_TEX_DRAIN_BUDGET_MS`), Texture Drain Frame Budget (`LEONI_TEX_DRAIN_FRAME_BUDGET_MS`).
 - **Audio Engine**: Async Audio Decode & DSP (`LEONI_AUDIO_ASYNC`), Audio Lead Buffer (`LEONI_AUDIO_BUFFER_MS`), Audio MMCSS Priority, Audio Thread Lock.
 - **Controller & DualSense**: Controls Mode (`Auto`, `Mouse & KB`, `Gamepad Only`), Left/Right Stick Sensitivity (`25%` to `200%`) & Curve (`Linear`, `Quadratic`), DualSense Backend (`Auto`, `Native HID`, `SDL`), Adaptive Triggers + Strength, Haptics, Lightbar color.
 - **Advanced Pipeline & Driver Internals** *(collapsible accordion)*: AMD Geometry Fast FP, AMD Safe HW FP, RT Rehydrate Fast Trace, Offline Pre-Warm Mode (`Full`, `Balanced`, `Fast`), Async Compute Queue, Lazy Pipeline Compilation, Pipeline Wait Budget (`0` to `50 ms`), Keep Drawn Pipelines, Keep World Load Pipelines, Sync Wait Spin (`0` to `200 us`), Copy Memoization, Texture Address Cache, Dedicated Present Queue, Release Held Resources, Descriptor View Mirror, Scoped Resource Barriers, Batched Texture Detiling, Residency Priority, Adaptive Mip Limits, Copy Slab Reuse, Split Lighting Pass, Phase 11 Split, Instance List Guard, Ping-Pong Buffer Exchange, Weather Fix, Disable Native Mods, GPU Crash Diagnostics (`DRED`).
 
-#### 6. `Mods`
+#### 7. `Mods`
 See [Native Mod Manager (`Mods` Tab)](#native-mod-manager-mods-tab) below.
 
-#### 7. `System` *(with Reset System)*
+#### 8. `System` *(with Reset System)*
 - **Detected Hardware**: Live 2x2 readout of GPU + VRAM tier, CPU cores/threads, System RAM + display mode/Hz, and active runtime + Windows GPU preference.
 - **Software Updates (GitHub)**: Live release status, **Check for Updates**, **Download & Install**, **GitHub Releases** shortcut, **Check for Updates on Startup**, **Auto-Install Updates**, and editable **GitHub Repository** slug.
 - **Executable & SDK Paths**: File/folder pickers for Title Executable, ANR V.B20, AMD FidelityFX SDK, NVIDIA DLSS SDK, and Intel XeSS SDK.
@@ -254,7 +259,7 @@ PROJECT LEONI v4.0.0 natively loads `.dll` and `.asi` plugins before the title s
 
 The built-in updater (`native/src/updater.rs`) integrates with GitHub Releases on `L30N1-STUDIO/PROJECT-LEONI`:
 
-1. **Background Check on Startup** (`auto_check_updates`, enabled by default): Queries `https://api.github.com/repos/L30N1-STUDIO/PROJECT-LEONI/releases/latest` over Windows TLS 1.2/1.3 using strict SemVer comparison (`v4.0.2` vs latest published tag).
+1. **Background Check on Startup** (`auto_check_updates`, enabled by default): Queries `https://api.github.com/repos/L30N1-STUDIO/PROJECT-LEONI/releases/latest` over Windows TLS 1.2/1.3 using strict SemVer comparison (`v4.0.3` vs latest published tag).
 2. **Play Banner & Dock Notification**: When a newer version is published, a compact banner appears at the top of **Play** (and a shortcut appears in the sidebar dock) with **Update Now**, **Release Notes**, and **Dismiss**.
 3. **1-Click or Automatic Unattended Upgrade**:
    - Downloads the official `PROJECT-LEONI-v*-Setup.exe` asset strictly from `github.com` / `githubusercontent.com` into `%TEMP%\PROJECT-LEONI-Updates\`.
@@ -270,7 +275,7 @@ The built-in updater (`native/src/updater.rs`) integrates with GitHub Releases o
 | Hotkey | Function |
 | :--- | :--- |
 | **F10** *(or Gamepad View + Menu)* | Toggle the right-docked **PROJECT LEONI Quick Settings** drawer (`Display`, `Upscale`, `World`, `Controls`, `System`) with live Mouse, Keyboard, and Gamepad navigation. |
-| **F9** | Toggle the modern **PROJECT LEONI Performance Overlay** (`V4.0.2 PS5 PRO` / `XSX` / `XSS` with adaptive non-truncating Compact header, FPS, frame time, `1% / 0.1% / Longest` lows, dynamic Limiter advisor, VRAM pool bar, CPU & Free RAM telemetry, and 3-channel sparklines). |
+| **F9** | Toggle the modern **PROJECT LEONI Performance Overlay** (`V4.0.3 PS5 PRO` / `XSX` / `XSS` with adaptive non-truncating Compact header, FPS, frame time, `1% / 0.1% / Longest` lows, dynamic Limiter advisor, VRAM pool bar, CPU & Free RAM telemetry, and 3-channel sparklines). |
 | **F11** | Dismiss or re-show live Performance Alerts. |
 | **F7** | Toggle First-Person camera view on foot and in vehicles. |
 | **F6** | Manually toggle mouse cursor unlock during gamepad play. |
@@ -346,8 +351,9 @@ All `LEONI_*` variables are aliased to `LARP_*` at engine startup and can also b
 
 ```text
 LEONI/
-├── LEONI.exe                         # Native Rust + WebView2 desktop launcher (v4.0.2)
+├── LEONI.exe                         # Native Rust + WebView2 desktop launcher (v4.0.3)
 ├── README.md                         # Project documentation (this file)
+├── RELEASE_NOTES_v4.0.3.md           # v4.0.3 changelog (Saved Profiles sidebar tab)
 ├── RELEASE_NOTES_v4.0.2.md           # v4.0.2 changelog (Adaptive City Cull v2.1 & Fallback v3.7.1)
 ├── RELEASE_NOTES_v4.0.1.md           # v4.0.1 changelog (Adaptive City Cull v2 & F9 fix)
 ├── RELEASE_NOTES_v4.0.0.md           # v4.0.0 changelog since v3.7.1 & SHA-256 checksums
@@ -357,13 +363,13 @@ LEONI/
 ├── mods/                             # Default native .dll / .asi mods folder (LEONI_MODS_DIR)
 ├── assets/                           # PROJECT LEONI emblem & icons (SVG, PNG, ICO)
 ├── installer/
-│   └── leoni-setup.iss               # Inno Setup 6 single-file installer script (v4.0.2)
+│   └── leoni-setup.iss               # Inno Setup 6 single-file installer script (v4.0.3)
 ├── anr/                              # ANR V.B20 neural frame generation runtime & programs
 ├── bin/
-│   ├── leoni-unified.exe             # LEONI Unified v4.0.2 engine (Auto default: all GPUs)
+│   ├── leoni-unified.exe             # LEONI Unified v4.0.3 engine (Auto default: all GPUs)
 │   ├── leoni-fallback.exe            # LEONI Fallback v3.7.1 engine (pre-extreme v0.8.1 base)
 │   ├── leoni-fallback-359.exe        # LEONI Fallback v3.5.9 PGO engine
-│   ├── shader-replace-unified/       # DXIL replacement pack (Unified v4.0.2)
+│   ├── shader-replace-unified/       # DXIL replacement pack (Unified v4.0.3)
 │   ├── shader-replace-fallback/      # DXIL replacements (Fallback v3.7.1)
 │   ├── shader-replace-fallback-359/  # DXIL replacements (Fallback v3.5.9)
 │   ├── D3D12/                        # DirectX 12 Agility SDK
@@ -399,7 +405,7 @@ cargo build --release --manifest-path native/Cargo.toml
 Copy-Item native/target/release/leoni-launcher.exe LEONI.exe -Force
 ```
 
-To package `PROJECT-LEONI-v4.0.2-Setup.exe` with **Inno Setup 6**:
+To package `PROJECT-LEONI-v4.0.3-Setup.exe` with **Inno Setup 6**:
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\leoni-setup.iss

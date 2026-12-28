@@ -1,8 +1,8 @@
 [package]
 name = "leoni-launcher"
-version = "4.0.2"
+version = "4.0.3"
 edition = "2024"
-description = "PROJECT LEONI v4.0.2 - Native Desktop Launcher"
+description = "PROJECT LEONI v4.0.3 - Native Desktop Launcher"
 build = "build.rs"
 
 [[bin]]

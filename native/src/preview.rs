@@ -91,6 +91,7 @@ pub fn dispatch_rpc(
             let pc_setup = hardware::run_pc_setup_checks(hw, &paths.shader_cache_dir);
             let last_crash = core::analyze_last_crash(paths, hw);
             let mods = crate::mods::list_mods(&cfg, paths);
+            let profiles = crate::profiles::list_profiles(&cfg, paths);
             Ok(json!({
                 "app_version": crate::updater::CURRENT_VERSION,
                 "config": cfg,
@@ -100,6 +101,7 @@ pub fn dispatch_rpc(
                 "fallback_available": paths.fallback_runtime_exe.is_file(),
                 "fallback_359_available": paths.fallback_359_runtime_exe.is_file(),
                 "presets": presets,
+                "profiles": profiles,
                 "health": health,
                 "vram_fit": vram_fit,
                 "pc_setup": pc_setup,
@@ -121,6 +123,7 @@ pub fn dispatch_rpc(
                 "hardware": hw,
                 "active_engine": active_engine_json(&updated, hw),
                 "presets": core::evaluate_presets_for_hardware(hw),
+                "profiles": crate::profiles::list_profiles(&updated, paths),
                 "health": core::verify_environment(&updated, paths, hw),
                 "vram_fit": core::evaluate_vram_fit(&updated, hw, paths),
                 "command_preview": core::format_command_preview(&updated, paths, hw),
@@ -144,6 +147,7 @@ pub fn dispatch_rpc(
                 "config": updated,
                 "active_engine": active_engine_json(&updated, hw),
                 "presets": evaluated,
+                "profiles": crate::profiles::list_profiles(&updated, paths),
                 "health": core::verify_environment(&updated, paths, hw),
                 "vram_fit": core::evaluate_vram_fit(&updated, hw, paths),
                 "command_preview": core::format_command_preview(&updated, paths, hw),
@@ -160,6 +164,7 @@ pub fn dispatch_rpc(
             Ok(json!({
                 "config": cfg,
                 "active_engine": active_engine_json(&cfg, hw),
+                "profiles": crate::profiles::list_profiles(&cfg, paths),
                 "health": core::verify_environment(&cfg, paths, hw),
                 "vram_fit": core::evaluate_vram_fit(&cfg, hw, paths),
                 "command_preview": core::format_command_preview(&cfg, paths, hw),
@@ -370,6 +375,78 @@ pub fn dispatch_rpc(
             let (installed, list) = crate::mods::install_mod_files(&files, &cfg, paths)?;
             sink(UiEvent::Log(format!("Mods: Installed {installed} mod file(s) into {}.", list.mods_dir)));
             Ok(json!({ "installed": installed, "mods": list }))
+        }
+        "list_profiles" => {
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            Ok(json!({
+                "profiles": crate::profiles::list_profiles(&cfg, paths),
+            }))
+        }
+        "save_profile" => {
+            let name = payload
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing profile name.".to_string())?;
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let (profile, profiles) = crate::profiles::save_profile(name, &cfg, paths)?;
+            sink(UiEvent::Log(format!("Profiles: Saved profile '{}'.", profile.name)));
+            Ok(json!({
+                "profile": profile,
+                "profiles": profiles,
+            }))
+        }
+        "load_profile" => {
+            let id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing profile id.".to_string())?;
+            let base = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let (profile_name, updated) = crate::profiles::load_profile(id, &base, paths)?;
+            core::save_and_sync_all(&updated, paths, hw)?;
+            let profiles = crate::profiles::list_profiles(&updated, paths);
+            sink(UiEvent::Log(format!("Profiles: Loaded profile '{profile_name}' and synced settings.")));
+            Ok(json!({
+                "profile_name": profile_name,
+                "config": updated,
+                "active_engine": active_engine_json(&updated, hw),
+                "presets": core::evaluate_presets_for_hardware(hw),
+                "profiles": profiles,
+                "health": core::verify_environment(&updated, paths, hw),
+                "vram_fit": core::evaluate_vram_fit(&updated, hw, paths),
+                "command_preview": core::format_command_preview(&updated, paths, hw),
+            }))
+        }
+        "delete_profile" => {
+            let id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing profile id.".to_string())?;
+            let cfg = payload
+                .get("config")
+                .map(|v| LeoniConfig::from_json_value(v, paths))
+                .unwrap_or_else(|| LeoniConfig::load(paths));
+            let profiles = crate::profiles::delete_profile(id, &cfg, paths)?;
+            sink(UiEvent::Log(format!("Profiles: Deleted profile '{id}'.")));
+            Ok(json!({
+                "profiles": profiles,
+            }))
+        }
+        "open_profiles" => {
+            let dir = crate::profiles::profiles_dir(paths);
+            let _ = std::fs::create_dir_all(&dir);
+            if allow_dialogs {
+                crate::runner::open_folder(&dir)?;
+            }
+            Ok(json!({ "path": dir.to_string_lossy() }))
         }
         "open_mods" => {
             let cfg = payload

@@ -1,15 +1,15 @@
-; PROJECT LEONI v4.0.2 - Inno Setup 6 Installer Script
+; PROJECT LEONI v4.0.3 - Inno Setup 6 Installer Script
 ; Build default (Clean Public) installer:
 ;   ISCC.exe installer\leoni-setup.iss
 ;
 ; Optional overrides:
 ;   /DLauncherExe="path\to\LEONI.exe"
 ;   /DAppTitle="PROJECT LEONI"
-;   /DOutputBaseName="PROJECT-LEONI-v4.0.2-Setup"
+;   /DOutputBaseName="PROJECT-LEONI-v4.0.3-Setup"
 ;   /DOutputDir="path\to\output"
 
 #ifndef AppVersion
-  #define AppVersion "4.0.2"
+  #define AppVersion "4.0.3"
 #endif
 
 #ifndef AppTitle
@@ -21,7 +21,7 @@
 #endif
 
 #ifndef OutputBaseName
-  #define OutputBaseName "PROJECT-LEONI-v4.0.2-Setup"
+  #define OutputBaseName "PROJECT-LEONI-v4.0.3-Setup"
 #endif
 
 #ifndef OutputDir

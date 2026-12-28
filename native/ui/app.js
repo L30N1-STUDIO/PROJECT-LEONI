@@ -10,6 +10,8 @@
     fallback359Available: false,
     savedSnapshot: "",
     presets: [],
+    profiles: [],
+    confirmDeleteProfileId: "",
     health: [],
     vramFit: null,
     lastTrimUndo: null,
@@ -25,7 +27,7 @@
     lastActiveCullMode: "balanced",
     searchIndex: [],
     searchSelectedIdx: 0,
-    appVersion: "4.0.2",
+    appVersion: "4.0.3",
     updateInfo: null,
     updateBusy: false,
     updateDismissedTag: "",
@@ -277,7 +279,7 @@
     return {
       id: "unified",
       name: "LEONI Unified",
-      version: "LEONI Unified v4.0.2",
+      version: "LEONI Unified v4.0.3",
       binary: "leoni-unified.exe",
     };
   }
@@ -672,6 +674,124 @@
     }
   }
 
+  function renderProfiles() {
+    const container = $("#profile-list");
+    const navBadge = $("#profiles-nav-count");
+    const summaryLine = $("#profiles-summary-line");
+    const currentLine = $("#profile-current-summary");
+
+    if (navBadge) {
+      if (state.profiles.length > 0) {
+        navBadge.hidden = false;
+        navBadge.textContent = String(state.profiles.length);
+      } else {
+        navBadge.hidden = true;
+      }
+    }
+
+    if (currentLine && state.config) {
+      const cfg = state.config;
+      const con = cfg.console === "ps5-pro" ? "PS5 Pro" : cfg.console === "series-s" ? "Series S" : "Series X";
+      const fg = cfg.frame_gen_mode === "off" ? "FG Off" : `${cfg.frame_gen_mode.toUpperCase()} ${cfg.fg_multiplier}X`;
+      currentLine.textContent = `${con} · ${cfg.resolution} · ${cfg.upscaler.toUpperCase()} ${cfg.upscaler_mode} · ${fg}`;
+    }
+
+    if (summaryLine) {
+      const activeProf = state.profiles.find((p) => p.active);
+      summaryLine.textContent = activeProf
+        ? `${state.profiles.length} saved · Active: ${activeProf.name}`
+        : `${state.profiles.length} saved`;
+    }
+
+    if (!container) return;
+    container.innerHTML = "";
+
+    if (!Array.isArray(state.profiles) || state.profiles.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "state-placeholder";
+      empty.textContent = "No saved profiles yet. Name your current settings above to switch in one click.";
+      container.appendChild(empty);
+      return;
+    }
+
+    state.profiles.forEach((prof) => {
+      const row = document.createElement("div");
+      row.className = `profile-item${prof.active ? " is-active" : ""}`;
+      row.setAttribute("role", "listitem");
+
+      const loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.className = "profile-load-btn";
+      loadBtn.setAttribute("aria-label", `Load profile ${prof.name}`);
+
+      const nameRow = document.createElement("div");
+      nameRow.className = "profile-name-row";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "profile-name";
+      nameEl.textContent = prof.name;
+      nameRow.append(nameEl);
+
+      if (prof.active) {
+        const activeTag = document.createElement("span");
+        activeTag.className = "preset-fit-badge is-recommended";
+        activeTag.textContent = "Active";
+        nameRow.append(activeTag);
+      }
+
+      if (prof.saved_at) {
+        const tsEl = document.createElement("span");
+        tsEl.className = "profile-saved-at";
+        tsEl.textContent = prof.saved_at;
+        nameRow.append(tsEl);
+      }
+
+      const summaryEl = document.createElement("span");
+      summaryEl.className = "profile-summary";
+      summaryEl.textContent = prof.summary;
+      summaryEl.title = prof.summary;
+
+      loadBtn.append(nameRow, summaryEl);
+      loadBtn.addEventListener("click", () => loadProfile(prof.id));
+
+      const actions = document.createElement("div");
+      actions.className = "profile-actions";
+
+      const overwriteBtn = document.createElement("button");
+      overwriteBtn.type = "button";
+      overwriteBtn.className = "btn-subtle btn-compact";
+      overwriteBtn.textContent = "Update";
+      overwriteBtn.title = `Overwrite "${prof.name}" with current settings`;
+      overwriteBtn.addEventListener("click", () => saveProfile(prof.name));
+
+      const isConfirm = state.confirmDeleteProfileId === prof.id;
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = `btn-subtle btn-compact profile-del-btn${isConfirm ? " is-confirm" : ""}`;
+      delBtn.textContent = isConfirm ? "Confirm" : "Delete";
+      delBtn.title = isConfirm ? `Click again to delete "${prof.name}"` : `Delete "${prof.name}"`;
+      delBtn.addEventListener("click", () => {
+        if (state.confirmDeleteProfileId === prof.id) {
+          state.confirmDeleteProfileId = "";
+          deleteProfile(prof.id, prof.name);
+        } else {
+          state.confirmDeleteProfileId = prof.id;
+          renderProfiles();
+          setTimeout(() => {
+            if (state.confirmDeleteProfileId === prof.id) {
+              state.confirmDeleteProfileId = "";
+              renderProfiles();
+            }
+          }, 3500);
+        }
+      });
+
+      actions.append(overwriteBtn, delBtn);
+      row.append(loadBtn, actions);
+      container.appendChild(row);
+    });
+  }
+
   function renderPresets() {
     const container = $("#preset-list");
     if (!container) return;
@@ -1060,6 +1180,7 @@
       const res = await rpc("trim_vram_fit", { config: state.config });
       state.lastTrimUndo = snapshot;
       state.config = res.config;
+      state.profiles = res.profiles || state.profiles;
       state.savedSnapshot = JSON.stringify(res.config);
       state.vramFit = res.vram_fit || state.vramFit;
       state.health = res.health || state.health;
@@ -1318,6 +1439,7 @@
 
     renderHardware();
     renderReadout();
+    renderProfiles();
     renderPresets();
     renderMods();
     updateAccordionBadges();
@@ -1512,6 +1634,7 @@
       state.hardware = res.hardware || state.hardware;
       state.activeEngine = res.active_engine || state.activeEngine;
       state.presets = res.presets || state.presets;
+      state.profiles = res.profiles || state.profiles;
       state.savedSnapshot = JSON.stringify(res.config);
       state.commandPreview = res.command_preview || state.commandPreview;
       state.health = res.health || state.health;
@@ -1535,6 +1658,7 @@
       state.lastTrimUndo = null;
       state.activeEngine = res.active_engine || state.activeEngine;
       state.presets = res.presets || state.presets;
+      state.profiles = res.profiles || state.profiles;
       state.savedSnapshot = JSON.stringify(res.config);
       state.commandPreview = res.command_preview || state.commandPreview;
       state.health = res.health || state.health;
@@ -1558,6 +1682,7 @@
     try {
       const res = await rpc("save_config", { config: state.config });
       state.config = res.config;
+      state.profiles = res.profiles || state.profiles;
       state.savedSnapshot = JSON.stringify(res.config);
       state.health = res.health || state.health;
       state.vramFit = res.vram_fit || state.vramFit;
@@ -1572,6 +1697,70 @@
       showToast(err.message, "err");
     } finally {
       if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  async function saveProfile(explicitName) {
+    if (!state.config) return;
+    commitPendingInputs();
+    const input = $("#profile-name-input");
+    const rawName = typeof explicitName === "string" ? explicitName : input ? input.value : "";
+    const name = rawName.trim();
+    if (!name) {
+      showToast("Enter a profile name first.", "warn");
+      if (input) input.focus();
+      return;
+    }
+    try {
+      const res = await rpc("save_profile", { name, config: state.config });
+      state.profiles = res.profiles || [];
+      state.confirmDeleteProfileId = "";
+      if (typeof explicitName !== "string" && input) input.value = "";
+      renderProfiles();
+      const savedName = (res.profile && res.profile.name) || name;
+      appendLog(`Profile saved: ${savedName}`);
+      showToast(`Profile saved: ${savedName}`, "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function loadProfile(id) {
+    if (!state.config) return;
+    try {
+      const res = await rpc("load_profile", { id, config: state.config });
+      state.config = res.config;
+      state.lastTrimUndo = null;
+      state.confirmDeleteProfileId = "";
+      state.activeEngine = res.active_engine || state.activeEngine;
+      state.presets = res.presets || state.presets;
+      state.profiles = res.profiles || state.profiles;
+      state.savedSnapshot = JSON.stringify(res.config);
+      state.commandPreview = res.command_preview || state.commandPreview;
+      state.health = res.health || state.health;
+      state.vramFit = res.vram_fit || state.vramFit;
+      syncFormFromConfig();
+      renderVramFit();
+      renderHealth();
+      renderCommandPreview();
+      const label = res.profile_name || id;
+      appendLog(`Profile loaded: ${label}`);
+      showToast(`Profile loaded: ${label}`, "ok");
+    } catch (err) {
+      showToast(err.message, "err");
+    }
+  }
+
+  async function deleteProfile(id, displayName) {
+    if (!state.config) return;
+    try {
+      const res = await rpc("delete_profile", { id, config: state.config });
+      state.profiles = res.profiles || [];
+      renderProfiles();
+      appendLog(`Profile deleted: ${displayName || id}`);
+      showToast(`Profile deleted: ${displayName || id}`, "info");
+    } catch (err) {
+      showToast(err.message, "err");
     }
   }
 
@@ -2247,7 +2436,8 @@
         $$(".filter-btn").forEach((b) =>
           b.setAttribute("aria-pressed", b === btn ? "true" : "false")
         );
-        renderPresets();
+        renderProfiles();
+    renderPresets();
       });
     });
 
@@ -2420,6 +2610,24 @@
         mutateConfig("disable_native_mods", !toggleModsMaster.checked);
       });
     }
+    const btnSaveProfile = $("#btn-save-profile");
+    if (btnSaveProfile) btnSaveProfile.addEventListener("click", () => saveProfile());
+    const profileInput = $("#profile-name-input");
+    if (profileInput) {
+      profileInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          saveProfile();
+        }
+      });
+    }
+    const btnOpenProfiles = $("#btn-open-profiles");
+    if (btnOpenProfiles) {
+      btnOpenProfiles.addEventListener("click", () =>
+        rpc("open_profiles").catch((e) => showToast(e.message, "err"))
+      );
+    }
+
     const btnAddMods = $("#btn-add-mods");
     if (btnAddMods) btnAddMods.addEventListener("click", addModFiles);
     const btnOpenMods = $("#btn-open-mods");
@@ -2529,7 +2737,7 @@
     buildSearchIndex();
     try {
       const data = await rpc("init");
-      state.appVersion = data.app_version || "4.0.2";
+      state.appVersion = data.app_version || "4.0.3";
       state.config = data.config;
       state.defaults = data.defaults || null;
       state.hardware = data.hardware || null;
@@ -2538,6 +2746,7 @@
       state.fallback359Available = Boolean(data.fallback_359_available);
       state.savedSnapshot = JSON.stringify(data.config);
       state.presets = data.presets || [];
+      state.profiles = data.profiles || [];
       state.health = data.health || [];
       state.vramFit = data.vram_fit || null;
       state.pcSetup = data.pc_setup || [];

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROJECT LEONI v4.0.2</title>
+  <title>PROJECT LEONI v4.0.3</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -17,7 +17,7 @@
           <img src="/logo.svg" alt="PROJECT LEONI" class="brand-emblem" width="28" height="28">
           <div class="brand-copy">
             <span class="brand-wordmark">PROJECT LEONI</span>
-            <span class="brand-ver">v4.0.2</span>
+            <span class="brand-ver">v4.0.3</span>
           </div>
         </div>
       </header>
@@ -42,6 +42,14 @@
               <polygon points="6.5,4.5 15.5,10 6.5,15.5"/>
             </svg>
             <span class="nav-label">Play</span>
+          </button>
+
+          <button type="button" role="tab" id="tab-profiles" class="nav-tab tab-btn" aria-selected="false" aria-controls="panel-profiles" tabindex="-1" data-tab="profiles">
+            <svg class="nav-ic" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5.5 3.5h9a1.2 1.2 0 0 1 1.2 1.2v12L10 13.4l-5.7 3.3v-12a1.2 1.2 0 0 1 1.2-1.2z"/>
+            </svg>
+            <span class="nav-label">Profiles</span>
+            <span id="profiles-nav-count" class="nav-count is-accent" hidden>0</span>
           </button>
 
           <div class="nav-divider" role="separator"></div>
@@ -112,7 +120,7 @@
           </button>
         </div>
 
-        <div id="dock-engine-line" class="dock-engine-line">LEONI Unified v4.0.2</div>
+        <div id="dock-engine-line" class="dock-engine-line">LEONI Unified v4.0.3</div>
         <button type="button" id="dock-update-btn" class="dock-update-link" hidden>Update available</button>
 
         <button type="button" id="btn-save" class="btn-save-dock">
@@ -287,6 +295,40 @@
               <div class="state-placeholder">Loading presets...</div>
             </div>
           </section>
+        </section>
+
+        <!-- ==================== PROFILES ==================== -->
+        <section id="panel-profiles" class="tab-panel" role="tabpanel" aria-labelledby="tab-profiles" hidden>
+          <header class="panel-header">
+            <div>
+              <h1 class="panel-title">Profiles</h1>
+              <p class="panel-subtitle">Save, switch, and update custom configurations in one click. Local machine paths are always preserved.</p>
+            </div>
+            <div class="panel-header-actions">
+              <button type="button" id="btn-open-profiles" class="btn-subtle">Open Folder</button>
+            </div>
+          </header>
+
+          <div class="setting-group">
+            <div class="group-header">
+              <h2 class="group-title">Save Current Settings</h2>
+              <span id="profile-current-summary" class="group-note">Current configuration</span>
+            </div>
+            <div class="profile-create-row">
+              <input type="text" id="profile-name-input" class="text-input profile-create-input" maxlength="48" placeholder="Profile name (e.g. Series X Clean, 60 FPS Test)..." aria-label="Profile name">
+              <button type="button" id="btn-save-profile" class="btn-primary btn-compact-primary">Save Current</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="group-header">
+              <h2 class="group-title">Saved Profiles</h2>
+              <span id="profiles-summary-line" class="group-note">0 saved</span>
+            </div>
+            <div id="profile-list" class="profile-list" role="list" aria-label="Saved configuration profiles">
+              <div class="state-placeholder">Loading saved profiles...</div>
+            </div>
+          </div>
         </section>
 
         <!-- ==================== DISPLAY ==================== -->
@@ -1853,7 +1895,7 @@
             <div class="setting-row">
               <div class="row-info">
                 <div class="row-label-line"><span class="row-label">Runtime Engine</span></div>
-                <p class="row-desc">Auto selects LEONI Unified v4.0.2. Fallback binaries appear if installed in bin/.</p>
+                <p class="row-desc">Auto selects LEONI Unified v4.0.3. Fallback binaries appear if installed in bin/.</p>
                 <p class="row-hint is-info" id="engine-routing-note">Auto-selecting best runtime for your GPU.</p>
               </div>
               <div class="row-control">
@@ -2671,7 +2713,7 @@
               </div>
               <div class="hw-spec-cell">
                 <div class="hw-spec-k">Active Runtime</div>
-                <div id="hw-engine-name" class="hw-spec-v">LEONI Unified v4.0.2</div>
+                <div id="hw-engine-name" class="hw-spec-v">LEONI Unified v4.0.3</div>
                 <div id="hw-gpu-pref" class="hw-spec-sub"></div>
               </div>
             </div>
@@ -2691,7 +2733,7 @@
                 <div class="row-info">
                   <div class="row-label-line">
                     <span class="row-label">Release Status</span>
-                    <span id="update-status-badge" class="row-tag">v4.0.2</span>
+                    <span id="update-status-badge" class="row-tag">v4.0.3</span>
                   </div>
                   <p id="update-status-detail" class="row-desc">Connected to GitHub Releases. Click Check for Updates to query the latest release.</p>
                   <pre id="update-notes-box" class="update-notes-box" hidden></pre>

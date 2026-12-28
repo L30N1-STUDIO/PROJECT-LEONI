@@ -16,10 +16,10 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../assets/leoni-logo.ico");
-        res.set("ProductName", "PROJECT LEONI v4.0.2");
-        res.set("FileDescription", "PROJECT LEONI v4.0.2 - Native Desktop Launcher");
-        res.set("FileVersion", "4.0.2.0");
-        res.set("ProductVersion", "4.0.2");
+        res.set("ProductName", "PROJECT LEONI v4.0.3");
+        res.set("FileDescription", "PROJECT LEONI v4.0.3 - Native Desktop Launcher");
+        res.set("FileVersion", "4.0.3.0");
+        res.set("ProductVersion", "4.0.3");
         res.set("OriginalFilename", "LEONI.exe");
         res.set("InternalName", "LEONI");
         if let Err(err) = res.compile() {
