@@ -558,6 +558,20 @@
                 </div>
               </div>
             </div>
+            <div class="setting-row" data-env="rt_denoise">
+              <div class="row-info">
+                <div class="row-label-line"><span class="row-label">RT Denoiser (Guided)</span> <span class="row-tag is-v4">v4.0</span></div>
+                <p class="row-desc">Edge-aware temporal cleanup for RT reflections and lighting before FSR on AMD, Intel, and NVIDIA GPUs. Preserves surface textures (~1 ms, ~164 MB VRAM). Live-switchable in F10.</p>
+              </div>
+              <div class="row-control">
+                <div class="seg-group" role="radiogroup" data-field="rt_denoise">
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="off">Off</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="subtle">Subtle</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="balanced">Balanced</button>
+                  <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="strong">Strong</button>
+                </div>
+              </div>
+            </div>
             <div class="setting-row">
               <div class="row-info">
                 <div class="row-label-line"><span class="row-label">Graphics Quality Preset</span></div>

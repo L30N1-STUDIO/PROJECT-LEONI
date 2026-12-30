@@ -91,6 +91,7 @@ pub const HDR_PAPER_WHITE_VALUES: &[&str] = &[
     "default", "80", "100", "120", "150", "180", "203", "250", "300", "400", "500",
 ];
 pub const UPSCALER_SHARPENERS: &[&str] = &["rcas", "cas", "nis"];
+pub const RT_DENOISE_MODES: &[&str] = &["off", "subtle", "balanced", "strong"];
 pub const TAA_MODES: &[&str] = &["default", "0", "1", "2"];
 pub const MOTION_BLUR_MODES: &[&str] = &["default", "on", "off"];
 pub const MOTION_BLUR_LIMITS: &[&str] = &["default", "4", "8", "12", "16", "24", "32"];
@@ -275,6 +276,8 @@ pub struct LeoniConfig {
     pub ray_reconstruction: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub ray_reconstruction_opt_out: bool,
+    #[serde(default = "default_off")]
+    pub rt_denoise: String,
     #[serde(default)]
     pub neural_rendering: bool,
     #[serde(default = "default_100_pct")]
@@ -1373,6 +1376,7 @@ impl LeoniConfig {
             rain_fix: false,
             ray_reconstruction: false,
             ray_reconstruction_opt_out: false,
+            rt_denoise: "off".to_string(),
             neural_rendering: false,
             neural_rendering_scale: "100%".to_string(),
             dlss_preset: "default".to_string(),
@@ -1769,6 +1773,9 @@ impl LeoniConfig {
             };
         }
         self.adaptive_city_cull = self.adaptive_city_cull_mode != "off";
+        if !RT_DENOISE_MODES.contains(&self.rt_denoise.as_str()) {
+            self.rt_denoise = "off".to_string();
+        }
         if !TEX_DRAIN_BUDGET_VALUES.contains(&self.tex_drain_budget_ms.as_str()) {
             self.tex_drain_budget_ms = def.tex_drain_budget_ms;
         }
@@ -1919,6 +1926,7 @@ impl LeoniConfig {
         get_bool("rain_fix", &mut cfg.rain_fix);
         get_bool("ray_reconstruction", &mut cfg.ray_reconstruction);
         get_bool("ray_reconstruction_opt_out", &mut cfg.ray_reconstruction_opt_out);
+        get_str("rt_denoise", &mut cfg.rt_denoise);
         get_bool("neural_rendering", &mut cfg.neural_rendering);
         get_str("neural_rendering_scale", &mut cfg.neural_rendering_scale);
         get_str("dlss_preset", &mut cfg.dlss_preset);
@@ -4101,8 +4109,9 @@ pub fn sync_settings_ini(
     upsert_ini_key(&mut lines, "picture", "draw_scale", &c.draw_scale);
     if engine == ActiveEngine::Unified {
         upsert_ini_key(&mut lines, "picture", "adaptive_city_cull", &c.adaptive_city_cull_mode);
+        upsert_ini_key(&mut lines, "picture", "rt_denoise", &c.rt_denoise);
     } else {
-        remove_ini_keys(&mut lines, "picture", &["adaptive_city_cull"]);
+        remove_ini_keys(&mut lines, "picture", &["adaptive_city_cull", "rt_denoise"]);
     }
     upsert_ini_key(&mut lines, "picture", "crowd_density", &c.crowd_density);
     upsert_ini_key(&mut lines, "picture", "traffic_density", &c.traffic_density);
@@ -4877,6 +4886,11 @@ pub fn evaluate_vram_fit(
     } else {
         0
     };
+    let rt_denoise_mib = if enabled && !rr_active && c.rt_denoise != "off" {
+        164
+    } else {
+        0
+    };
 
     let nr_active = nvidia && enabled && c.neural_rendering;
     let neural_mib = if nr_active {
@@ -4943,6 +4957,7 @@ pub fn evaluate_vram_fit(
     add("resolution", "Resolution", output_mib.max(0), "base");
     add("upscaler_mode", "Upscaler Scale", internal_mib.max(0), "feature");
     add("ray_reconstruction", "Ray Reconstruction", rr_mib, "experimental");
+    add("rt_denoise", "RT Denoiser (Guided)", rt_denoise_mib, "feature");
     add("neural_rendering", "Neural Rendering (DLSS 5)", neural_mib, "experimental");
     add("frame_generation", "Frame Generation", fg_mib, "framegen");
     add("frame_warp", "Reflex 2 Frame Warp", warp_mib, "experimental");
@@ -6652,6 +6667,7 @@ mod tests {
         // Enable v4.0.0 knobs + multiline custom_env with comments and invalid keys filtered out.
         cfg.adaptive_city_cull = true;
         cfg.adaptive_city_cull_mode = "balanced".to_string();
+        cfg.rt_denoise = "strong".to_string();
         cfg.tex_drain_budget_ms = "1.0".to_string();
         cfg.tex_drain_frame_budget_ms = "2.0".to_string();
         cfg.amd_geom_fast_fp = "off".to_string();
@@ -6686,6 +6702,12 @@ mod tests {
         sync_settings_ini(&cfg, &paths, &hw, Some(&ini_path)).unwrap();
         let text = fs::read_to_string(&ini_path).unwrap();
         assert!(text.contains("adaptive_city_cull = balanced"), "missing adaptive_city_cull:\n{text}");
+        assert!(text.contains("rt_denoise = strong"), "missing rt_denoise:\n{text}");
+        assert!(!env.contains_key("LEONI_RT_DENOISE"));
+        assert!(!env.contains_key("LARP_RT_DENOISE"));
+        let mut bad_rtd = cfg.clone();
+        bad_rtd.rt_denoise = "invalid".to_string();
+        assert_eq!(bad_rtd.normalize(&paths).rt_denoise, "off");
         assert!(text.contains("lod_scale = 0.5"), "override must beat preset:\n{text}");
         assert!(text.contains("bvh_quality = medium"), "missing bvh_quality:\n{text}");
         assert!(text.contains("vrs_enabled = on"), "missing vrs_enabled:\n{text}");

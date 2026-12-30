@@ -191,6 +191,16 @@ pub fn summarize_profile_config(cfg: &LeoniConfig) -> String {
         parts.push(acc.to_string());
     }
 
+    if cfg.rt_denoise != "off" {
+        let rtd = match cfg.rt_denoise.as_str() {
+            "subtle" => "RT Denoise Subtle",
+            "balanced" => "RT Denoise Balanced",
+            "strong" => "RT Denoise Strong",
+            _ => "RT Denoise On",
+        };
+        parts.push(rtd.to_string());
+    }
+
     parts.join(" · ")
 }
 
